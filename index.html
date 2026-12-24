@@ -9912,7 +9912,7 @@ body.sidebar-collapsed .main {
 <button class="back-to-top show" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">
   <svg class="btt-ring" viewBox="0 0 46 46" aria-hidden="true">
     <circle class="btt-ring-bg" cx="23" cy="23" r="20"></circle>
-    <circle class="btt-ring-fg" id="btt-ring-fg" cx="23" cy="23" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66" style="stroke-dashoffset: 118.44;"></circle>
+    <circle class="btt-ring-fg" id="btt-ring-fg" cx="23" cy="23" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66" style="stroke-dashoffset: 124.52;"></circle>
   </svg>
   <span class="btt-arrow">↑</span>
 </button>
@@ -11882,10 +11882,28 @@ body.sidebar-collapsed .main {
     const ecSummaryEl = document.getElementById("ec-summary");
     const ecDetailEl = document.getElementById("ec-detail");
 
+    const EC_FMT_SELECTOR = "span.kw, span.tb-hl, mark, strong, b";
+
     function cleanRichHtml(el) {
       if (!el) return "";
-      if (!el.textContent.trim()) return "";
-      return el.innerHTML.replace(/(?:<br\s*\/?>\s*)+$/i, "").trim();
+      const txt = el.textContent.replace(/\u200B/g, "").trim();
+      if (!txt) return "";
+      const clone = el.cloneNode(true);
+      clone.querySelectorAll(EC_FMT_SELECTOR).forEach((node) => {
+        if (!node.textContent.replace(/\u200B/g, "")) node.remove();
+      });
+      return clone.innerHTML
+        .replace(/\u200B/g, "")
+        .replace(/(?:<br\s*\/?>\s*)+$/i, "")
+        .trim();
+    }
+
+    function ensureTrailingPlainCaret(editor) {
+      if (!editor || !editor.lastChild) return;
+      const last = editor.lastChild;
+      if (last.nodeType === 1 && last.matches && last.matches(EC_FMT_SELECTOR)) {
+        editor.appendChild(document.createTextNode("\u200B"));
+      }
     }
 
     function unwrapFormatNode(node) {
@@ -11896,16 +11914,47 @@ body.sidebar-collapsed .main {
       parent.normalize();
     }
 
+    function getOutermostFmtInEditor(node, editor) {
+      let cur = node && node.nodeType === 3 ? node.parentElement : node;
+      let outer = null;
+      while (cur && cur !== editor && editor.contains(cur)) {
+        if (cur.matches && cur.matches(EC_FMT_SELECTOR)) outer = cur;
+        cur = cur.parentElement;
+      }
+      return outer;
+    }
+
+    function splitNodeOutOfFormatting(editor, markerNode) {
+      while (markerNode.parentElement && markerNode.parentElement !== editor) {
+        const fmt = markerNode.parentElement.closest(EC_FMT_SELECTOR);
+        if (!fmt || !editor.contains(fmt) || fmt === editor) break;
+        const beforeRange = document.createRange();
+        beforeRange.setStart(fmt, 0);
+        beforeRange.setEndBefore(markerNode);
+        const beforeFrag = beforeRange.extractContents();
+        const parent = fmt.parentNode;
+        if (beforeFrag.textContent.replace(/\u200B/g, "").length > 0 || beforeFrag.querySelector("[data-ec-marker]")) {
+          const beforeClone = fmt.cloneNode(false);
+          beforeClone.appendChild(beforeFrag);
+          parent.insertBefore(beforeClone, fmt);
+        }
+        parent.insertBefore(markerNode, fmt);
+        if (fmt.textContent.replace(/\u200B/g, "").length === 0 && !fmt.querySelector("[data-ec-marker]")) {
+          parent.removeChild(fmt);
+        }
+      }
+    }
+
     function applyEcFormat(cmd) {
       const sel = window.getSelection();
       if (!sel || sel.rangeCount === 0) {
         showToast("请先在下方输入框中选中文字，再点击格式按钮");
         return;
       }
-      const range = sel.getRangeAt(0);
-      const anchorEl = range.commonAncestorContainer.nodeType === 3
-        ? range.commonAncestorContainer.parentElement
-        : range.commonAncestorContainer;
+      const origRange = sel.getRangeAt(0);
+      const anchorEl = origRange.commonAncestorContainer.nodeType === 3
+        ? origRange.commonAncestorContainer.parentElement
+        : origRange.commonAncestorContainer;
       const editor = anchorEl ? anchorEl.closest("#edit-card-modal .ec-rich-input") : null;
       if (!editor) {
         showToast("请先在要点、助记或原文框中选中文字");
@@ -11913,38 +11962,75 @@ body.sidebar-collapsed .main {
       }
 
       if (cmd === "clear") {
-        if (range.collapsed) {
-          const styled = anchorEl.closest("span.kw, span.tb-hl, mark, strong, b");
-          if (styled && editor.contains(styled)) {
-            unwrapFormatNode(styled);
+        if (origRange.collapsed) {
+          const outerFmt = getOutermostFmtInEditor(origRange.startContainer, editor);
+          if (!outerFmt) {
+            showToast("当前光标已在普通文字中；如需清除某段格式请先选中它");
+            return;
+          }
+          // Check if caret is at the very end of the formatting span -> escape out to plain text!
+          const tailRange = document.createRange();
+          tailRange.setStart(origRange.startContainer, origRange.startOffset);
+          tailRange.setEnd(outerFmt, outerFmt.childNodes.length);
+          if (tailRange.toString().replace(/\u200B/g, "").length === 0) {
+            const zws = document.createTextNode("\u200B");
+            if (outerFmt.nextSibling) outerFmt.parentNode.insertBefore(zws, outerFmt.nextSibling);
+            else outerFmt.parentNode.appendChild(zws);
+            const nr = document.createRange();
+            nr.setStart(zws, 1);
+            nr.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(nr);
+            showToast("已跳出重点样式，后面输入将恢复普通文字");
           } else {
-            showToast("请选中要清除格式的文字，或把光标放在重点词内");
+            unwrapFormatNode(outerFmt);
+            showToast("已清除该处重点格式");
           }
           return;
         }
-        const plainText = range.toString();
-        const styledAncestor = anchorEl.closest("span.kw, span.tb-hl, mark, strong, b");
-        if (styledAncestor && editor.contains(styledAncestor) && styledAncestor.textContent === plainText) {
-          unwrapFormatNode(styledAncestor);
-        } else {
-          range.deleteContents();
-          const txtNode = document.createTextNode(plainText);
-          range.insertNode(txtNode);
-          sel.removeAllRanges();
-          const nr = document.createRange();
-          nr.selectNodeContents(txtNode);
-          sel.addRange(nr);
-        }
+
+        const plainText = origRange.toString().replace(/\u200B/g, "");
+        const endMark = document.createElement("span");
+        endMark.setAttribute("data-ec-marker", "end");
+        const startMark = document.createElement("span");
+        startMark.setAttribute("data-ec-marker", "start");
+        const rEnd = origRange.cloneRange();
+        rEnd.collapse(false);
+        rEnd.insertNode(endMark);
+        const rStart = origRange.cloneRange();
+        rStart.collapse(true);
+        rStart.insertNode(startMark);
+
+        splitNodeOutOfFormatting(editor, endMark);
+        splitNodeOutOfFormatting(editor, startMark);
+
+        const cleanRange = document.createRange();
+        cleanRange.setStartAfter(startMark);
+        cleanRange.setEndBefore(endMark);
+        cleanRange.deleteContents();
+        const txtNode = document.createTextNode(plainText);
+        cleanRange.insertNode(txtNode);
+        startMark.remove();
+        endMark.remove();
+
+        // Place caret cleanly right after the cleared plain text
+        sel.removeAllRanges();
+        const nr = document.createRange();
+        nr.setStart(txtNode, txtNode.length);
+        nr.collapse(true);
+        sel.addRange(nr);
+        ensureTrailingPlainCaret(editor);
         return;
       }
 
-      if (range.collapsed || !range.toString().trim()) {
+      if (origRange.collapsed || !origRange.toString().replace(/\u200B/g, "").trim()) {
         showToast("请先拖动选中一段文字，再点击格式按钮");
         return;
       }
 
       if (cmd === "bold") {
         document.execCommand("bold", false, null);
+        ensureTrailingPlainCaret(editor);
         return;
       }
 
@@ -11959,12 +12045,29 @@ body.sidebar-collapsed .main {
         wrapper = document.createElement("mark");
         wrapper.className = cmd;
       }
-      const frag = range.extractContents();
+      const frag = origRange.extractContents();
+      // Remove redundant same-class nested wrappers inside selection
+      if (cmd === "kw" || cmd === "tbhl") {
+        const sameCls = cmd === "kw" ? "span.kw" : "span.tb-hl";
+        frag.querySelectorAll(sameCls).forEach((n) => unwrapFormatNode(n));
+      } else {
+        frag.querySelectorAll("mark").forEach((n) => unwrapFormatNode(n));
+      }
       wrapper.appendChild(frag);
-      range.insertNode(wrapper);
+      origRange.insertNode(wrapper);
+      // Insert a plain-text escape anchor right after wrapper so typing after it stays plain text!
+      const next = wrapper.nextSibling;
+      let escapeNode;
+      if (next && next.nodeType === 3) {
+        escapeNode = next;
+      } else {
+        escapeNode = document.createTextNode("\u200B");
+        wrapper.parentNode.insertBefore(escapeNode, next);
+      }
       sel.removeAllRanges();
       const afterRange = document.createRange();
-      afterRange.selectNodeContents(wrapper);
+      afterRange.setStart(escapeNode, escapeNode.nodeValue === "\u200B" ? 1 : 0);
+      afterRange.collapse(true);
       sel.addRange(afterRange);
     }
 
@@ -12007,6 +12110,7 @@ body.sidebar-collapsed .main {
         '<button class="ec-pt-btn del" type="button" data-ec-move="del" title="删除">×</button>';
       const ed = row.querySelector(".ec-pt-input");
       ed.innerHTML = htmlVal || "";
+      ensureTrailingPlainCaret(ed);
       ecPointsList.appendChild(row);
       renumberEcPoints();
       if (shouldFocus) ed.focus();
@@ -12029,9 +12133,9 @@ body.sidebar-collapsed .main {
       const sumTextEl = card.querySelector(".summary-text");
       const titleInput = document.getElementById("ec-title");
       titleInput.value = titleEl ? titleEl.textContent.trim() : "";
-      if (ecLeadEl) ecLeadEl.innerHTML = leadEl ? leadEl.innerHTML.trim() : "";
-      if (ecSummaryEl) ecSummaryEl.innerHTML = sumTextEl ? sumTextEl.innerHTML.trim() : "";
-      if (ecDetailEl) ecDetailEl.innerHTML = detailContent ? detailContent.innerHTML.trim() : "";
+      if (ecLeadEl) { ecLeadEl.innerHTML = leadEl ? leadEl.innerHTML.trim() : ""; ensureTrailingPlainCaret(ecLeadEl); }
+      if (ecSummaryEl) { ecSummaryEl.innerHTML = sumTextEl ? sumTextEl.innerHTML.trim() : ""; ensureTrailingPlainCaret(ecSummaryEl); }
+      if (ecDetailEl) { ecDetailEl.innerHTML = detailContent ? detailContent.innerHTML.trim() : ""; ensureTrailingPlainCaret(ecDetailEl); }
       ecPointsList.innerHTML = "";
       const rows = briefEl ? briefEl.querySelectorAll(".pt-row, .diff-pt") : [];
       if (rows.length > 0) {
