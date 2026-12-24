@@ -1584,7 +1584,7 @@ body.show-summaries .summary-drawer,
 }
 .pt-lead {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--text);
   margin-bottom: 6px;
   line-height: 1.6;
 }
@@ -1773,7 +1773,7 @@ body.sidebar-collapsed .main {
   border-color: var(--accent);
 }
 .nav-link.active {
-  background: var(--accent-soft);
+  background: var(--accent-bg);
   color: var(--accent);
   font-weight: 700;
 }
@@ -1931,7 +1931,7 @@ body.sidebar-collapsed .main {
   margin-top: 10px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--accent-soft);
+  background: var(--accent-bg);
   font-size: 13px;
   color: var(--text);
 }
@@ -1951,7 +1951,7 @@ body.sidebar-collapsed .main {
 }
 .ec-pt-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
 }
 .ec-pt-num {
@@ -1960,6 +1960,7 @@ body.sidebar-collapsed .main {
   min-width: 1.4em;
   text-align: center;
   flex-shrink: 0;
+  padding-top: 6px;
 }
 .ec-pt-input {
   flex: 1;
@@ -1970,7 +1971,10 @@ body.sidebar-collapsed .main {
   background: var(--surface);
   color: var(--text);
   font-size: 13.5px;
+  line-height: 1.55;
   font-family: inherit;
+  resize: vertical;
+  min-height: 36px;
 }
 .ec-pt-btn {
   border: 1px solid var(--border);
@@ -2010,7 +2014,7 @@ body.sidebar-collapsed .main {
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px dashed var(--border-strong);
-  background: var(--surface-alt);
+  background: var(--surface-soft);
 }
 .blind-head {
   display: flex;
@@ -2046,7 +2050,7 @@ body.sidebar-collapsed .main {
   text-align: left;
   width: 100%;
   font-family: inherit;
-  font-size: var(--card-fs);
+  font-size: calc(14.5px * var(--font-scale));
   line-height: 1.65;
   color: var(--text);
 }
@@ -2082,9 +2086,9 @@ body.sidebar-collapsed .main {
   display: block;
 }
 .blind-card-btn.active {
-  background: var(--accent-soft);
+  background: var(--accent-bg);
   color: var(--accent);
-  border-color: var(--accent-border);
+  border-color: var(--kw-border);
   font-weight: 600;
 }
 
@@ -9794,6 +9798,10 @@ body.sidebar-collapsed .main {
         <label for="ec-title">题目标题</label>
         <input id="ec-title" type="text" required />
       </div>
+      <div class="form-row" id="ec-lead-row">
+        <label for="ec-lead">要点引导句（选填，如“三大重大时代课题：”）</label>
+        <input id="ec-lead" type="text" placeholder="选填，留空则不显示引导句" />
+      </div>
       <div class="form-row">
         <label>速背要点（支持增删与 ↑↓ 排序，保存自动重排 ①②③）</label>
         <div class="ec-pt-list" id="ec-points-list"></div>
@@ -9978,9 +9986,9 @@ body.sidebar-collapsed .main {
   let filterNote = false;
   let selectedSource = "all";
   let filterMine = false;
-      selectedSource = "all";
-      document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.sourceFilter === "all"));
   let activePen = "popup";
+  const CIRCLED_NUMS = ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩","⑪","⑫","⑬","⑭","⑮","⑯","⑰","⑱","⑲","⑳"];
+  let globalBlind = false;
   let toastTimer = null;
   let lastUndoFn = null;
 
@@ -10786,6 +10794,113 @@ body.sidebar-collapsed .main {
     if (el) el.classList.remove("open");
   }
 
+  function extractBlindPoints(card) {
+    const isFull = document.body.classList.contains("mode-full") || card.classList.contains("is-open");
+    const container = isFull ? card.querySelector(".detail-content") : card.querySelector(".brief-body");
+    if (!container) return [];
+    const points = [];
+
+    // 0. Prefer explicit one-point-per-line rows (.pt-row or .diff-pt) if present
+    const lineRows = container.querySelectorAll(".pt-row, .diff-pt");
+    if (lineRows.length >= 1) {
+      lineRows.forEach((row) => {
+        const txtEl = row.querySelector(".pt-txt, .diff-txt");
+        const html = (txtEl ? txtEl.innerHTML : row.innerHTML).trim();
+        if (html) points.push(html);
+      });
+      if (points.length >= 1) return points;
+    }
+
+    // 1. Prefer explicit <li> items if present
+    const lis = container.querySelectorAll("li");
+    if (lis.length >= 2) {
+      lis.forEach((li) => {
+        const html = li.innerHTML.trim();
+        if (html) points.push(html.replace(/^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮]\s*/, ""));
+      });
+      return points;
+    }
+
+    // 2. Next check circled numbers ①②③ inside HTML/text
+    const rawHtml = container.innerHTML.trim();
+    const circledMatches = rawHtml.match(/[①②③④⑤⑥⑦⑧⑨⑩]/g);
+    if (circledMatches && circledMatches.length >= 2) {
+      const parts = rawHtml.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])/);
+      parts.forEach((p) => {
+        const cleaned = p.trim();
+        if (/^[①②③④⑤⑥⑦⑧⑨⑩]/.test(cleaned)) {
+          points.push(cleaned.replace(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*/, ""));
+        }
+      });
+      if (points.length >= 2) return points;
+    }
+
+    // 3. Fallback: split by <p> or Chinese semicolons ；
+    const ps = container.querySelectorAll("p");
+    if (ps.length >= 2) {
+      ps.forEach((p) => {
+        const h = p.innerHTML.trim();
+        if (h) points.push(h);
+      });
+      return points;
+    }
+    const semiParts = rawHtml.split(/[；;](?![^<]*>)/).map((s) => s.trim()).filter(Boolean);
+    if (semiParts.length >= 2) return semiParts;
+    if (rawHtml) points.push(rawHtml);
+    return points;
+  }
+
+  function renderBlindBox(card) {
+    let box = card.querySelector(".blind-box");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "blind-box";
+      const brief = card.querySelector(".brief-body");
+      if (brief) brief.parentNode.insertBefore(box, brief);
+    }
+    const pts = extractBlindPoints(card);
+    const count = Math.max(pts.length, 1);
+    const rowsHtml = pts.map((html, idx) => {
+      const num = CIRCLED_NUMS[idx] || ("(" + (idx + 1) + ")");
+      return '<button type="button" class="blind-row" data-blind-row="' + idx + '" title="点击核对/收起本条">' +
+        '<span class="blind-num">' + num + '</span>' +
+        '<span class="blind-blank" aria-hidden="true"></span>' +
+        '<span class="blind-answer">' + html + '</span>' +
+      '</button>';
+    }).join("");
+
+    box.innerHTML =
+      '<div class="blind-head">' +
+        '<span>🧠 完整背诵（共 ' + count + ' 点 · 仅留序号空白，点击单行可核对）</span>' +
+        '<div class="blind-head-btns">' +
+          '<button type="button" class="mini-btn" data-blind-cmd="toggle-all">👁 全部核对</button>' +
+          '<button type="button" class="mini-btn" data-blind-cmd="exit">退出盲背</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="blind-list">' + rowsHtml + '</div>';
+    box.hidden = false;
+  }
+
+  function toggleCardBlind(card, forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !card.classList.contains("is-blind");
+    card.classList.toggle("is-blind", next);
+    const btn = card.querySelector(".blind-card-btn");
+    if (btn) {
+      btn.classList.toggle("active", next);
+      btn.textContent = next ? "👁 退出盲背" : "①② 盲背";
+    }
+    const box = card.querySelector(".blind-box");
+    if (next) {
+      renderBlindBox(card);
+    } else if (box) {
+      box.hidden = true;
+    }
+  }
+
+  function refreshAllBlindBoxes() {
+    document.querySelectorAll(".card.is-blind").forEach((card) => renderBlindBox(card));
+  }
+
   function bindEvents() {
     // Mobile sidebar
     const sidebar = document.getElementById("sidebar");
@@ -10825,115 +10940,6 @@ body.sidebar-collapsed .main {
     });
 
     // Cloze Mask
-    const CIRCLED_NUMS = ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩","⑪","⑫","⑬","⑭","⑮","⑯","⑰","⑱","⑲","⑳"];
-    let globalBlind = false;
-
-    function extractBlindPoints(card) {
-      const isFull = document.body.classList.contains("mode-full") || card.classList.contains("is-open");
-      const container = isFull ? card.querySelector(".detail-content") : card.querySelector(".brief-body");
-      if (!container) return [];
-      const points = [];
-
-      // 0. Prefer explicit one-point-per-line rows (.pt-row or .diff-pt) if present
-      const lineRows = container.querySelectorAll(".pt-row, .diff-pt");
-      if (lineRows.length >= 1) {
-        lineRows.forEach((row) => {
-          const txtEl = row.querySelector(".pt-txt, .diff-txt");
-          const html = (txtEl ? txtEl.innerHTML : row.innerHTML).trim();
-          if (html) points.push(html);
-        });
-        if (points.length >= 1) return points;
-      }
-
-      // 1. Prefer explicit <li> items if present
-      const lis = container.querySelectorAll("li");
-      if (lis.length >= 2) {
-        lis.forEach((li) => {
-          const html = li.innerHTML.trim();
-          if (html) points.push(html.replace(/^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮]\s*/, ""));
-        });
-        return points;
-      }
-
-      // 2. Next check circled numbers ①②③ inside HTML/text
-      const rawHtml = container.innerHTML.trim();
-      const circledMatches = rawHtml.match(/[①②③④⑤⑥⑦⑧⑨⑩]/g);
-      if (circledMatches && circledMatches.length >= 2) {
-        const parts = rawHtml.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])/);
-        parts.forEach((p) => {
-          const cleaned = p.trim();
-          if (/^[①②③④⑤⑥⑦⑧⑨⑩]/.test(cleaned)) {
-            points.push(cleaned.replace(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*/, ""));
-          }
-        });
-        if (points.length >= 2) return points;
-      }
-
-      // 3. Fallback: split by <p> or Chinese semicolons ；
-      const ps = container.querySelectorAll("p");
-      if (ps.length >= 2) {
-        ps.forEach((p) => {
-          const h = p.innerHTML.trim();
-          if (h) points.push(h);
-        });
-        return points;
-      }
-      const semiParts = rawHtml.split(/[；;](?![^<]*>)/).map((s) => s.trim()).filter(Boolean);
-      if (semiParts.length >= 2) return semiParts;
-      if (rawHtml) points.push(rawHtml);
-      return points;
-    }
-
-    function renderBlindBox(card) {
-      let box = card.querySelector(".blind-box");
-      if (!box) {
-        box = document.createElement("div");
-        box.className = "blind-box";
-        const brief = card.querySelector(".brief-body");
-        if (brief) brief.parentNode.insertBefore(box, brief);
-      }
-      const pts = extractBlindPoints(card);
-      const count = Math.max(pts.length, 1);
-      const rowsHtml = pts.map((html, idx) => {
-        const num = CIRCLED_NUMS[idx] || ("(" + (idx + 1) + ")");
-        return '<button type="button" class="blind-row" data-blind-row="' + idx + '" title="点击核对/收起本条">' +
-          '<span class="blind-num">' + num + '</span>' +
-          '<span class="blind-blank" aria-hidden="true"></span>' +
-          '<span class="blind-answer">' + html + '</span>' +
-        '</button>';
-      }).join("");
-
-      box.innerHTML =
-        '<div class="blind-head">' +
-          '<span>🧠 完整背诵（共 ' + count + ' 点 · 仅留序号空白，点击单行可核对）</span>' +
-          '<div class="blind-head-btns">' +
-            '<button type="button" class="mini-btn" data-blind-cmd="toggle-all">👁 全部核对</button>' +
-            '<button type="button" class="mini-btn" data-blind-cmd="exit">退出盲背</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="blind-list">' + rowsHtml + '</div>';
-      box.hidden = false;
-    }
-
-    function toggleCardBlind(card, forceState) {
-      const next = typeof forceState === "boolean" ? forceState : !card.classList.contains("is-blind");
-      card.classList.toggle("is-blind", next);
-      const btn = card.querySelector(".blind-card-btn");
-      if (btn) {
-        btn.classList.toggle("active", next);
-        btn.textContent = next ? "👁 退出盲背" : "①② 盲背";
-      }
-      const box = card.querySelector(".blind-box");
-      if (next) {
-        renderBlindBox(card);
-      } else if (box) {
-        box.hidden = true;
-      }
-    }
-
-    function refreshAllBlindBoxes() {
-      document.querySelectorAll(".card.is-blind").forEach((card) => renderBlindBox(card));
-    }
 
     const blindGlobalBtn = document.getElementById("blind-btn");
     if (blindGlobalBtn) {
@@ -11151,7 +11157,9 @@ body.sidebar-collapsed .main {
       selectedTypes.clear();
       filterNote = false;
       filterMine = false;
+      selectedSource = "all";
       document.querySelectorAll("#attr-pills .pill").forEach((p) => p.classList.remove("active"));
+      document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.sourceFilter === "all"));
       searchInput.value = "";
       syncTypePills();
       applyFilters();
@@ -11200,7 +11208,7 @@ body.sidebar-collapsed .main {
       hubToggle.addEventListener("click", () => {
         const hub = document.getElementById("memory-hub");
         const collapsed = hub.classList.toggle("collapsed");
-        hubToggle.textContent = collapsed ? "展开 ▼" : "收起 ▲";
+        hubToggle.textContent = collapsed ? "展开速查总舱 ▼" : "收起速查总舱 ▲";
       });
     }
 
@@ -11675,10 +11683,10 @@ body.sidebar-collapsed .main {
     captureOriginalCards();
 
     // 1. Default-collapsed top Memory Hub & chapter Mind Maps (don't block first screen)
-    const hubBody = document.querySelector("#memory-hub .hub-body");
+    const hubEl = document.getElementById("memory-hub");
     const hubTog = document.getElementById("hub-toggle");
-    if (hubBody && hubTog) {
-      hubBody.style.display = "none";
+    if (hubEl && hubTog) {
+      hubEl.classList.add("collapsed");
       hubTog.textContent = "展开速查总舱 ▼";
     }
     document.body.classList.add("hide-mindmaps");
@@ -11784,21 +11792,23 @@ body.sidebar-collapsed .main {
       });
     }
 
-    // 6. Structured Card Edit Modal (add/delete/reorder ↑↓ points + summary + restore original)
+    // 6. Structured Card Edit Modal (add/delete/reorder ↑↓ points + lead + summary + restore original)
     let editingCardRef = null;
     const ecPointsList = document.getElementById("ec-points-list");
-    function renderEcPointRow(htmlVal) {
+    function renderEcPointRow(htmlVal, shouldFocus) {
       const row = document.createElement("div");
       row.className = "ec-pt-row";
       row.innerHTML =
         '<span class="ec-pt-num">①</span>' +
-        '<input class="ec-pt-input" type="text" />' +
+        '<textarea class="ec-pt-input" rows="2"></textarea>' +
         '<button class="ec-pt-btn" type="button" data-ec-move="up" title="上移">↑</button>' +
         '<button class="ec-pt-btn" type="button" data-ec-move="down" title="下移">↓</button>' +
         '<button class="ec-pt-btn del" type="button" data-ec-move="del" title="删除">×</button>';
-      row.querySelector(".ec-pt-input").value = htmlVal || "";
+      const ta = row.querySelector(".ec-pt-input");
+      ta.value = htmlVal || "";
       ecPointsList.appendChild(row);
       renumberEcPoints();
+      if (shouldFocus) ta.focus();
     }
     function renumberEcPoints() {
       const rows = ecPointsList.querySelectorAll(".ec-pt-row");
@@ -11808,12 +11818,18 @@ body.sidebar-collapsed .main {
       });
     }
     window.openStructuredEditModal = function(card) {
+      if (!card) return;
+      hideSelPopover();
       editingCardRef = card;
       const titleEl = card.querySelector('[data-field="title"]');
       const briefEl = card.querySelector('[data-field="brief"]');
+      const leadEl = briefEl ? briefEl.querySelector(".pt-lead") : null;
       const detailContent = card.querySelector(".detail-content");
       const sumTextEl = card.querySelector(".summary-text");
-      document.getElementById("ec-title").value = titleEl ? titleEl.textContent.trim() : "";
+      const titleInput = document.getElementById("ec-title");
+      const leadInput = document.getElementById("ec-lead");
+      titleInput.value = titleEl ? titleEl.textContent.trim() : "";
+      if (leadInput) leadInput.value = leadEl ? leadEl.innerHTML.trim() : "";
       document.getElementById("ec-summary").value = sumTextEl ? sumTextEl.innerHTML.trim() : "";
       document.getElementById("ec-detail").value = detailContent ? detailContent.innerHTML.trim() : "";
       ecPointsList.innerHTML = "";
@@ -11821,16 +11837,19 @@ body.sidebar-collapsed .main {
       if (rows.length > 0) {
         rows.forEach((r) => {
           const t = r.querySelector(".pt-txt, .diff-txt");
-          renderEcPointRow(t ? t.innerHTML.trim() : r.innerHTML.trim());
+          renderEcPointRow(t ? t.innerHTML.trim() : r.innerHTML.trim(), false);
         });
       } else if (briefEl) {
-        renderEcPointRow(briefEl.innerHTML.trim());
+        renderEcPointRow(briefEl.innerHTML.trim(), false);
+      } else {
+        renderEcPointRow("", false);
       }
       const restoreBtn = document.getElementById("ec-restore-btn");
       if (restoreBtn) restoreBtn.style.display = ORIGINAL_CARD_MAP[card.dataset.id] ? "" : "none";
       openModal("edit-card-modal");
+      setTimeout(() => { if (titleInput) titleInput.focus(); }, 30);
     };
-    document.getElementById("ec-add-pt-btn").addEventListener("click", () => renderEcPointRow(""));
+    document.getElementById("ec-add-pt-btn").addEventListener("click", () => renderEcPointRow("", true));
     ecPointsList.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-ec-move]");
       if (!btn) return;
@@ -11853,22 +11872,25 @@ body.sidebar-collapsed .main {
       const titleEl = editingCardRef.querySelector('[data-field="title"]');
       const briefEl = editingCardRef.querySelector('[data-field="brief"]');
       const detailContent = editingCardRef.querySelector(".detail-content");
+      const leadInput = document.getElementById("ec-lead");
+      const leadVal = leadInput ? leadInput.value.trim() : "";
       if (titleEl) titleEl.textContent = document.getElementById("ec-title").value.trim();
       const vals = Array.from(ecPointsList.querySelectorAll(".ec-pt-input"))
         .map((inp) => inp.value.trim())
         .filter(Boolean);
       const isHw = editingCardRef.dataset.source === "handwritten";
       if (briefEl) {
+        const leadHtml = leadVal ? ('<div class="pt-lead">' + leadVal + '</div>') : "";
         if (vals.length > 1) {
           const clsList = isHw ? "diff-list" : "pt-list";
           const clsRow = isHw ? "diff-pt" : "pt-row";
           const clsNum = isHw ? "diff-num" : "pt-num";
           const clsTxt = isHw ? "diff-txt" : "pt-txt";
-          briefEl.innerHTML = '<div class="' + clsList + '">' + vals.map((v, i) =>
+          briefEl.innerHTML = leadHtml + '<div class="' + clsList + '">' + vals.map((v, i) =>
             '<div class="' + clsRow + '"><span class="' + clsNum + '">' + (CIRCLED_NUMS[i] || ("(" + (i + 1) + ")")) + '</span><span class="' + clsTxt + '">' + v + '</span></div>'
           ).join("") + '</div>';
         } else {
-          briefEl.innerHTML = vals[0] || "";
+          briefEl.innerHTML = leadHtml + (vals[0] || "");
         }
       }
       if (detailContent) detailContent.innerHTML = document.getElementById("ec-detail").value.trim();
@@ -11880,6 +11902,7 @@ body.sidebar-collapsed .main {
         renderBlindBox(editingCardRef);
       }
       closeModal("edit-card-modal");
+      editingCardRef = null;
       showToast("卡片修改已保存（Ctrl+Z 可撤回）");
     });
     document.getElementById("ec-restore-btn").addEventListener("click", () => {
@@ -11896,8 +11919,20 @@ body.sidebar-collapsed .main {
       setCardSummaryHtml(editingCardRef, orig.summary);
       delete state.edits[editingCardRef.dataset.id];
       safeSaveState();
+      if (editingCardRef.classList.contains("is-blind")) {
+        const box = editingCardRef.querySelector(".blind-box");
+        if (box) box.remove();
+        renderBlindBox(editingCardRef);
+      }
       closeModal("edit-card-modal");
+      editingCardRef = null;
       showToast("已恢复该卡片原版内容（Ctrl+Z 可撤回）");
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
+        editingCardRef = null;
+      }
     });
 
     // 7. 3D Flip Flashcards Engine inside Practice Modal
