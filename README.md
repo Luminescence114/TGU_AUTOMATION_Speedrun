@@ -16,7 +16,7 @@
 | :--- | :--- | :--- | :--- |
 | `main` | 总体说明、`skills/` 目录、课程配置与 Pages 聚合发布脚本 | — | 默认分支 |
 | `icn` | 《工业控制网络》期末复习指南（CH1–CH6） | `v1.4.0` | 含模块化 `src/`、构建脚本 `src/build.py` 与完整历史 |
-| `xigai` | 《习概》全书总复习网页（导论–第十七章） | `xigai-v1.0.0` ~ `xigai-v2.6.0` | v2.6 新增 3D 叠卡上下张切换动效、闪卡环形进度与热力总览抽屉 |
+| `xigai` | 《习概》全书总复习网页（导论–第十七章） | `xigai-v1.0.0` ~ `xigai-v2.7.0` | v2.7 新增直接匹配优先排序检索、统一高度闪卡与双层抽卡切换动效 |
 
 ### `main` 分支目录结构
 
@@ -27,7 +27,7 @@ TGU_AUTOMATION_Speedrun/
 ├── skills/
 │   ├── README.md                      # Skills 目录索引
 │   └── interactive-study-web-guide/
-│       └── SKILL.md                   # 互动考前复习网页制作指南与 Skill 规范（v2.0）
+│       └── SKILL.md                   # 互动考前复习网页制作指南与 Skill 规范（v2.1）
 ├── scripts/
 │   └── build_portal.py                # 零依赖 Python 3 导航页与站点聚合脚本
 ├── .github/

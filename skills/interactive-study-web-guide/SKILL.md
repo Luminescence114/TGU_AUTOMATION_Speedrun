@@ -3,11 +3,11 @@ name: interactive-study-web-guide
 description: Build or update single-file offline interactive HTML exam review web apps from textbooks, PPTs, syllabi, or notes (including flashcards, 3-tab quiz & batch exam paper, memory hub, mindmaps, multi-branch GitHub Pages publishing, and incremental source merging). Use whenever the user asks to create, revise, or merge study materials into an interactive review webpage, exam prep guide, flashcards/quiz HTML app, or mentions 复习网页, 互动复习, 考前总复习, 刷题闪卡, 组卷模考, or updating an existing review HTML file.
 ---
 
-# 互动考前复习网页制作指南与 Skill 规范（v2.0）
+# 互动考前复习网页制作指南与 Skill 规范（v2.1）
 
 > 适用于将课程教材、PPT、考纲、题库文档（`.doc`/`.docx`）与手写笔记，整理为**单文件离线可用、桌面与手机双端自适应、支持多分支 GitHub Pages 聚合发布**的交互式期末复习网页（HTML）。
 >
-> 本规范整合了理工图解型课程（如 `icn` v1.4.0）与记忆背诵型课程（如 `xigai` v2.0.0–v2.6.0）的全部实战成果。新开对话只需加载本 Skill 并提供课程资料，即可**零返工直接交付成熟形态**。
+> 本规范整合了理工图解型课程（如 `icn` v1.4.0）与记忆背诵型课程（如 `xigai` v2.0.0–v2.7.0）的全部实战成果。新开对话只需加载本 Skill 并提供课程资料，即可**零返工直接交付成熟形态**。
 
 ---
 
@@ -20,14 +20,14 @@ description: Build or update single-file offline interactive HTML exam review we
 | 模块 | 默认交付标准 |
 | :--- | :--- |
 | **工程与离线** | 模块化 `src/` + 纯 Python 3 标准库一键构建，同步输出 `index.html` 与 `dist/<课程名>.html`；按课程隔离 `localStorage` 键名；零 `alert`/`confirm`/`prompt`；默认零外部依赖离线可用（开源字体支持联网增强 + 静默离线回退）。 |
-| **顶栏与搜索** | 桌面三列对称（左品牌、中三主标签、右日期实时时钟与折叠箭头），非考点视图自动收起第二行；宽屏（`>= 1200px`）第二栏直接集成**字体选择 + 字号缩放 + 可展开搜索小横条**（`112px -> 256px`），并隐藏下方重复搜索栏；手机端（`<= 900px`）采用实底双层不重叠顶栏。 |
+| **顶栏与搜索** | 桌面三列对称（左品牌、中三主标签、右日期实时时钟与折叠箭头），非考点视图自动收起第二行；宽屏（`>= 1200px`）第二栏直接集成**字体选择 + 字号缩放 + 可展开搜索小横条**（`112px -> 256px`），并隐藏下方重复搜索栏；全站搜索（主复习页、闪卡总览、题库目录）统一遵循**直接匹配优先并按匹配度降序排**；手机端（`<= 900px`）采用实底双层不重叠顶栏。 |
 | **侧边栏目录** | 右边缘拖拽调宽（`190–460px`，双击复位）；宽屏左侧透明渐变羽化融合背景；支持展开每章**具体考点/题目树**（`▸` 逐章展开 + 一键展开/收起题目）；悬停显示完整标题气泡；底部/顶部实时定位胶囊 + 滚动跟随（`1.4s` 手动冷却不抢滚动）；切到刷题/闪卡时自动收回，回到考点自动恢复原状。 |
 | **Hero 引导框** | 支持折叠并持久化；**收起态仅保留第一行标题与按钮**（隐藏副标题小字）；展开态内置 6 张柔和交互/动效微示例卡（挖空标注、原地盲背、侧栏树/调宽、3D 拖拽翻卡与快捷键、收藏与错题、迷你时间轴与设置提示）。 |
 | **章节与导图** | 强章节边界（加大章间距、顶分割线、渐变强调色左条 `.ch-head` 与大号章标题）；每章思维导图**独立展开/收起**（禁止全局锁死），顶栏按钮仅作批量全开/全收；导图折叠态隐藏 `.mm-expand-all-btn`。 |
 | **阅读、编辑与字体** | 速背/原文双向切换（`.force-open` / `.force-close`）；1:1 零位移原地盲背（`.blind-unit`）；多行安全 `TreeWalker` 划词标注（高亮 / 挖空 / 字体 / 8 套日夜自适应语义色 + 自定义取色器）；5 套开源中文字体（默认开启联网加载，离线静默回退）；原始快照保障 `↺ 恢复原版` 与 `Ctrl+Z`。 |
 | **考前速查总舱** | 默认折叠；含**定位词/易混对比表**（可编辑 + `{{挖空}}` + 遮罩自测；**操作列与管理控件默认隐藏**，点击 `⚙️ 编辑条目` 才显现）与**交互式时间轴/公式轴**（宽屏横轴滚轮拖拽、手机竖轴左轨、时代筛选、遮罩自测与节点增删改）。 |
 | **三标签刷题系统** | ① `✏️ 刷题练习`（分组范围、随机 10/20/30、收藏/错题/模拟卷/分章、**选项打乱**、手动收藏与错题、单题重做）；② `📄 组卷模考`（默认 10 题、答题卡跳转、未答二次确认提交、一次性判卷、计时、错题自动入错题本）；③ `📋 题库与错题本`（全题检索、收藏/错题筛选、手动增删、展开答案、一键去做此题）。 |
-| **3D 记忆闪卡** | CSS Grid `grid-area: 1/1` 自适应真实叠卡（手机限高 `62dvh` 内滚）；点击卡片或 `Space` 翻转（不放冗余翻转按钮）；仅在增强动效下开启**横向按住拖拽 3D 翻卡**与**3D 叠卡上下张切换**；配备 SVG 环形进度、可点击热力条、`▶ 下张未熟` 与可折叠可搜索双列卡片总览抽屉。 |
+| **3D 记忆闪卡** | **统一固定物理高度**（桌面 `clamp(390px, 50vh, 470px)` / 手机 `clamp(340px, 56dvh, 460px)`，长答案于卡内 `.fc-back-scroll` 滚动防跳动）；点击卡片或 `Space` 翻转（不放冗余翻转按钮）；仅在增强动效下开启**横向按住拖拽 3D 翻卡**与**双层并行「抽走顶卡」上下张切换**；掌握总览保留 SVG 环形进度、统计徽章、可点击热力条、`▶ 下张未熟` 与可折叠可搜索双列卡片总览抽屉（**不放冗余线性进度条**）。 |
 | **动效引擎** | 设置页提供 `增强 / 默认` 动效切换；零依赖离线 WAAPI FLIP 引擎驱动展开/收起、滑动顶栏胶囊 `.nav-pill-ink` 与方向感知页面切换；批量操作自动绕过 FLIP 保持 60fps。 |
 | **理工图解扩展** | 含空间结构/原理图的课程额外启用零 CDN Canvas 3D 拓扑模型 + 宽图 SVG 手机横滑 + 全站点击图片全屏矢量缩放/横屏灯箱（见第五节 7）。 |
 
@@ -63,7 +63,7 @@ description: Build or update single-file offline interactive HTML exam review we
 推荐采用「**一分支一课程**」仓库布局：
 - `main` 分支：总说明 `README.md`、`courses.json`、聚合构建脚本 `scripts/build_portal.py`、`.github/workflows/deploy-pages.yml` 与本 `skills/` 目录。
 - `<course-branch>` 分支：独立维护该课程源码、成品 `index.html` 与完整 `git log`。
-- **版本标签加课程前缀**（如 `icn-v1.4.0`、`xigai-v2.6.0`），避免多课程标签冲突。
+- **版本标签加课程前缀**（如 `icn-v1.4.0`、`xigai-v2.7.0`），避免多课程标签冲突。
 - 课程更新后推送课程分支并同步更新 `main` 的 `courses.json` 版本号（或手动触发 **Actions → Deploy Pages**），确保聚合首页与子路径 `/<slug>/` 一致。
 
 ### 3. 发布前自动化验证流水线
@@ -72,9 +72,10 @@ description: Build or update single-file offline interactive HTML exam review we
 1. **备份上一版**：修改前备份成品为 `.prev`，便于快速回滚与 diff。
 2. **语法与结构校验**：使用 Node `vm.Script` 校验生成 HTML 内全部 `<script>` 语法；校验 CSS 花括号 `{` / `}` 配平；断言零 `alert(` / `confirm(` / `prompt(`。
 3. **纯函数单元测试（Node）**：抽取并验证核心逻辑函数，至少覆盖：
+   - `scoreTextMatch`（直接完整词匹配严格高于模糊子序列与拼写容错、多词全直接高于混模糊、降序分值层级）
    - `gradeQuizPaper`（模考判卷、正确率、自动入错题本）
    - `computeDragFlipOutcome`（3D 拖拽翻卡阈值与角度）
-   - `buildFcNavKeyframes`（叠卡切换方向与正反面变换顺序）
+   - `buildFcDeckTransition`（双层并行抽卡切换：`dir=1` 顶卡左抽底层抬升、`dir=-1` 前卡放回原卡沉底、默认模式关闭幽灵层）
    - `computeFlashcardStats`（环形进度与热力计数）
    - `classifyTimelineEra`（时间轴分期归类）
    - `favQs` / `wrongQs` 去重与增删
@@ -157,13 +158,19 @@ description: Build or update single-file offline interactive HTML exam review we
 
 ## 五、核心交互规范
 
-### 1. 全书智能模糊搜索（`scoreCardMatch`）
+### 1. 全站统一「直接匹配优先」分层相关性搜索（`scoreTextMatch`）
 
-- 跨章节自动搜索（无需先切回「全部」）；
-- 空格分隔多关键词拆分匹配；
-- 中文非连续子序列匹配（如「总控」命中「现场总线控制系统」）；
-- 英文/缩写 Levenshtein 拼写容错与同义词权重；
-- 按相关度排序，显示命中计数与一键「清空搜索」；桌面宽屏与顶栏胶囊 `#tb-search-box` 双向联动。
+主复习页搜索框、闪卡总览搜索（`#fc-ov-search`）与题库目录搜索（`#qdir-search`）共用同一套纯函数打分引擎 `scoreTextMatch(query, fields)`：
+
+- **严格分层加权**：
+  1. **连续完整短语直接命中（`exact`）**：`title === qRaw`（+120000）> `title.startsWith(qRaw)`（+70000）> `title.includes(qRaw)`（+45000+位置加权）> `meta.includes(qRaw)`（+30000）> `brief.includes(qRaw)`（+20000）> `full.includes(qRaw)`（+12000）；
+  2. **全部关键词直接字面命中（`direct`）**：额外奖励 +5000，且单字词标题 > 元数据 > 速背 > 正文（含词频加成）；
+  3. **模糊回退（`fuzzy`）**：中文非连续子序列（`isSubsequence`，仅 35–120 分）与英文/缩写 Levenshtein 容错（`<= 1`，50 分）**严格低于任何字面直接命中**，绝不让跳字标题压过正文直接命中。
+- **跨章全局降序重排与无损归位**：
+  - 主搜索命中后隐藏 `#chapters-root`，显示 `#search-results-list`，按 `(b.score - a.score) || (a.origIdx - b.origIdx)` 移入真实卡片 DOM（在原位置插入 Comment 锚点并存入 `WeakMap`），并在 `.card-tags` 注入章节 + `直接匹配 / 模糊相关` 徽章；
+  - 清空搜索、点击侧栏章节或**导出自包含 HTML（`cloneNode`）前**必须调用 `restoreSearchOrder()` 将卡片无损归位；
+  - 闪卡总览 `#fc-ov-search` 与题库目录 `#qdir-search` 同步使用 `scoreTextMatch` 并降序重排（闪卡总览可附 `直接 / 相关` 微标）。
+- **宽屏与状态反馈**：跨章节自动搜索、显示命中总数（细分直接匹配与模糊相关条数）与一键「清空搜索」；桌面宽屏与顶栏胶囊 `#tb-search-box` 双向联动；新建闪卡集 `buildFlashcards` 时按 `dataset.origIdx` 排序，避免受当前主搜索顺序影响。
 
 ### 2. 双向速背/原文、原地盲背、多行安全标注与开源字体
 
@@ -212,18 +219,19 @@ description: Build or update single-file offline interactive HTML exam review we
 
 ### 5. 3D 记忆闪卡与掌握总览
 
-- **真实自适应叠卡**：采用 CSS Grid `grid-area: 1/1` 让正反面共享空间并随内容自适应高度（手机端限高 `max-height: 62dvh` 内部滚动）；直接**点击卡片或按 `Space` 翻转**，取消独立「翻转」按钮。
+- **统一固定物理高度叠卡（零上下跳动）**：`.fc-card` 与 `.fc-ghost-layer` 统一使用固定物理高度（桌面 `clamp(390px, 50vh, 470px)` / 手机 `clamp(340px, 56dvh, 460px)`），背面内容置于 `.fc-back-scroll` 内独立滚动（`flex: 1; min-height: 0; overflow-y: auto;`），切换短/长卡片时下方按钮与页面布局纹丝不动；直接**点击卡片或按 `Space` 翻转**，取消独立「翻转」按钮。
 - **横向按住拖拽 3D 翻卡（仅增强动效）**：
   - 设置 `touch-action: pan-y` 保留页面纵向滚动，横向拖动实时更新角度与反光高光 `--fc-sheen`；
   - 松手收尾时加 `.is-settling { transition: none !important; }`，WAAPI 动画使用 `fill: "forwards"`，结束后同步切换 `.is-flipped`、调用 `anim.cancel()` 并 `void el.offsetWidth` 强制刷帧，彻底消除松手闪烁与回弹二次旋转；
   - 卡片 `:hover` 仅使用纯 `box-shadow` 变化，禁止叠加 `transform` 倾斜干扰 3D 状态。
-- **3D 叠卡上下张切换动效（仅增强动效）**：
-  - 参考 `nolimits4web/swiper` Cards Effect 思路实现 `buildFcNavKeyframes` / `navigateFlashcard`；
-  - **严格变换顺序不变量**：始终把 `translate3d(...) rotateZ(...)` 写在 `rotateY(180deg)` **之前**，确保卡片翻到背面时左右抛出方向不会镜像反转；
-  - 使用递增 `fcNavToken` 防快速连点竞态错位。
-- **掌握总览区（`#fc-mastery-bar` + `#fc-overview-drawer`）**：
-  - SVG 环形进度条 + `本组 / 已标熟 / 剩余` 胶囊 + 渐变进度条 + 可点击 `#fc-heatmap` 定位条 + `▶ 下张未熟` 快捷跳转；
-  - 可折叠双列卡片总览抽屉 `#fc-overview-drawer`，支持按状态筛选、关键字搜索与直接切换已熟/未熟（不打乱当前正反面翻转状态）。
+- **双层并行「抽走顶卡」切卡动效（`.fc-ghost-layer` + `buildFcDeckTransition`）**：
+  - 参考 `nolimits4web/swiper` Cards Effect，摒弃生硬的单节点先淡出再淡入串行过渡，改用真实双层并行动画：
+    - **下一张（`dir >= 0`）**：先将当前可见面（正或背）快照写入顶层 `.fc-ghost-card`（`z-index: 6`）并向左上轻抬抽离（`-112%`、`rotateZ(-13deg)`），同时底层真实 `#fc-card` 立即渲染新卡并同步从 `scale(0.955)` 抬升到位；
+    - **上一张（`dir < 0`）**：将原卡置于底层沉退（`.fc-ghost-layer.is-under`，`z-index: 1`），真实新卡（`.is-returning`，`z-index: 5`）从左侧平滑放回牌堆顶部；
+  - 增强/默认模式双轨支持（默认模式使用轻柔位移淡入，无幽灵层）；使用递增 `fcNavToken` 与 `cancelFcNavAnim()` 彻底防快速连点竞态与幽灵残留。
+- **精简掌握总览区（`#fc-mastery-bar` + `#fc-overview-drawer`）**：
+  - 仅保留 SVG 环形进度条、`本组 / 已标熟 / 剩余` 胶囊、可点击 `#fc-heatmap` 定位条与 `▶ 下张未熟` 快捷跳转（**移除冗余线性进度条 `.fc-prog-track`**，界面更利落）；
+  - 可折叠双列卡片总览抽屉 `#fc-overview-drawer`，支持按状态筛选、`scoreTextMatch` 直接匹配优先检索与直接切换已熟/未熟（不打乱当前正反面翻转状态）。
 
 ### 6. 零依赖 WAAPI FLIP 动效引擎（`enhanced` vs `default`）
 
@@ -254,7 +262,10 @@ description: Build or update single-file offline interactive HTML exam review we
 | **百卡页面切字体或调字号明显卡顿** | 100+ 卡片全量布局重排 + 大半径 `blur` 重绘 + 频繁同步写 `localStorage` | `.chapter` 加 `content-visibility: auto; contain-intrinsic-size: auto 1100px`；`.card` 加 `contain: layout style`；`.ambient-bg` 加 `contain: strict`（`blur(36px)`）；`rAF` 更新变量并 `250ms` 防抖存储 |
 | **导图全局关闭后单章打不开 / 折叠态残留死按钮** | 使用了 `body.hide-mindmaps` 全局 CSS 强制覆盖；折叠态仍渲染 `展开全部要点` | 移除全局锁定改为批量操作；CSS 添加 `.mindmap-box.collapsed .mm-expand-all-btn { display: none; }` |
 | **3D 拖拽翻卡松手时闪烁、瞬移或二次旋转** | 移除 `.is-dragging` 重新激活 CSS `transition`；WAAPI 缺 `fill: "forwards"`；`:hover` 附加了 `transform` | 收尾全程挂 `.is-settling { transition: none !important; }`，WAAPI 用 `fill: "forwards"`，完成后切换 `.is-flipped`、`cancel()` 并同步 `void offsetWidth`；`:hover` 改为纯 `box-shadow` |
-| **3D 叠卡上下张切换在背面时飞出方向反了** | 把 `rotateY(180deg)` 写在 `translate3d()` 前面导致局部 X 轴镜像翻转 | **不变量**：永远将 `translate3d(...) rotateZ(...)` 写在 `rotateY(180deg)` 之前 |
+| **3D 叠卡上下张切换在背面时飞出方向反了 / 串行停顿不丝滑** | 把 `rotateY(180deg)` 写在 `translate3d()` 前面导致局部 X 轴镜像反转；或单节点先淡出再淡入存在空白停顿 | 改用双层并行 `.fc-ghost-layer` 抽卡（`buildFcDeckTransition`）：将当前可见面快照渲染到无 `rotateY` 的独立幽灵层抽离，同时底层真卡并行抬升到位 |
+| **模糊子序列压过直接字面匹配 / 搜索结果未按匹配度重排** | 标题跳字分高于正文直接词命中；仅做显示/隐藏过滤未重排 DOM 节点 | 统一使用 `scoreTextMatch` 分层加权（连续完整短语 > 全词直接 > 模糊回退）；主搜索通过 `#search-results-list` + `WeakMap` 注释锚点实时排序 |
+| **导出 HTML 时把搜索结果页里的卡片写歪位置** | 主搜索期间真实 `.card` 被临时移入 `#search-results-list`，直接 `cloneNode` 会固化错位 DOM | 导出按钮内先调用 `restoreSearchOrder()`，完成 `cloneNode` 后再重新 `applyFilters()` |
+| **闪卡切换时下方按钮与页面上下跳动** | 卡片高度纯随内容撑开，短题和长答案高度差异巨大 | 给 `.fc-card` 与 `.fc-ghost-layer` 设定统一固定高度（桌面 `clamp(390px, 50vh, 470px)` / 手机 `clamp(340px, 56dvh, 460px)`），背面内容置于 `.fc-back-scroll` 内滚动 |
 | **WAAPI 折叠动画快速连点后卡死高度或误隐藏** | 上一个动画未取消就启动新动画；在 `oncancel` 里误执行了 `el.hidden = true` | 用 `WeakMap` 追踪活跃动画 token；`onfinish` 与 `oncancel` 都清理内联样式；`el.hidden = true` **仅在 `onfinish`** 中执行 |
 | **手机端宽图小到看不清** | 多子图 SVG 套用 `max-width: 100%` 被压到 320px 宽 | 自动识别宽图保留 `min-width: 580px` 单指横滑 + 全站点击图片打开全屏缩放与 `↻ 横屏` 灯箱 |
 | **手机端搜索放大 / 按钮太矮难按** | `.search-input` 字号 `< 16px` 触发系统放大；筛选标签折多行；选项太矮 | 手机端 `.search-input` 固定 `16px`；`.filter-row` 单行横滑；`.quiz-opt` 保持 `min-height: 44px`；弹窗加 `max-height: 86vh; overflow-y: auto` |
@@ -270,7 +281,7 @@ description: Build or update single-file offline interactive HTML exam review we
 ### 模板 A：新建一门课程复习网页
 
 ```text
-请按 interactive-study-web-guide（v2.0）默认基线，把上传的《<课程名>》资料做成单文件离线互动复习网页。
+请按 interactive-study-web-guide（v2.1）默认基线，把上传的《<课程名>》资料做成单文件离线互动复习网页。
 仓库分支：<course-slug>（本地存储键名：<course-slug>_review_state），保留原有全部考点与题库不编造。
 特殊要求：<可选：例如“含电路/拓扑图需加 Canvas 3D 与全屏灯箱”，或写“无”>
 ```
@@ -278,7 +289,7 @@ description: Build or update single-file offline interactive HTML exam review we
 ### 模板 B：合并新资料或迭代现有复习网页
 
 ```text
-请按 interactive-study-web-guide（v2.0），将新上传的<笔记/题库文件>增量合并到现有《<课程名>》网页并升级版本号。
+请按 interactive-study-web-guide（v2.1），将新上传的<笔记/题库文件>增量合并到现有《<课程名>》网页并升级版本号。
 请先完成去重清洗、零泄题检查与 Node 语法/单测校验，通过后推送对应分支并同步更新 main 聚合页。
 本次额外改动：<可选，或写“无”>
 ```
