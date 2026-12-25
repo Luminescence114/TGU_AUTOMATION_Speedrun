@@ -1,131 +1,284 @@
 ---
 name: interactive-study-web-guide
-description: Build or update single-file offline interactive HTML exam review web apps from textbooks, PPTs, syllabi, or notes. Use whenever the user asks to create, revise, or merge study materials into an interactive review webpage, exam prep guide, flashcards/quiz HTML app, or mentions 复习网页, 互动复习, 考前总复习, 刷题闪卡, or updating an existing review HTML file.
+description: Build or update single-file offline interactive HTML exam review web apps from textbooks, PPTs, syllabi, or notes (including flashcards, 3-tab quiz & batch exam paper, memory hub, mindmaps, multi-branch GitHub Pages publishing, and incremental source merging). Use whenever the user asks to create, revise, or merge study materials into an interactive review webpage, exam prep guide, flashcards/quiz HTML app, or mentions 复习网页, 互动复习, 考前总复习, 刷题闪卡, 组卷模考, or updating an existing review HTML file.
 ---
 
-# 互动考前复习网页制作指南与 Skill 规范
+# 互动考前复习网页制作指南与 Skill 规范（v2.0）
 
-> 适用于将课程教材、PPT、考纲、纯考点文档与手写笔记，整理为**零外部依赖、单文件离线可用、桌面与手机双端自适应**的交互式期末复习网页（HTML）。
-
----
-
-## 一、适用场景
-
-- 用户上传课程教材、PPT、考纲或复习笔记，要求制作单文件离线互动复习网页。
-- 用户需要将第二份资料（如手写笔记、同学整理版、补充讲义）增量合并到现有复习网页中，避免重复并突出差异。
-- 用户需要对已有复习网页进行视觉升级、3D/2D 互动图解改造、模糊搜索、自定义挖空、题库扩展、移动端深度适配或打包 Git 工程上传 GitHub。
+> 适用于将课程教材、PPT、考纲、题库文档（`.doc`/`.docx`）与手写笔记，整理为**单文件离线可用、桌面与手机双端自适应、支持多分支 GitHub Pages 聚合发布**的交互式期末复习网页（HTML）。
+>
+> 本规范整合了理工图解型课程（如 `icn` v1.4.0）与记忆背诵型课程（如 `xigai` v2.0.0–v2.6.0）的全部实战成果。新开对话只需加载本 Skill 并提供课程资料，即可**零返工直接交付成熟形态**。
 
 ---
 
-## 二、工程架构与构建工作流
+## 一、快速开局默认基线（减少前期提示词）
 
-1. **模块化源码 + 单文件离线成品**
-   - 复杂复习网页应拆分为模块化构建目录，避免直接手工编辑数千行巨型 HTML：
-     - `src/build.py`：纯 Python 3 标准库一键打包脚本
-     - `src/styles.py`：主题配色、流动背景、响应式布局与交互样式
-     - `src/app_js.py`：核心状态管理、模糊搜索、挖空标注、3D/2D 互动实验、全屏灯箱、刷题与闪卡
-     - `src/data_cards.py`：各章考点卡片、易混对比表、速记口诀、公式与题型结构
-     - `src/extracted_data.js`：题库、3D 闪卡与百分模拟卷数据
-     - `src/extracted_svgs.json`：课程矢量原理图 SVG 集合
-   - 成品必须满足：**单文件完全离线可用、零外部 CDN、零 `alert`/`confirm`/`prompt`、所有 `localStorage` 读写包裹在 `try/catch` 中**。
-   - 每次修改前先将上一版成品备份为 `.prev`，改完后通过 Node `vm.Script` 校验 JS 语法及关键 DOM/CSS 断言。
+### 零提示词默认即交付清单
 
-2. **GitHub 仓库导出与 Pages 部署规范**
-   - 导出 Git 压缩包时，将 `src/build.py` 的路径改为基于 `os.path.dirname(os.path.abspath(__file__))` 的相对路径，运行 `python3 src/build.py` 时同步输出：
-     - `dist/<课程名期末复习指南>.html`（离线收藏与分享用）
-     - `index.html`（仓库根目录入口，开启 GitHub Pages 后即可直接在线访问）
-   - 仓库内附带 `.gitignore`、`README.md`（含本地构建与推送命令）和 `CHANGELOG.md`（记录完整迭代里程碑），并初始化干净的 `main` 分支。
+除非用户明确要求简化或关闭，**新建或重构复习网页时应在 v1 即默认内置以下能力**，不必等用户多轮追问：
+
+| 模块 | 默认交付标准 |
+| :--- | :--- |
+| **工程与离线** | 模块化 `src/` + 纯 Python 3 标准库一键构建，同步输出 `index.html` 与 `dist/<课程名>.html`；按课程隔离 `localStorage` 键名；零 `alert`/`confirm`/`prompt`；默认零外部依赖离线可用（开源字体支持联网增强 + 静默离线回退）。 |
+| **顶栏与搜索** | 桌面三列对称（左品牌、中三主标签、右日期实时时钟与折叠箭头），非考点视图自动收起第二行；宽屏（`>= 1200px`）第二栏直接集成**字体选择 + 字号缩放 + 可展开搜索小横条**（`112px -> 256px`），并隐藏下方重复搜索栏；手机端（`<= 900px`）采用实底双层不重叠顶栏。 |
+| **侧边栏目录** | 右边缘拖拽调宽（`190–460px`，双击复位）；宽屏左侧透明渐变羽化融合背景；支持展开每章**具体考点/题目树**（`▸` 逐章展开 + 一键展开/收起题目）；悬停显示完整标题气泡；底部/顶部实时定位胶囊 + 滚动跟随（`1.4s` 手动冷却不抢滚动）；切到刷题/闪卡时自动收回，回到考点自动恢复原状。 |
+| **Hero 引导框** | 支持折叠并持久化；**收起态仅保留第一行标题与按钮**（隐藏副标题小字）；展开态内置 6 张柔和交互/动效微示例卡（挖空标注、原地盲背、侧栏树/调宽、3D 拖拽翻卡与快捷键、收藏与错题、迷你时间轴与设置提示）。 |
+| **章节与导图** | 强章节边界（加大章间距、顶分割线、渐变强调色左条 `.ch-head` 与大号章标题）；每章思维导图**独立展开/收起**（禁止全局锁死），顶栏按钮仅作批量全开/全收；导图折叠态隐藏 `.mm-expand-all-btn`。 |
+| **阅读、编辑与字体** | 速背/原文双向切换（`.force-open` / `.force-close`）；1:1 零位移原地盲背（`.blind-unit`）；多行安全 `TreeWalker` 划词标注（高亮 / 挖空 / 字体 / 8 套日夜自适应语义色 + 自定义取色器）；5 套开源中文字体（默认开启联网加载，离线静默回退）；原始快照保障 `↺ 恢复原版` 与 `Ctrl+Z`。 |
+| **考前速查总舱** | 默认折叠；含**定位词/易混对比表**（可编辑 + `{{挖空}}` + 遮罩自测；**操作列与管理控件默认隐藏**，点击 `⚙️ 编辑条目` 才显现）与**交互式时间轴/公式轴**（宽屏横轴滚轮拖拽、手机竖轴左轨、时代筛选、遮罩自测与节点增删改）。 |
+| **三标签刷题系统** | ① `✏️ 刷题练习`（分组范围、随机 10/20/30、收藏/错题/模拟卷/分章、**选项打乱**、手动收藏与错题、单题重做）；② `📄 组卷模考`（默认 10 题、答题卡跳转、未答二次确认提交、一次性判卷、计时、错题自动入错题本）；③ `📋 题库与错题本`（全题检索、收藏/错题筛选、手动增删、展开答案、一键去做此题）。 |
+| **3D 记忆闪卡** | CSS Grid `grid-area: 1/1` 自适应真实叠卡（手机限高 `62dvh` 内滚）；点击卡片或 `Space` 翻转（不放冗余翻转按钮）；仅在增强动效下开启**横向按住拖拽 3D 翻卡**与**3D 叠卡上下张切换**；配备 SVG 环形进度、可点击热力条、`▶ 下张未熟` 与可折叠可搜索双列卡片总览抽屉。 |
+| **动效引擎** | 设置页提供 `增强 / 默认` 动效切换；零依赖离线 WAAPI FLIP 引擎驱动展开/收起、滑动顶栏胶囊 `.nav-pill-ink` 与方向感知页面切换；批量操作自动绕过 FLIP 保持 60fps。 |
+| **理工图解扩展** | 含空间结构/原理图的课程额外启用零 CDN Canvas 3D 拓扑模型 + 宽图 SVG 手机横滑 + 全站点击图片全屏矢量缩放/横屏灯箱（见第五节 7）。 |
+
+> 极简开局提示词模板已放在文末 [第七节](#七极简开局提示词模板)，可直接复制使用。
 
 ---
 
-## 三、内容梳理与多源资料合并规范
+## 二、工程架构、多分支 Pages 聚合与自动化验证
 
-1. **严格忠于原资料**：所有定义、关键词、数字参数、公式与例题必须逐字源于上传的 PPT/教材/考纲，严禁编造考点或题目。
-2. **题型与来源结构化**：按课程真实考纲题型（如选择、概念、简答、论述、计算、设计、分析）分类，支持多选题型筛选、来源筛选、收藏/批注筛选。
-3. **多条要点逐行排版**：凡含带圈数字 `①②③` 或分号并列要点的内容，必须严格「一条一行」（左对齐序号徽章 + 缩进正文），绝不挤成一大段（括号内页码注释中的带圈号除外）。
+### 1. 模块化源码 + 单文件离线成品
+
+复杂复习网页拆分为模块化目录，避免直接手工编辑数千行巨型 HTML：
+
+- `src/build.py`：纯 Python 3 标准库一键打包脚本，路径基于 `os.path.dirname(os.path.abspath(__file__))`
+- `src/styles.py`：主题配色、流动背景、响应式布局、3D 与动效样式
+- `src/app_js.py`：状态管理、模糊搜索、多行安全标注、总舱、三标签刷题、3D 闪卡、WAAPI FLIP 动效引擎与（可选）Canvas 3D / 全屏灯箱
+- `src/content_hub.html`（或 `src/data_cards.py`）：考前速查总舱、易混定位表、速记口诀、时间轴/公式数据
+- `src/content_chapters.html`：各章考点卡片与思维导图结构
+- `src/extracted_quizzes.js`：题库、3D 闪卡与模拟卷数据
+- `src/sidebar_nav.json`：侧栏目录索引与章内卡片/题目清单
+- `src/extracted_svgs.json`：（可选）课程矢量原理图 SVG 集合
+
+运行 `python3 src/build.py` 时同步输出完全一致的两份成品：
+- `index.html`（仓库根目录入口，GitHub Pages 直接访问）
+- `dist/<课程名期末复习指南>.html`（离线收藏与本地分享）
+
+**强制底线**：
+- 零 `alert` / `confirm` / `prompt`（所有确认均使用界面内二次点击或自定义浮层）。
+- 所有 `localStorage` 读写包裹在 `try/catch` 中，且**每门课程使用独立键名**（如 `<slug>_review_state`、`xigai_review_v2_state`、`icn_review_state`），防止同一 GitHub Pages 域名下多门课程互相覆盖状态。
+
+### 2. 多分支 GitHub Pages 聚合规范
+
+推荐采用「**一分支一课程**」仓库布局：
+- `main` 分支：总说明 `README.md`、`courses.json`、聚合构建脚本 `scripts/build_portal.py`、`.github/workflows/deploy-pages.yml` 与本 `skills/` 目录。
+- `<course-branch>` 分支：独立维护该课程源码、成品 `index.html` 与完整 `git log`。
+- **版本标签加课程前缀**（如 `icn-v1.4.0`、`xigai-v2.6.0`），避免多课程标签冲突。
+- 课程更新后推送课程分支并同步更新 `main` 的 `courses.json` 版本号（或手动触发 **Actions → Deploy Pages**），确保聚合首页与子路径 `/<slug>/` 一致。
+
+### 3. 发布前自动化验证流水线
+
+每次修改或发布前执行：
+1. **备份上一版**：修改前备份成品为 `.prev`，便于快速回滚与 diff。
+2. **语法与结构校验**：使用 Node `vm.Script` 校验生成 HTML 内全部 `<script>` 语法；校验 CSS 花括号 `{` / `}` 配平；断言零 `alert(` / `confirm(` / `prompt(`。
+3. **纯函数单元测试（Node）**：抽取并验证核心逻辑函数，至少覆盖：
+   - `gradeQuizPaper`（模考判卷、正确率、自动入错题本）
+   - `computeDragFlipOutcome`（3D 拖拽翻卡阈值与角度）
+   - `buildFcNavKeyframes`（叠卡切换方向与正反面变换顺序）
+   - `computeFlashcardStats`（环形进度与热力计数）
+   - `classifyTimelineEra`（时间轴分期归类）
+   - `favQs` / `wrongQs` 去重与增删
+4. **线上实测核对**：Pages 部署成功后核对 `/`、`/icn/` 及当前课程 `/<slug>/` 返回 HTTP `200`，并对本地与线上 HTML 做 **LF 换行归一化后比对 SHA-256**（避免 Windows CRLF 误报差异）。若本地无浏览器自动化驱动（如离线环境下 Selenium 不可达），如实说明已完成的验证层级与未覆盖项，绝不虚报结果。
+
+---
+
+## 三、内容梳理、多源题库清洗与合并规范
+
+1. **严格忠于原资料**：所有定义、关键词、数字参数、公式与例题必须逐字源于上传的教材/PPT/考纲/题库，严禁编造考点或题目。
+2. **题型与来源结构化**：按课程真实考纲题型（选择、判断、概念、简答、论述、计算、设计、分析）分类，每道题显式标注 `ch` 章节字段（避免靠正则猜章号）。
+3. **多条要点逐行排版**：凡含带圈数字 `①②③` 或分号并列要点的内容，必须严格「一条一行」（左对齐序号徽章 + 缩进正文），括号内页码注释中的带圈号除外。
 4. **增量合并手写/补充笔记**：
    - 不重复堆砌已有原题；原卡新增的高亮关键词直接并入原卡片。
-   - 真正新增、有差异或勘误的内容归入独立来源标签（如 `✍️ 补充/差异版`），用柔和顶部分割线 + 细左色条区分，避免沉重虚线框破坏极简风格。
+   - 真正新增、有差异或勘误的内容归入独立来源标签（如 `✍️ 补充/差异版`），用柔和顶部分割线 + 细左色条区分。
+5. **`.doc` / `.docx` 题库清洗与合并流水线**：
+   - **Windows `.doc` 提取**：若 `npx` 等脚本受策略限制，直接使用 PowerShell 调用 `Word.Application` COM 读取 `$doc.Content.Text` 提取纯文本。
+   - **字符标准化**：统一归一化康熙部首（Kangxi radicals）与全角/半角标点，防止检索与去重失效。
+   - **垃圾与错位过滤**：剥离水印、非本课程推广彩蛋与页脚噪声；主动检测并跳过**重名重复文件**、**无答案错位章节范围**。
+   - **去重与零泄题断言**：按归一化题干去重（保留答案/解析更全的版本），并脚本断言选项文本中**不存在答案泄露**（如选项末尾残留 `（A）` 或 `答案：B`）。
 
 ---
 
-## 四、视觉设计、顶栏结构与流动渐变背景
+## 四、视觉设计、顶栏、侧栏、Hero 与性能规范
 
-### 1. 桌面三列对称 + 手机双层不重叠顶栏
+### 1. 桌面三列对称 + 宽屏集成搜索 + 手机双层不重叠顶栏
+
 - **桌面端（`> 900px`）**：`.topbar-row-top` 使用 `grid-template-columns: 1fr auto 1fr` 与 `grid-template-areas: "brand nav right"`：
-  - 左侧：品牌徽章与标题；
-  - 中间：三个主导航标签（`📚 考点与图解` / `⚡ 刷题与闪卡` / `📝 百分模拟卷`），无论展开还是精简模式都严格居中；
-  - 右侧：无圆底框的极简排版日期实时时钟（`HH:MM ss` + `M月D日 · 周X`，使用 `tabular-nums` 等宽数字防抖动）+ 纯图标折叠箭头按钮（不写“工具”二字，保持左右对称）。
-- **手机/平板端（`<= 900px`）**：切换为双层网格 `grid-template-areas: "brand right" "nav nav"`：
-  - 第一行：左品牌 + 右日期时间与折叠箭头，互不挤压；
-  - 第二行：主导航独占整行，采用 `grid-template-columns: repeat(3, minmax(0, 1fr))` 三等分原生分段条；
-  - 展开工具栏（`.toolbar-right`）：改为单行横向顺滑拖动（`flex-wrap: nowrap; overflow-x: auto;`），避免在手机上折成三四行挡住半屏。
+  - 左：品牌徽章与标题；
+  - 中：三个主导航标签（如 `考点复习 / 章节刷题 / 3D 闪卡`，或 `考点与图解 / 刷题与闪卡 / 百分模拟卷`），严格居中；
+  - 右：无圆底框实时时钟（`HH:MM ss` + `M月D日 · 周X`，`tabular-nums` 防抖动）、日夜切换、设置与纯图标折叠箭头。
+- **第二行工具栏策略**：
+  - 切换到刷题 / 闪卡等**非考点视图时自动收起**第二行（`.topbar.view-non-study`），减少视觉干扰。
+  - **宽横屏（`>= 1200px`）**：第二行直接集成**字体下拉选择器 + `A- / 100% / A+` 字号控制 + 可展开搜索胶囊 `#tb-search-box`**（默认 `112px` 小横条，点击或按 `/` 平滑展开至 `256px`），同时隐藏主区重复的 `.control-deck .search-row`。
+- **手机/平板端（`<= 900px`）**：
+  - 切换为双层网格 `grid-template-areas: "brand right" "nav nav"`，第二行三等分分段条；
+  - 顶栏使用**实底背景 `var(--surface-solid)` 并关闭 `backdrop-filter`**，防止移动端 GPU 合成层残影；
+  - 展开工具栏 `.toolbar-right` 单行横向滑动（`flex-wrap: nowrap; overflow-x: auto;`），绝不折成多行挡屏。
 
-### 2. 8 套 GitHub 柔和极简配色 + 一键日夜切换
+### 2. 8 套 GitHub 柔和配色 + 双层流动渐变背景
+
 - **4 套浅色柔和**：绯红纸墨（默认）、Flexoki 暖宣纸、Vitesse 极简青雾、极光晴岚。
 - **4 套深色柔和**：Tokyo Night 东京夜色（默认暗色）、Kanagawa 浮世夜浪、Rosé Pine 月夜玫瑰、Flexoki 墨夜暖纸。
-- 顶栏提供一键日夜切换按钮（`🌙` / `☀️`），分别记忆 `lastLightTheme` 与 `lastDarkTheme`，切换自然无割裂。
-
-### 3. 双层柔和流动渐变背景（跨浏览器稳定方案）
-- 采用「**底层大画幅流动线性渐变（`background-size: 320% 320%`，10s 慢速平移）+ 3 个真实 `<div>` 柔光球（`filter: blur(46px)`，`8s / 10s / 12s`，`±26vw` 大幅度柔和漂移）**」双层结构，既柔和简约又能清晰感受到流动。
-- **层级规范（防遮挡）**：
+- 分别记忆 `lastLightTheme` 与 `lastDarkTheme`，一键日夜切换自然无割裂。
+- **双层流动背景**：大画幅线性渐变（`background-size: 320% 320%`）+ 3 个柔光球（`filter: blur(36px)`，大尺度慢速漂移）：
   - `html { background: var(--bg); }`
   - `body { background: transparent; position: relative; overflow-x: clip; }`
-  - `.ambient-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }`
-  - `main.container { position: relative; z-index: 1; }`
-- **开关控制**：在 `⚙️ 设置` 中提供独立的 `启用柔和动态渐变背景` 开关（切换 `html.ambient-off`），**不要**用 `@media (prefers-reduced-motion: reduce)` 强制静默动画，否则 Windows / Edge 开启省电模式或关闭系统动画效果时背景会直接冻住。
+  - `.ambient-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict; }`
+  - 仅由设置页开关（`html.ambient-off`）控制，**不要**用 `@media (prefers-reduced-motion: reduce)` 强制冻住动画。
 
-### 4. 低疲劳信息层级与导航辅助
-- 顶部 `考前速查总舱`（易混对比表、速记口诀、公式/时间线）与 4 级思维导图默认折叠，首屏直达考点卡片。
-- 左侧固定 `全书整体结构图` 侧边栏，支持桌面折叠/展开、实时章节掌握数统计（`done/total`）与滚动高亮（scroll-spy）。
-- 右下角返回顶部按钮集成 SVG 实时阅读进度环，点击采用 ~175ms 指数缓出快速回顶。
+### 3. 可调宽、边缘羽化、可展开题目的智能侧边栏
+
+- **拖拽调宽**：右边缘支持鼠标/指针拖拽（`190–460px`，双击复位默认宽度）；拖拽时给 `body` 加 `.is-resizing` 禁用过渡动画保证跟手。
+- **宽屏透明渐变羽化**：桌面端给侧栏增加左边缘透明过渡（`.sidebar::before` + 水平渐变背景 + 上下滚动 `mask-image` 渐隐），避免宽屏下侧栏左侧出现生硬白边切线。
+- **展开具体题目树（非标题换行）**：每章提供 `▸` 展开按钮（`.nav-exp-btn`），顶栏/侧栏提供 `#sidebar-expand-cards-btn`（`展开题目 / 收起题目`），展开后 `.nav-sub-list` 列出该章**具体考点卡/题目条目**；收起态鼠标悬停通过 `#nav-tooltip` 显示完整标题。
+- **精细滚动定位与自动跟随**：
+  - 实时显示当前位置胶囊 `#sidebar-loc-pill`（章 + 当前具体卡/题）；
+  - 详细 scroll-spy 同步高亮章节与具体子条目，侧栏自动滚到可见区；
+  - 监听用户手动滚动侧栏，触发 **`1.4s` 冷却期**，避免自动跟随与用户手滚打架。
+- **非考点视图自动收起与还原**：切换到刷题 / 闪卡页时通过 `body.sidebar-auto-hidden` 自动收回侧栏并记录切换前状态；返回考点页时精准恢复原展开/收起状态。
+
+### 4. 可收缩 Hero 引导框与强章节边界导图
+
+- **Hero 引导框**（状态持久化为 `heroCollapsed`）：
+  - **收起态**：仅保留**第一行主标题 + 展开按钮**，隐藏副标题小字 `.hero-sub`，释放首屏空间。
+  - **展开态**：内置 **6 张柔和微示例交互卡**（点击挖空/划词标注、1:1 原地盲背、侧栏题目树与拖拽调宽示意、3D 拖拽翻卡与快捷键、收藏夹与错题本标签、3 节点迷你时间轴与设置提示）。
+- **章节视觉边界**：增大 `.chapter` 顶部间距、分割线与内边距；`.ch-head` 采用渐变强调色左边框卡片并加大章节标题字号，让长文浏览一眼分章。
+- **独立思维导图**：每章 `.mindmap-box` 独立展开/收起（**禁止**用 `body.hide-mindmaps` 全局锁死单章操作）；顶栏导图按钮只执行批量展开/收起全部并同步文案；`.mindmap-box.collapsed .mm-expand-all-btn { display: none; }` 杜绝折叠态出现无响应按钮。
+
+### 5. 百卡级长页面渲染性能规范
+
+针对 100+ 考点卡的长文档，从 CSS 与 JS 双向根除字体切换、缩放与滚动卡顿：
+- `.chapter { content-visibility: auto; contain-intrinsic-size: auto 1100px; }`
+- `.card { contain: layout style; }`
+- `.ambient-bg { contain: strict; }`（并将光球模糊半径控制在 `blur(36px)`）
+- 字体切换与字号缩放通过 `requestAnimationFrame` 写入 CSS 变量，避免同步连环回流；
+- `localStorage` 写入统一防抖（`250ms`）。
 
 ---
 
-## 五、核心交互：模糊搜索、分离式挖空、互动图解与刷题
+## 五、核心交互规范
 
 ### 1. 全书智能模糊搜索（`scoreCardMatch`）
-- 取代死板的 `.includes()`，实现：
-  - 跨章节自动搜索（无需先切回“全部”）；
-  - 多关键词拆分匹配（空格分隔）；
-  - 中文非连续子序列匹配（如输入「总控」可命中「现场总线控制系统」）；
-  - 英文/缩写 Levenshtein 拼写容错与课程同义词权重映射；
-  - 按相关度排序展示，顶部显示搜索状态条与一键「清空搜索」。
 
-### 2. 背诵模式、分离式自定义挖空与划词标注
-- **背诵模式**：关键词挖空遮罩（点击/悬停显露）+ 精简文案的 `🙈 盲背`（全行隐藏、逐条点击自测）。
-- **自定义挖空与自带挖空解耦**：
-  - 用户自定义挖空使用独立类名 `.u-cloze`，与内置 `.kw` / `.diff-kw` 分离；
-  - `⚙️ 设置` 中可单独开关「启用自带的挖空标注」（`html.builtin-cloze-off`），互不干扰。
-- **划词浮层工具条（绝不拖拽即自动染色）**：
-  - 选中文本后在选区上方弹出浮层，支持黄/绿/粉高亮、波浪下划线、`🕳️ 挖空` 与 `✕ 清除`；
-  - 覆盖范围不仅包括考点卡片正文，也扩展到互动实验的右侧文字解析区（如 OSI 详情面板）；
-  - 编辑模式下提供专用挖空工具栏（`设为挖空` / `移除挖空` / `清空本卡挖空`），在 `mousedown` 阶段锁存选区、禁止嵌套与跨段破坏 DOM，新增自定义卡片支持 `{{关键词}}` 快捷语法，并保留原始快照供 `↺ 恢复原版` 与 `Ctrl+Z` 多步撤销。
+- 跨章节自动搜索（无需先切回「全部」）；
+- 空格分隔多关键词拆分匹配；
+- 中文非连续子序列匹配（如「总控」命中「现场总线控制系统」）；
+- 英文/缩写 Levenshtein 拼写容错与同义词权重；
+- 按相关度排序，显示命中计数与一键「清空搜索」；桌面宽屏与顶栏胶囊 `#tb-search-box` 双向联动。
 
-### 3. 3D / 2D 互动图解与全站点击图片全屏看大图
-- **零 CDN 原生 Canvas 3D 拓扑模型**（适用于轿车总线、工业网络分层等空间结构）：
-  - 保证左右拖拽方向符合直觉（`yaw -= dx * 0.012`）；
-  - 跨子标签切换时持久化相机视角与状态（`yaw`、`pitch`、`zoom`、`view`、`autoSpin`、`quizMode`），避免切页后重置回自动旋转；
-  - 支持鼠标滚轮、双指捏合与按钮缩放（`65%–220%`）以及 `🧠 遮罩自测`；
-  - 用纯图形符号编码信号属性（如红正弦波=模拟量、蓝方波=数字开关量、绿空心环=状态反馈、紫双环=低速娱乐流），不堆砌文字标签保持画面整洁。
-- **宽图手机端横滑 + 全站点击图片全屏高清灯箱**：
-  - 自动检测宽图 SVG（`viewBox` 宽度 ≥ 620 或宽高比 ≥ 2.25），手机端保持 `min-width: 580px` 清晰可读宽度并允许单指顺滑左右滑动，不再强行压扁成 4px 锯齿字；
-  - **直接点击任意 SVG 或图片**（配合 `pointerdown → click` 位移 `≤ 12px` 防误触判定，横滑看图不会误开弹窗）即可打开真全屏（手机 `100vw × 100dvh`）矢量高清灯箱；
-  - 灯箱内置 `－ / 100% / ＋`（`60%–350%` 矢量无损缩放）、**双指捏合缩放**、**双击 `1x ↔ 2x` 快速放大**，以及针对宽图的**一键 `↻ 横屏` 90° 旋转查看**。
+### 2. 双向速背/原文、原地盲背、多行安全标注与开源字体
 
-### 4. 30 题可重刷题库、3D 闪卡、模拟卷与无损同步
-- **刷题模块**：默认内置约 **30 道**高频教材原考点选择题，每题显式标注 `ch` 章节字段（避免纯正则误判）；支持全部 / 分章 / 随机 10 题 / 错题本模式，顶部配备 **「🔄 清空重刷」**，每道已作答题卡片右上角配备 **「↺ 重做此题」**。
-- **3D 记忆闪卡与百分模拟卷**：支持键盘翻卡与切题；模拟卷贴合真实分值与评分标准，计算题可附交互步骤白板。
-- **无损备份与迁移**：支持导出 `.json` 备份、导出自带完整状态的单文件 `.html`（内嵌 `<script id="embedded-user-state" type="application/json">`），以及从 `.json` 或旧版 `.html` 无损合并导入。
+- **双向速背/原文切换**：点击卡片「展开原文 / 收起原文」写入 `.force-open` / `.force-close`，无论全局处于 `body.mode-brief` 还是 `body.mode-full` 都能**双向覆盖**（解决「选速背能开原文、选原文关不掉原文」）。
+- **1:1 零位移原地盲背**：直接给原段落/列表项节点附加 `.blind-unit` 类实现遮罩与点击显露，**不要**用独立 `.blind-box` 替换原 DOM，确保字号、行高、位置与原文像素级对齐。
+- **自定义挖空与自带挖空解耦**：用户挖空使用 `.u-cloze`，内置高亮/关键词使用 `.kw` / `.diff-kw`；设置页支持单独开关 `html.builtin-cloze-off`。
+- **多行安全划词浮层工具条（绝不拖拽即染色）**：
+  - 使用 `TreeWalker` 实现 `formatRangeByTextNodes`，逐个安全拆分文本节点，跨多行/跨 `<p>`/`<li>`/`①②③` 标注绝不破坏排版结构；
+  - `mousedown` 阶段锁存选区，禁止嵌套标签；初始化前保存每张卡纯净快照，确保 `↺ 恢复原版` 与 `Ctrl+Z` 多步撤销；
+  - 新增自定义卡片支持 `{{关键词}}` 快捷挖空语法。
+- **5 套开源中文字体（默认联网开启 + 离线静默回退）**：
+  - 默认选项 `onlineFonts: true`（设置页可关），断网时自动静默回退系统字体不报错；
+  - 已验证的 zeoseven 稳定 CSS 地址：
+    - 霞鹜文楷 LXGW WenKai：`https://fontsapi.zeoseven.com/292/main/result.css`
+    - 思源宋体 Noto Serif CJK：`https://fontsapi.zeoseven.com/285/main/result.css`
+    - 京华老宋体 KingHwaOldSong：`https://fontsapi.zeoseven.com/309/main/result.css`
+    - Maple Mono NF CN：`https://fontsapi.zeoseven.com/442/main/result.css`
+    - 第 5 套为系统无衬线默认栈（零加载开销）。
+- **8 套自适应语义文字色 + 自定义取色器**：预设琥珀、绯红、靛蓝、翠绿、紫韵、茶褐、青灰、墨黑等在浅/深主题下均保持高可读度的语义色，并附 `<input type="color">` 自由取色。
+
+### 3. 考前速查总舱（定位表 + 交互时间轴）
+
+- **全书定位词/易混对比表（`#pane-pos`）**：
+  - 支持行内编辑、`{{挖空}}`、划词高亮与独立遮罩自测；
+  - **平时保持极简只读视图**：操作列（`操作`）及新增/重置按钮默认隐藏，仅在用户点击 `⚙️ 编辑条目`（`#pos-manage-btn` 切换 `.pos-manage-on`）时才显现。
+- **交互式时间轴（`#pane-time`）**：
+  - 渲染真实可视轴线：桌面宽屏（`> 900px`）默认横向轴（支持滚轮、拖拽、左右按钮），手机端（`<= 900px`）自动切换竖向左侧轨，并提供 `自动 / 横轴 / 竖轴` 手动切换；
+  - 配备时代/阶段筛选胶囊、遮罩自测、聚焦详情卡与节点行内增删改（CRUD）。
+
+### 4. 三标签刷题系统（练习 / 组卷模考 / 题库与错题本）
+
+1. **`✏️ 刷题练习`**：
+   - 分组范围下拉：随机 10 / 20 / 30、⭐ 收藏夹、❌ 错题本、套卷模拟（简答题支持自检对答案）、按章节；
+   - 支持题型/来源筛选；
+   - **选项智能打乱**（`buildOptionOrder`）：将「以上都对 / 上述均正确 / 全选」等归纳项固定在末尾，判断题保持 `✓ / ✕` 顺序不变；
+   - 每题支持手动收藏（`favQs`）、手动移入/移出错题本（`wrongQs`）与 `↺ 重做此题`。
+2. **`📄 组卷模考`（`#quiz-paper-pane`）**：
+   - 默认一次 **10 道题**（可选 `10 / 15 / 20 / 30 / 全部`），支持范围与题型组合抽卷；
+   - 顶/侧配备答题卡题号快速跳转（区分已答/未答/当前）；
+   - 配备计时器与**未答二次点击确认提交**（零 `confirm()`）；
+   - 一次性调用 `gradeQuizPaper()` 判卷，错题与未答题自动加入 `wrongQs`；判卷后提供 `仅看错题 / 重做本卷 / 重组新卷`。
+3. **`📋 题库与错题本`（`#quiz-dir-pane`）**：
+   - 全题库可搜索、可筛选列表（`全部 / 仅收藏夹 / 仅错题本`）；
+   - 支持在列表中直接手动添加或移除 `favQs` 与 `wrongQs`；
+   - 可展开查看参考答案与解析，并提供一键 `去做此题` 直达练习。
+
+### 5. 3D 记忆闪卡与掌握总览
+
+- **真实自适应叠卡**：采用 CSS Grid `grid-area: 1/1` 让正反面共享空间并随内容自适应高度（手机端限高 `max-height: 62dvh` 内部滚动）；直接**点击卡片或按 `Space` 翻转**，取消独立「翻转」按钮。
+- **横向按住拖拽 3D 翻卡（仅增强动效）**：
+  - 设置 `touch-action: pan-y` 保留页面纵向滚动，横向拖动实时更新角度与反光高光 `--fc-sheen`；
+  - 松手收尾时加 `.is-settling { transition: none !important; }`，WAAPI 动画使用 `fill: "forwards"`，结束后同步切换 `.is-flipped`、调用 `anim.cancel()` 并 `void el.offsetWidth` 强制刷帧，彻底消除松手闪烁与回弹二次旋转；
+  - 卡片 `:hover` 仅使用纯 `box-shadow` 变化，禁止叠加 `transform` 倾斜干扰 3D 状态。
+- **3D 叠卡上下张切换动效（仅增强动效）**：
+  - 参考 `nolimits4web/swiper` Cards Effect 思路实现 `buildFcNavKeyframes` / `navigateFlashcard`；
+  - **严格变换顺序不变量**：始终把 `translate3d(...) rotateZ(...)` 写在 `rotateY(180deg)` **之前**，确保卡片翻到背面时左右抛出方向不会镜像反转；
+  - 使用递增 `fcNavToken` 防快速连点竞态错位。
+- **掌握总览区（`#fc-mastery-bar` + `#fc-overview-drawer`）**：
+  - SVG 环形进度条 + `本组 / 已标熟 / 剩余` 胶囊 + 渐变进度条 + 可点击 `#fc-heatmap` 定位条 + `▶ 下张未熟` 快捷跳转；
+  - 可折叠双列卡片总览抽屉 `#fc-overview-drawer`，支持按状态筛选、关键字搜索与直接切换已熟/未熟（不打乱当前正反面翻转状态）。
+
+### 6. 零依赖 WAAPI FLIP 动效引擎（`enhanced` vs `default`）
+
+- 设置页提供动效模式开关：`motionMode: "enhanced" | "default"`（默认模式干净克制；增强模式启用弹性展开、顶栏滑块、方向感知切页、3D 拖拽翻卡与叠卡切换）。
+- 零外部依赖、完全离线：封装 `animateContainerToggle` 与 `animateHiddenToggle`：
+  - 使用 `WeakMap` 记录活跃动画 token，快速连点时先取消旧动画；
+  - **`onfinish` 与 `oncancel` 均必须清理内联 `height` / `overflow` / `transform` 样式**；
+  - **仅在 `onfinish` 中设置 `el.hidden = true`**，绝不在 `oncancel` 中误隐藏；
+  - 批量操作（如「展开全部要点 / 全部导图」）主动绕过 FLIP 以保持 60fps。
+- 顶栏滑动胶囊 `.nav-pill-ink` 在 `document.fonts.ready` 与窗口尺寸变化后重新校准位置。
+- **开源动效参考致谢**：[formkit/auto-animate](https://github.com/formkit/auto-animate)、[okikio/spring-easing](https://github.com/okikio/spring-easing)、[nolimits4web/swiper](https://github.com/nolimits4web/swiper)（均提炼思想后以零依赖原生 WAAPI 实现）。
+
+### 7. 理工图解扩展（Canvas 3D + 全站矢量灯箱）与无损备份
+
+- **零 CDN 原生 Canvas 3D 拓扑模型**（适用于总线、网络分层等空间结构）：拖拽方向符合直觉（`yaw -= dx * 0.012`）；跨子标签持久化相机视角（`yaw` / `pitch` / `zoom` / `view` / `autoSpin` / `quizMode`）；支持滚轮、捏合与按钮缩放（`65%–220%`）及遮罩自测；用纯图形符号编码信号属性避免文字拥挤。
+- **宽图手机横滑 + 全站点击图片全屏灯箱**：自动检测宽图 SVG（`viewBox` 宽度 ≥ 620 或宽高比 ≥ 2.25），手机保留 `min-width: 580px` 单指横滑；配合 `pointerdown → click` 位移 `≤ 12px` 防误触判定，点击打开全屏（`100vw × 100dvh`）矢量无损灯箱，支持 `60%–350%` 缩放、双指捏合、双击 `1x ↔ 2x` 及一键 `↻ 横屏` 90° 旋转查看。
+- **无损备份与迁移**：支持导出 `.json` 备份、导出内嵌完整状态的单文件 `.html`（`<script id="embedded-user-state" type="application/json">`），以及从 `.json` 或旧版 `.html` 无损合并导入。
 
 ---
 
-## 六、关键避坑清单（实战总结）
+## 六、关键避坑清单（完整实战总结）
 
 | 常见坑点 | 现象 / 根因 | 标准修复方案 |
 | :--- | :--- | :--- |
-| **手机端收起顶栏后屏幕中间残留横条** | `body { overflow-x: hidden }` + `.topbar { position: sticky; backdrop-filter: blur(...) }` 在动态 `display: none` 改变高度时，移动端 GPU 合成层残影不回收；且桌面端 `.is-compact ~ .container .struct-sidebar` 意外覆盖手机端目录高度 | `body` 改用 `overflow-x: clip`；手机端（`<= 900px`）顶栏用实底 `var(--surface-solid)` 并关闭 `backdrop-filter`；收起时重置 `.toolbar-right.scrollLeft = 0` 并 `void tb.offsetHeight` 强制重绘；侧边栏 `.is-compact` 规则限定在 `@media (min-width: 961px)` |
-| **Edge / 浏览器看不到动态渐变背景** | `body` 残留不透明 `background: var(--bg)` 盖住了 `z-index: -1` 的 `.ambient-bg`；或 Windows 关掉系统动画触发 `prefers-reduced-motion` | `body` 设为透明、`.ambient-bg` 置 `z-index: 0`、`main.container` 置 `z-index: 1`；移除 `prefers-reduced-motion` 强制静默，统一由设置页开关控制 |
-| **手机端宽图小到看不清** | 多子图并排 SVG（如 `820×175`）套用 `max-width: 100%` 被压成 320px 宽 | 自动识别宽图，手机端保留 `min-width: 580px` 单指横滑 + 全站点击图片打开全屏矢量缩放与 `↻ 横屏` 灯箱 |
-| **手机端交互细节割裂** | 搜索框字号 `< 16px` 触发手机自动放大；筛选标签折成多行占满首屏；选项按钮太矮难按 | 手机端 `.search-input` 固定 `16px`；`.filter-row` 单行横滑；`.quiz-opt` 保持 `min-height: 44px`；`.mini-grid`/`.osi-stack`/`.crc-grid` 自动切单列；弹窗加 `max-height: 86vh; overflow-y: auto` |
-| **误触划词染色 / 编辑无法撤销** | 拖拽选中即染色易误染；直接覆盖卡片文本导致无法还原 | 坚持选区浮层触发；初始化前先保存每张卡片的纯净快照，确保 `↺ 恢复原版` 与 `Ctrl+Z` 永远可靠 |
+| **手机端收起顶栏后屏幕中间残留横条** | `body { overflow-x: hidden }` + sticky 顶栏 `backdrop-filter` 在高度变化时产生移动端 GPU 合成层残影；桌面端 `.is-compact` 规则误伤手机侧栏 | `body` 改用 `overflow-x: clip`；手机端顶栏实底 `var(--surface-solid)` 并关闭 `backdrop-filter`；收起时重置 `scrollLeft = 0` 并 `void tb.offsetHeight` 强制重绘；桌面侧栏规则限定 `@media (min-width: 961px)` |
+| **手机端点开侧栏后整屏变暗且无法点选章节** | 外层 `.shell { z-index: 1 }` 将 `.sidebar` 锁在低层叠上下文，低于遮罩 `.sidebar-overlay`（`z-index: 75`） | 移除 `.shell` 上的 `z-index`，仅给 `.main` 设 `z-index: 1`，并令手机端 `.sidebar` 的 `z-index: 85` 高于遮罩 `75` |
+| **看不到动态渐变背景** | `body` 残留不透明背景遮挡 `.ambient-bg`；或系统关闭动画触发 `prefers-reduced-motion` | `body` 透明、`.ambient-bg` 置 `z-index: 0`、`main` 置 `z-index: 1`；改由设置页开关 `html.ambient-off` 控制 |
+| **百卡页面切字体或调字号明显卡顿** | 100+ 卡片全量布局重排 + 大半径 `blur` 重绘 + 频繁同步写 `localStorage` | `.chapter` 加 `content-visibility: auto; contain-intrinsic-size: auto 1100px`；`.card` 加 `contain: layout style`；`.ambient-bg` 加 `contain: strict`（`blur(36px)`）；`rAF` 更新变量并 `250ms` 防抖存储 |
+| **导图全局关闭后单章打不开 / 折叠态残留死按钮** | 使用了 `body.hide-mindmaps` 全局 CSS 强制覆盖；折叠态仍渲染 `展开全部要点` | 移除全局锁定改为批量操作；CSS 添加 `.mindmap-box.collapsed .mm-expand-all-btn { display: none; }` |
+| **3D 拖拽翻卡松手时闪烁、瞬移或二次旋转** | 移除 `.is-dragging` 重新激活 CSS `transition`；WAAPI 缺 `fill: "forwards"`；`:hover` 附加了 `transform` | 收尾全程挂 `.is-settling { transition: none !important; }`，WAAPI 用 `fill: "forwards"`，完成后切换 `.is-flipped`、`cancel()` 并同步 `void offsetWidth`；`:hover` 改为纯 `box-shadow` |
+| **3D 叠卡上下张切换在背面时飞出方向反了** | 把 `rotateY(180deg)` 写在 `translate3d()` 前面导致局部 X 轴镜像翻转 | **不变量**：永远将 `translate3d(...) rotateZ(...)` 写在 `rotateY(180deg)` 之前 |
+| **WAAPI 折叠动画快速连点后卡死高度或误隐藏** | 上一个动画未取消就启动新动画；在 `oncancel` 里误执行了 `el.hidden = true` | 用 `WeakMap` 追踪活跃动画 token；`onfinish` 与 `oncancel` 都清理内联样式；`el.hidden = true` **仅在 `onfinish`** 中执行 |
+| **手机端宽图小到看不清** | 多子图 SVG 套用 `max-width: 100%` 被压到 320px 宽 | 自动识别宽图保留 `min-width: 580px` 单指横滑 + 全站点击图片打开全屏缩放与 `↻ 横屏` 灯箱 |
+| **手机端搜索放大 / 按钮太矮难按** | `.search-input` 字号 `< 16px` 触发系统放大；筛选标签折多行；选项太矮 | 手机端 `.search-input` 固定 `16px`；`.filter-row` 单行横滑；`.quiz-opt` 保持 `min-height: 44px`；弹窗加 `max-height: 86vh; overflow-y: auto` |
+| **误触划词染色 / 编辑无法撤销** | 拖拽选中即染色易误染；直接覆盖文本无快照 | 坚持选区浮层触发 + `TreeWalker` 安全拆分文本节点；初始化保存纯净快照保障 `↺ 恢复原版` 与 `Ctrl+Z` |
+| **Windows 下 Git 代理 TLS 报错 / SHA-256 不一致** | 代理下 HTTP/2 易触发 `TLS connect error`；CRLF 换行与线上 LF 哈希不同 | Git 加 `-c http.proxy=... -c http.version=HTTP/1.1`；比对本地与线上 SHA-256 前先将 `\r\n` 归一化为 `\n` |
+
+---
+
+## 七、极简开局提示词模板
+
+新开对话制作复习网页时，用户只需粘贴以下 3 行即可触发本 Skill 全套默认基线：
+
+### 模板 A：新建一门课程复习网页
+
+```text
+请按 interactive-study-web-guide（v2.0）默认基线，把上传的《<课程名>》资料做成单文件离线互动复习网页。
+仓库分支：<course-slug>（本地存储键名：<course-slug>_review_state），保留原有全部考点与题库不编造。
+特殊要求：<可选：例如“含电路/拓扑图需加 Canvas 3D 与全屏灯箱”，或写“无”>
+```
+
+### 模板 B：合并新资料或迭代现有复习网页
+
+```text
+请按 interactive-study-web-guide（v2.0），将新上传的<笔记/题库文件>增量合并到现有《<课程名>》网页并升级版本号。
+请先完成去重清洗、零泄题检查与 Node 语法/单测校验，通过后推送对应分支并同步更新 main 聚合页。
+本次额外改动：<可选，或写“无”>
+```

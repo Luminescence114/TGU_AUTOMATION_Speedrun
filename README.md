@@ -27,7 +27,7 @@ TGU_AUTOMATION_Speedrun/
 ├── skills/
 │   ├── README.md                      # Skills 目录索引
 │   └── interactive-study-web-guide/
-│       └── SKILL.md                   # 互动考前复习网页制作指南与 Skill 规范
+│       └── SKILL.md                   # 互动考前复习网页制作指南与 Skill 规范（v2.0）
 ├── scripts/
 │   └── build_portal.py                # 零依赖 Python 3 导航页与站点聚合脚本
 ├── .github/
