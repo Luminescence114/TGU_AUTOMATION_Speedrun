@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.5.0.
+"""Portable single-file builder for Xigai Review Guide v2.5.1.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:

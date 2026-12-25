@@ -1582,6 +1582,8 @@ html[data-motion="enhanced"] .mnem-card.open .mnem-ans {
 }
 .hub-form-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .hub-pos-acts { white-space: nowrap; width: 66px; }
+#pane-pos:not(.pos-manage-on) .hub-pos-acts,
+#pane-pos:not(.pos-manage-on) .pos-manage-only { display: none; }
 .hub-row-btn {
   border: 1px solid var(--border);
   background: var(--surface-2);

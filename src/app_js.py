@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Interactive application engine for Xigai Review Guide v2.5.0."""
+"""Interactive application engine for Xigai Review Guide v2.5.1."""
 
 JS_CONTENT = r"""
 (function () {
@@ -1538,6 +1538,7 @@ JS_CONTENT = r"""
   let DEFAULT_POS_ROWS = [];
   let DEFAULT_TIMELINE_ITEMS = [];
   let posMaskOn = false;
+  let posManageMode = false;
   let posEditingIdx = null;
   let tlEraFilter = "all";
   let tlMaskOn = false;
@@ -1610,10 +1611,11 @@ JS_CONTENT = r"""
     bar.innerHTML =
       '<div class="hub-tool-group">' +
         '<button type="button" class="ctrl-btn btn-sm" id="pos-mask-btn">🙈 挖空自测</button>' +
-        '<button type="button" class="ctrl-btn btn-sm" id="pos-add-btn">＋ 新增定位词</button>' +
-        '<button type="button" class="ctrl-btn btn-sm" id="pos-reset-btn">↺ 恢复默认表</button>' +
+        '<button type="button" class="ctrl-btn btn-sm" id="pos-manage-btn">⚙️ 编辑条目</button>' +
+        '<button type="button" class="ctrl-btn btn-sm pos-manage-only" id="pos-add-btn">＋ 新增定位词</button>' +
+        '<button type="button" class="ctrl-btn btn-sm pos-manage-only" id="pos-reset-btn">↺ 恢复默认表</button>' +
       '</div>' +
-      '<span style="font-size:11.5px;color:var(--muted);">💡 直接划选单元格文字可加高亮/挖空，编辑框支持 {{挖空}}</span>';
+      '<span class="pos-manage-only" style="font-size:11.5px;color:var(--muted);">💡 划选单元格文字可加高亮/挖空，编辑框支持 {{挖空}}</span>';
     const form = document.createElement("form");
     form.className = "hub-inline-form";
     form.id = "pos-edit-form";
@@ -1640,10 +1642,21 @@ JS_CONTENT = r"""
     const tbody = pane?.querySelector("tbody");
     if (!tbody) return;
     pane.classList.toggle("pos-mask-on", posMaskOn);
+    pane.classList.toggle("pos-manage-on", posManageMode);
     const maskBtn = document.getElementById("pos-mask-btn");
     if (maskBtn) {
       maskBtn.classList.toggle("active", posMaskOn);
       maskBtn.textContent = posMaskOn ? "👁 显示全部" : "🙈 挖空自测";
+    }
+    const manageBtn = document.getElementById("pos-manage-btn");
+    if (manageBtn) {
+      manageBtn.classList.toggle("active", posManageMode);
+      manageBtn.textContent = posManageMode ? "✓ 完成编辑" : "⚙️ 编辑条目";
+    }
+    if (!posManageMode) {
+      posEditingIdx = null;
+      const form = document.getElementById("pos-edit-form");
+      if (form) form.hidden = true;
     }
     const rows = getCurrentPosRows();
     const tabBtn = document.querySelector('.hub-tab[data-pane="pos"]');
@@ -2992,6 +3005,11 @@ JS_CONTENT = r"""
       // Positioning table controls
       if (e.target.closest("#pos-mask-btn")) {
         posMaskOn = !posMaskOn;
+        renderHubPosTable();
+        return;
+      }
+      if (e.target.closest("#pos-manage-btn")) {
+        posManageMode = !posManageMode;
         renderHubPosTable();
         return;
       }
@@ -4373,6 +4391,7 @@ JS_CONTENT = r"""
         expandedNavChapters: [], hidden: [], customCards: [], wrongQs: [], favQs: []
       });
       posMaskOn = false;
+      posManageMode = false;
       tlMaskOn = false;
       tlActiveId = "";
       safeSaveState();

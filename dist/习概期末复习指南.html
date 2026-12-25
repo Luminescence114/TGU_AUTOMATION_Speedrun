@@ -1586,6 +1586,8 @@ html[data-motion="enhanced"] .mnem-card.open .mnem-ans {
 }
 .hub-form-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .hub-pos-acts { white-space: nowrap; width: 66px; }
+#pane-pos:not(.pos-manage-on) .hub-pos-acts,
+#pane-pos:not(.pos-manage-on) .pos-manage-only { display: none; }
 .hub-row-btn {
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -13008,6 +13010,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   let DEFAULT_POS_ROWS = [];
   let DEFAULT_TIMELINE_ITEMS = [];
   let posMaskOn = false;
+  let posManageMode = false;
   let posEditingIdx = null;
   let tlEraFilter = "all";
   let tlMaskOn = false;
@@ -13080,10 +13083,11 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     bar.innerHTML =
       '<div class="hub-tool-group">' +
         '<button type="button" class="ctrl-btn btn-sm" id="pos-mask-btn">🙈 挖空自测</button>' +
-        '<button type="button" class="ctrl-btn btn-sm" id="pos-add-btn">＋ 新增定位词</button>' +
-        '<button type="button" class="ctrl-btn btn-sm" id="pos-reset-btn">↺ 恢复默认表</button>' +
+        '<button type="button" class="ctrl-btn btn-sm" id="pos-manage-btn">⚙️ 编辑条目</button>' +
+        '<button type="button" class="ctrl-btn btn-sm pos-manage-only" id="pos-add-btn">＋ 新增定位词</button>' +
+        '<button type="button" class="ctrl-btn btn-sm pos-manage-only" id="pos-reset-btn">↺ 恢复默认表</button>' +
       '</div>' +
-      '<span style="font-size:11.5px;color:var(--muted);">💡 直接划选单元格文字可加高亮/挖空，编辑框支持 {{挖空}}</span>';
+      '<span class="pos-manage-only" style="font-size:11.5px;color:var(--muted);">💡 划选单元格文字可加高亮/挖空，编辑框支持 {{挖空}}</span>';
     const form = document.createElement("form");
     form.className = "hub-inline-form";
     form.id = "pos-edit-form";
@@ -13110,10 +13114,21 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const tbody = pane?.querySelector("tbody");
     if (!tbody) return;
     pane.classList.toggle("pos-mask-on", posMaskOn);
+    pane.classList.toggle("pos-manage-on", posManageMode);
     const maskBtn = document.getElementById("pos-mask-btn");
     if (maskBtn) {
       maskBtn.classList.toggle("active", posMaskOn);
       maskBtn.textContent = posMaskOn ? "👁 显示全部" : "🙈 挖空自测";
+    }
+    const manageBtn = document.getElementById("pos-manage-btn");
+    if (manageBtn) {
+      manageBtn.classList.toggle("active", posManageMode);
+      manageBtn.textContent = posManageMode ? "✓ 完成编辑" : "⚙️ 编辑条目";
+    }
+    if (!posManageMode) {
+      posEditingIdx = null;
+      const form = document.getElementById("pos-edit-form");
+      if (form) form.hidden = true;
     }
     const rows = getCurrentPosRows();
     const tabBtn = document.querySelector('.hub-tab[data-pane="pos"]');
@@ -14462,6 +14477,11 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       // Positioning table controls
       if (e.target.closest("#pos-mask-btn")) {
         posMaskOn = !posMaskOn;
+        renderHubPosTable();
+        return;
+      }
+      if (e.target.closest("#pos-manage-btn")) {
+        posManageMode = !posManageMode;
         renderHubPosTable();
         return;
       }
@@ -15843,6 +15863,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         expandedNavChapters: [], hidden: [], customCards: [], wrongQs: [], favQs: []
       });
       posMaskOn = false;
+      posManageMode = false;
       tlMaskOn = false;
       tlActiveId = "";
       safeSaveState();
