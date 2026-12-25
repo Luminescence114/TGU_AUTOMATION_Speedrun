@@ -1715,7 +1715,7 @@ JS_CONTENT = r"""
           const badge = document.createElement("span");
           badge.className = "search-rank-badge " + (isDirect ? "is-direct" : "is-fuzzy");
           const chName = (typeof CH_NAMES === "object" && CH_NAMES && CH_NAMES[card.dataset.ch]) ? CH_NAMES[card.dataset.ch].split(" ")[0] : (card.dataset.ch || "");
-          badge.textContent = (chName ? chName + " · " : "") + (isDirect ? "直接匹配" : "模糊相关");
+          badge.textContent = (chName ? chName + " · " : "") + (isDirect ? "直接匹配" : "模糊相关") + " · 点击定位 ↵";
           tagsWrap.insertBefore(badge, tagsWrap.firstChild);
         }
         applySearchHighlights(card, q);
@@ -4532,6 +4532,57 @@ JS_CONTENT = r"""
       if (document.body.classList.contains("mode-mask")) {
         const masked = e.target.closest(".u-cloze, mark.u-hl, span.u-wave" + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw"));
         if (masked) { masked.classList.toggle("revealed"); return; }
+      }
+
+      // Search-result header locate & smooth exit search (v2.9.1)
+      const searchCardTop = e.target.closest("#search-results-list .card-top");
+      if (searchCardTop && !e.target.closest("button, input, label, a, mark.u-hl, span.u-wave, [contenteditable]")) {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) {
+          const targetCard = searchCardTop.closest(".card");
+          if (targetCard) {
+            const beforeTop = targetCard.getBoundingClientRect().top;
+            const tbH = (document.getElementById("topbar")?.offsetHeight || 96) + 18;
+            const targetTop = Math.max(tbH, Math.min(beforeTop, Math.round(window.innerHeight * 0.36)));
+            setSearchQuery("", { restoreScroll: false });
+            hideRecentPop();
+            tbSearchBox?.classList.remove("is-open");
+            tbSearchInput?.blur();
+            searchInput?.blur();
+            targetCard.classList.remove("is-collapsed");
+
+            stopSmoothWheel();
+            const htmlEl = document.documentElement;
+            const prevBehavior = htmlEl.style.scrollBehavior;
+            htmlEl.style.scrollBehavior = "auto";
+            window.scrollBy(0, targetCard.getBoundingClientRect().top - targetTop);
+
+            const chEl = targetCard.closest(".chapter");
+            if (isEnhancedMotion() && typeof targetCard.animate === "function") {
+              if (chEl && typeof chEl.animate === "function") {
+                chEl.animate([{ opacity: 0.55 }, { opacity: 1 }], {
+                  duration: 300,
+                  easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+                });
+              }
+              targetCard.animate([{ transform: "scale(1.012)" }, { transform: "scale(1)" }], {
+                duration: 340,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+              });
+            }
+            targetCard.classList.add("flash-focus");
+            setTimeout(() => targetCard.classList.remove("flash-focus"), 1500);
+            showToast("已定位到当前卡片并退出搜索");
+
+            requestAnimationFrame(() => {
+              const delta2 = targetCard.getBoundingClientRect().top - targetTop;
+              if (Math.abs(delta2) > 3) window.scrollBy(0, delta2);
+              htmlEl.style.scrollBehavior = prevBehavior;
+              if (typeof window.__refreshSpyNow === "function") window.__refreshSpyNow();
+            });
+          }
+          return;
+        }
       }
 
       // Card title collapse
