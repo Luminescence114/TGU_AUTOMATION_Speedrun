@@ -20,7 +20,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | 模块 | 默认交付标准 |
 | :--- | :--- |
 | **工程与离线** | 模块化 `src/` + 纯 Python 3 标准库一键构建，同步输出 `index.html` 与 `dist/<课程名>.html`；按课程隔离 `localStorage` 键名；零 `alert`/`confirm`/`prompt`；默认零外部依赖离线可用（开源字体支持联网增强 + 静默离线回退）。 |
-| **顶栏与搜索** | 桌面三列对称（左品牌、中三主标签、右日期实时时钟、**全屏切换 `#fullscreen-btn`**、日夜、设置与折叠箭头），非考点视图自动收起第二行；第二行直接集成**`⭐ 收藏夹 (N)`（`#starred-filter-btn`）**吸顶直达筛选；宽屏（`>= 1200px`）第二栏再集成**字体选择 + 字号缩放 + 可展开搜索小横条**（`112px -> 256px`），并隐藏下方重复搜索栏；全站搜索（主复习页、闪卡总览、题库目录）统一遵循**直接匹配优先并按匹配度降序排**；手机端（`<= 900px`）采用实底双层不重叠顶栏。 |
+| **顶栏与搜索** | 桌面三列对称（左品牌、中三主标签、右日期实时时钟、**全屏切换 `#fullscreen-btn`**、日夜、设置与折叠箭头），非考点视图自动收起第二行；第二行清晰分组为 **`速背/原文(#read-mode-btn) + 背诵(#recite-mode-btn)` \| `助记 + 导图` \| `⭐ 收藏夹(N)` \| `新增/撤回/备份`**；宽屏（`>= 1200px`）再集成**字体选择 + 字号缩放 + 可展开搜索小横条**（`112px -> 256px`）并隐藏下方重复搜索栏；全站搜索（主复习页、闪卡总览、题库目录）统一遵循**直接匹配优先并按匹配度降序排**；手机端（`<= 900px`）采用实底双层不重叠顶栏。 |
 | **侧边栏目录** | 右边缘拖拽调宽（`190–460px`，双击复位）；宽屏左侧透明渐变羽化融合背景；支持展开每章**具体考点/题目树**（`▸` 逐章展开 + 一键展开/收起题目）；悬停显示完整标题气泡；底部/顶部实时定位胶囊 + 滚动跟随（`1.4s` 手动冷却不抢滚动）；切到刷题/闪卡时自动收回，回到考点自动恢复原状。 |
 | **Hero 引导框** | 支持折叠并持久化；**收起态仅保留第一行标题与按钮**（隐藏副标题小字）；展开态内置 **8 张柔和交互/动效微示例卡**（挖空与荧光/波浪线叠加、原地盲背、侧栏树/调宽、3D 拖拽翻卡与快捷键、收藏与错题、迷你时间轴与设置提示、直接匹配优先+跳字模糊搜索演示与一键填入、组卷模考迷你答题卡判分演示）。 |
 | **章节与导图** | 强章节边界（加大章间距、顶分割线、渐变强调色左条 `.ch-head` 与大号章标题）；每章思维导图**独立展开/收起**（禁止全局锁死），顶栏按钮仅作批量全开/全收；导图折叠态隐藏 `.mm-expand-all-btn`。 |
@@ -171,13 +171,13 @@ description: Build or update single-file offline interactive HTML exam review we
   - 清空搜索、点击侧栏章节或**导出自包含 HTML（`cloneNode`）前**必须调用 `restoreSearchOrder()` 将卡片无损归位；
   - 闪卡总览 `#fc-ov-search` 与题库目录 `#qdir-search` 同步使用 `scoreTextMatch` 并降序重排（闪卡总览可附 `直接 / 相关` 微标）；
   - **搜索关键词无损高亮**：主搜索（`applySearchHighlights`）、闪卡总览与题库目录（`highlightMatchHtml`）均将直接命中词包入 `mark.search-hl`（**带实线描边的天青蓝胶囊**，避开黄/绿/粉用户标注色），无直接命中时将中文跳字包入 `mark.search-hl.is-fuzzy`（**靛紫虚线框**）；必须在 `restoreSearchOrder`、`saveCardEdits`、`cleanRichHtml`、`pushUndoSnapshot`、编辑弹窗及导出 HTML 前调用 `stripSearchHighlights` 剥离临时标签，且用户荧光分组排除 `:not(.search-hl)`；
-  - **搜索前位置快照与最近搜索浮层**：进入搜索前快照 `scrollY` + 顶部可见卡片锚点（`capturePreSearchAnchor`），清空/关闭搜索或 `Esc` 后立即还原并经 `rAF` 二次校准 `content-visibility: auto` 高度差（主动点侧栏跳章/跳卡传 `{ restoreScroll: false }`）；展开搜索条或聚焦输入框时在 `<body>` 级弹出 `#search-recent-pop`（最多 8 条去重 MRU，`mousedown` `preventDefault()` 防失焦，支持回填/单条删/清空并持久化）。
+  - **搜索前位置快照与最近搜索浮层**：进入搜索前快照 `scrollY` + 顶部可见卡片锚点（`capturePreSearchAnchor`），清空/关闭搜索或 `Esc` 后立即还原并经 `rAF` 二次校准 `content-visibility: auto` 高度差（主动点侧栏跳章/跳卡传 `{ restoreScroll: false }`）；**点击搜索结果卡片顶部标题栏（`#search-results-list .card-top`）**可留在该卡片当前视口位置并平滑退出搜索（伴随章节淡入与卡片轻落高亮）；展开搜索条或聚焦输入框时在 `<body>` 级弹出 `#search-recent-pop`（最多 8 条去重 MRU，`mousedown` `preventDefault()` 防失焦，支持回填/单条删/清空并持久化）。
 - **宽屏与状态反馈**：跨章节自动搜索、显示命中总数（细分直接匹配与模糊相关条数）与一键「清空搜索」；桌面宽屏与顶栏胶囊 `#tb-search-box` 双向联动；新建闪卡集 `buildFlashcards` 时按 `dataset.origIdx` 排序，避免受当前主搜索顺序影响。
 
 ### 2. 双向速背/原文、原地盲背、多行安全标注与开源字体
 
-- **双向速背/原文切换与独立状态记忆**：点击卡片「展开原文 / 收起原文」写入 `.force-open` / `.force-close` 双向覆盖全局模式；全局切换 **`⚡ 速背 / 📖 原文`** 时各自记忆辅助状态——`📖 原文` 记住已打开的 `💡 助记` 与全章/单章 `🧠 思维导图`（`fullPrefs`），切回 `⚡ 速背` 默认收起并恢复记忆的背诵遮罩（`briefReciteMode`）；
-- **三态合一背诵按钮（`#recite-mode-btn`）**：合并「挖空」与「盲背」为单按钮循环 **`关闭 → 挖空 → 盲背`**（配三点胶囊指示器；增强动效模式下附加 WAAPI 弹性缩放、文字微滑与柔化遮罩过渡）；
+- **双态阅读模式单按钮（`#read-mode-btn`）与独立状态记忆**：合并「速背 / 原文」为单按钮 **`⚡ 速背 ↔ 📖 原文`**（配两点胶囊指示器与增强模式弹性缩放/文字滑入）；卡片内「展开原文 / 收起原文」仍通过 `.force-open` / `.force-close` 双向覆盖全局模式；全局切换时各自记忆辅助状态——`📖 原文` 记住已打开的 `💡 助记` 与全章/单章 `🧠 思维导图`（`fullPrefs`），切回 `⚡ 速背` 默认收起并恢复记忆的背诵遮罩（`briefReciteMode`）；
+- **三态合一背诵按钮（`#recite-mode-btn`）**：合并「挖空」与「盲背」为单按钮循环 **`👀 关 → 🙈 挖空 → 👁 盲背`**（配三点胶囊指示器；增强动效模式下附加 WAAPI 弹性缩放、文字微滑与柔化遮罩过渡）；
 - **1:1 零位移原地盲背**：直接给原段落/列表项节点附加 `.blind-unit` 类实现遮罩与点击显露，**不要**用独立 `.blind-box` 替换原 DOM，确保字号、行高、位置与原文像素级对齐。
 - **自定义挖空与自带挖空解耦**：用户挖空使用 `.u-cloze`，内置高亮/关键词使用 `.kw` / `.diff-kw`；设置页支持单独开关 `html.builtin-cloze-off`。
 - **多行安全划词浮层工具条（绝不拖拽即染色）**：
@@ -282,6 +282,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | **荧光高亮与波浪线互相覆盖/冲突** | 两者共用 `mark.u-hl` 替换分组、`splitTextOutOfAncestors` 丢弃中间非目标标签、`mark.hl-line` 含 `background: transparent !important`，以及点击已有标注粗暴覆盖 `className` | 将波浪线拆为正交 `span.u-wave.hl-line`（荧光分组排除 `.hl-line`）；`splitTextOutOfAncestors` 保留并重包非目标中间标签；点击已有标注统一走 `formatRangeByTextNodes` 并移除 `background: transparent !important` |
 | **平滑滚轮掉帧 (~30fps) / 首帧停顿 / 与 `scroll-behavior: smooth` 打架** | 每帧 `onScrollUpdate()` 读取 `scrollHeight`/`offsetHeight`/数十次 `getBoundingClientRect()` 触发布局抖动；`wheel` 内用 `performance.now()` 初始化导致首帧 `rAF now < wheelLastTime`；`scrollTo` 后回读 `scrollY` 量化取整；每帧被 CSS `scroll-behavior: smooth` 重启过渡 | 重型 `runScrollSpy()` 改 `100ms` 节流 + `120ms` 尾部校准与 `O(1)` 引用切换；浮点 `wheelCurY` + `wheelLastTime = 0` 首帧保护；滚轮期挂 `html.is-wheel-scrolling { scroll-behavior: auto !important; }`；仅在 `enhanced` 增强模式启用 |
 | **搜索胶囊下拉被裁剪 / 关闭搜索回不到原位置** | `#tb-search-box` 设了 `overflow: hidden` 会截断子级历史下拉；`content-visibility: auto` 在恢复 `scrollY` 时出现高度估算漂移 | `#search-recent-pop` 挂载在 `<body>` 用 `position: fixed` 定位；关闭搜索还原 `savedY` 后再在 `rAF` 里按锚点卡片 `top` 差值执行 `window.scrollBy` 校准 |
+| **浅底色激活态按钮鼠标悬浮变成白字看不清** | 全局 `.ctrl-btn.active:hover { color: #fff }` 权重覆盖了浅色柔底激活态按钮（如挖空/盲背/收藏夹/速背原文） | 对使用柔和浅底的激活态按钮显式编写更高权重 `:hover`（如 `.ctrl-btn.recite-cycle-btn.active[data-recite="blind"]:hover`），加深底色并保留高对比深色文字与 `filter: none` |
 | **Windows 下 Git 代理 TLS 报错 / SHA-256 不一致** | 代理下 HTTP/2 易触发 `TLS connect error`；CRLF 换行与线上 LF 哈希不同 | Git 加 `-c http.proxy=... -c http.version=HTTP/1.1`；比对本地与线上 SHA-256 前先将 `\r\n` 归一化为 `\n` |
 
 ---
