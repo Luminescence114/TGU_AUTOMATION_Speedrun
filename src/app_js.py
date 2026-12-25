@@ -59,7 +59,6 @@ JS_CONTENT = r"""
     compactTopbar: false,
     heroCollapsed: false,
     motionMode: "enhanced",
-    smoothWheel: true,
     hubPosRows: null,
     timelineItems: null,
     timelineLayout: "auto",
@@ -362,7 +361,10 @@ JS_CONTENT = r"""
     const fcBackFoot = document.querySelector("#fc-back .fc-back-foot");
     if (fcHint) fcHint.textContent = m === "enhanced" ? "点击或按住左右滑动翻面 · 按 Space 翻转" : "点击卡片任意位置或按 Space 翻面";
     if (fcBackFoot) fcBackFoot.textContent = m === "enhanced" ? "再次点击或按住左右滑动翻回正面" : "再次点击卡片翻回正面";
-    if (m === "default") cancelFcDragAnim();
+    if (m === "default") {
+      cancelFcDragAnim();
+      if (typeof stopSmoothWheel === "function") stopSmoothWheel();
+    }
   }
 
   function cancelActiveFlip(el) {
@@ -1469,8 +1471,6 @@ JS_CONTENT = r"""
     applySidebarWidth(state.sidebarWidth || 268);
     applyHeroCollapsed(!!state.heroCollapsed);
     applyMotionMode(state.motionMode || "enhanced");
-    const swChk = document.getElementById("smooth-wheel-toggle");
-    if (swChk) swChk.checked = state.smoothWheel !== false;
 
     // Restore any reparented search cards before mutating custom cards
     restoreSearchOrder();
@@ -3075,13 +3075,7 @@ JS_CONTENT = r"""
     document.getElementById("motion-mode-select")?.addEventListener("change", (e) => {
       applyMotionMode(e.target.value);
       safeSaveState();
-      showToast(e.target.value === "enhanced" ? "已开启 ✨ 增强灵动动效" : "已切换 ⚡ 默认简约动效");
-    });
-    document.getElementById("smooth-wheel-toggle")?.addEventListener("change", (e) => {
-      state.smoothWheel = !!e.target.checked;
-      if (!state.smoothWheel) stopSmoothWheel();
-      safeSaveState();
-      showToast(state.smoothWheel ? "已开启丝滑鼠标滚轮优化" : "已恢复浏览器原生滚轮");
+      showToast(e.target.value === "enhanced" ? "已开启 ✨ 增强灵动（含高刷丝滑滚轮与 3D 动效）" : "已切换 ⚡ 普通简约（原生滚轮，更省性能）");
     });
 
     // Fullscreen Mode Toggle (v2.8.0)
@@ -4945,7 +4939,6 @@ JS_CONTENT = r"""
       if (Array.isArray(parsed.expandedNavChapters)) state.expandedNavChapters = parsed.expandedNavChapters;
       if (typeof parsed.heroCollapsed === "boolean") state.heroCollapsed = parsed.heroCollapsed;
       if (["enhanced", "default"].includes(parsed.motionMode)) state.motionMode = parsed.motionMode;
-      if (typeof parsed.smoothWheel === "boolean") state.smoothWheel = parsed.smoothWheel;
       if (Array.isArray(parsed.hubPosRows)) state.hubPosRows = parsed.hubPosRows;
       if (Array.isArray(parsed.timelineItems)) state.timelineItems = parsed.timelineItems;
       if (["auto", "horizontal", "vertical"].includes(parsed.timelineLayout)) state.timelineLayout = parsed.timelineLayout;
@@ -5147,73 +5140,114 @@ JS_CONTENT = r"""
     }
 
     let scrollTick = false;
+    let cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    let cachedTbH = (document.getElementById("topbar")?.offsetHeight || 96) + 96;
+    let spyLastRun = 0;
+    let spyTrailTimer = 0;
+    let prevActiveNavLink = null;
+    let prevActiveSubBtn = null;
+    const subBtnByCard = new Map();
+    document.querySelectorAll(".nav-sub-btn[data-nav-card]").forEach((b) => {
+      subBtnByCard.set(b.dataset.navCard, b);
+    });
+    function refreshScrollMetrics() {
+      cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      cachedTbH = (document.getElementById("topbar")?.offsetHeight || 96) + 96;
+    }
+    window.addEventListener("resize", refreshScrollMetrics, { passive: true });
+
+    function runScrollSpy() {
+      spyLastRun = performance.now();
+      refreshScrollMetrics();
+      if (activeView !== "study") return;
+      const tbH = cachedTbH;
+      let activeHref = "";
+      let activeChEl = null;
+      if (hubEl && hubEl.getBoundingClientRect().top <= tbH) activeHref = "#memory-hub";
+      for (let i = 0; i < chSections.length; i++) {
+        if (chSections[i].style.display === "none") continue;
+        if (chSections[i].getBoundingClientRect().top <= tbH) {
+          activeHref = "#" + chSections[i].id;
+          activeChEl = chSections[i];
+        } else break;
+      }
+      let activeCardEl = null;
+      if (activeChEl) {
+        const visCards = Array.from(activeChEl.querySelectorAll(".card"))
+          .filter((c) => c.dataset.userHidden !== "1" && c.style.display !== "none");
+        for (let j = 0; j < visCards.length; j++) {
+          if (visCards[j].getBoundingClientRect().top <= tbH + 40) activeCardEl = visCards[j];
+          else break;
+        }
+        if (!activeCardEl && visCards.length) activeCardEl = visCards[0];
+      }
+      const activeCardId = activeCardEl ? activeCardEl.dataset.id : "";
+      if (activeHref) {
+        const nextNav = allNavLinks.find((a) => a.getAttribute("href") === activeHref) || null;
+        if (nextNav !== prevActiveNavLink) {
+          prevActiveNavLink?.classList.remove("active");
+          nextNav?.classList.add("active");
+          prevActiveNavLink = nextNav;
+        }
+      }
+      if (activeCardId !== activeSubCardId) {
+        activeSubCardId = activeCardId;
+        const nextSub = activeCardId ? (subBtnByCard.get(activeCardId) || sidebar?.querySelector('.nav-sub-btn[data-nav-card="' + activeCardId + '"]') || null) : null;
+        if (nextSub !== prevActiveSubBtn) {
+          prevActiveSubBtn?.classList.remove("active");
+          nextSub?.classList.add("active");
+          prevActiveSubBtn = nextSub;
+        }
+      }
+      if (locPill && locTxt) {
+        if (activeHref === "#memory-hub") {
+          locPill.hidden = false;
+          locTxt.textContent = "考前速查总舱";
+          locPill.dataset.targetCh = "";
+          locPill.dataset.targetCard = "";
+        } else if (activeChEl && activeCardEl) {
+          const chNum = activeChEl.querySelector(".ch-num")?.textContent.trim() || "";
+          const cTitle = activeCardEl.querySelector('[data-field="title"]')?.textContent.trim() || "";
+          locPill.hidden = false;
+          locTxt.textContent = (chNum ? chNum + " · " : "") + cTitle;
+          locPill.dataset.targetCh = activeChEl.id;
+          locPill.dataset.targetCard = activeCardId;
+        } else {
+          locPill.hidden = true;
+        }
+      }
+      if (activeHref !== lastSpyHref || activeCardId !== lastSpyCardId) {
+        lastSpyHref = activeHref;
+        lastSpyCardId = activeCardId;
+        const activeSub = activeCardId ? (subBtnByCard.get(activeCardId) || sidebar?.querySelector('.nav-sub-btn[data-nav-card="' + activeCardId + '"]')) : null;
+        const subVisible = activeSub && !activeSub.closest(".nav-sub-list")?.hidden;
+        const activeChLink = activeHref ? prevActiveNavLink : null;
+        autoFollowSidebarTarget(subVisible ? activeSub : activeChLink);
+      }
+    }
+
     function onScrollUpdate() {
       scrollTick = false;
       const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
-      const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const ratio = Math.max(0, Math.min(1, scrollTop / docH));
+      const ratio = Math.max(0, Math.min(1, scrollTop / cachedMaxScroll));
       bttBtn?.classList.toggle("show", scrollTop > 220);
       if (bttRing) bttRing.style.strokeDashoffset = (RING_CIRC * (1 - ratio)).toFixed(2);
       if (activeView === "study") {
-        const tbH = (document.getElementById("topbar")?.offsetHeight || 96) + 96;
-        let activeHref = "";
-        let activeChEl = null;
-        if (hubEl && hubEl.getBoundingClientRect().top <= tbH) activeHref = "#memory-hub";
-        for (let i = 0; i < chSections.length; i++) {
-          if (chSections[i].style.display === "none") continue;
-          if (chSections[i].getBoundingClientRect().top <= tbH) {
-            activeHref = "#" + chSections[i].id;
-            activeChEl = chSections[i];
-          } else break;
-        }
-        let activeCardEl = null;
-        if (activeChEl) {
-          const visCards = Array.from(activeChEl.querySelectorAll(".card"))
-            .filter((c) => c.dataset.userHidden !== "1" && c.style.display !== "none");
-          for (let j = 0; j < visCards.length; j++) {
-            if (visCards[j].getBoundingClientRect().top <= tbH + 40) activeCardEl = visCards[j];
-            else break;
-          }
-          if (!activeCardEl && visCards.length) activeCardEl = visCards[0];
-        }
-        const activeCardId = activeCardEl ? activeCardEl.dataset.id : "";
-        if (activeHref) {
-          allNavLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === activeHref));
-        }
-        if (activeCardId !== activeSubCardId) {
-          activeSubCardId = activeCardId;
-          document.querySelectorAll(".nav-sub-btn[data-nav-card]").forEach((b) => {
-            b.classList.toggle("active", b.dataset.navCard === activeCardId);
-          });
-        }
-        if (locPill && locTxt) {
-          if (activeHref === "#memory-hub") {
-            locPill.hidden = false;
-            locTxt.textContent = "考前速查总舱";
-            locPill.dataset.targetCh = "";
-            locPill.dataset.targetCard = "";
-          } else if (activeChEl && activeCardEl) {
-            const chNum = activeChEl.querySelector(".ch-num")?.textContent.trim() || "";
-            const cTitle = activeCardEl.querySelector('[data-field="title"]')?.textContent.trim() || "";
-            locPill.hidden = false;
-            locTxt.textContent = (chNum ? chNum + " · " : "") + cTitle;
-            locPill.dataset.targetCh = activeChEl.id;
-            locPill.dataset.targetCard = activeCardId;
-          } else {
-            locPill.hidden = true;
-          }
-        }
-        if (activeHref !== lastSpyHref || activeCardId !== lastSpyCardId) {
-          lastSpyHref = activeHref;
-          lastSpyCardId = activeCardId;
-          const activeSub = activeCardId ? sidebar?.querySelector('.nav-sub-btn[data-nav-card="' + activeCardId + '"]') : null;
-          const subVisible = activeSub && !activeSub.closest(".nav-sub-list")?.hidden;
-          const activeChLink = activeHref ? sidebar?.querySelector('.nav-link[href="' + activeHref + '"]') : null;
-          autoFollowSidebarTarget(subVisible ? activeSub : activeChLink);
+        const now = performance.now();
+        if (now - spyLastRun >= 100) {
+          clearTimeout(spyTrailTimer);
+          spyTrailTimer = 0;
+          runScrollSpy();
+        } else if (!spyTrailTimer) {
+          spyTrailTimer = setTimeout(() => {
+            spyTrailTimer = 0;
+            runScrollSpy();
+          }, 120);
         }
       }
     }
-    // Snappy Smooth Mouse-Wheel Scrolling (v2.8.0) — discrete wheel only, spares touchpads & inner scrollables
+
+    // High-Refresh-Rate Smooth Mouse-Wheel Scrolling (v2.8.2) — enhanced mode only, float precision 60/120/144Hz
     function isDiscreteMouseWheel(deltaY, deltaX, deltaMode) {
       if (deltaMode !== 0) return true;
       return Math.abs(deltaY) >= 36 && Math.abs(deltaX) < 1;
@@ -5226,9 +5260,9 @@ JS_CONTENT = r"""
     }
     function computeSmoothWheelStep(curY, targetY, dtMs) {
       const diff = targetY - curY;
-      if (Math.abs(diff) < 0.6) return { nextY: targetY, done: true };
-      const dt = Math.max(1, Math.min(32, dtMs || 16.67));
-      const alpha = 1 - Math.exp(-dt / 46);
+      if (Math.abs(diff) < 0.35) return { nextY: targetY, done: true };
+      const dt = Math.max(2, Math.min(32, dtMs || 8.33));
+      const alpha = 1 - Math.exp(-dt / 68);
       return { nextY: curY + diff * alpha, done: false };
     }
     function findScrollableAncestor(startEl, deltaY) {
@@ -5247,47 +5281,61 @@ JS_CONTENT = r"""
     }
     let wheelRaf = 0;
     let wheelTargetY = 0;
+    let wheelCurY = 0;
+    let wheelMaxScroll = 0;
     let wheelLastTime = 0;
-    let wheelLastAppliedY = 0;
+    let wheelLastWrittenY = 0;
+    let wheelFrames = 0;
     stopSmoothWheel = function() {
       if (wheelRaf) { cancelAnimationFrame(wheelRaf); wheelRaf = 0; }
       wheelLastTime = 0;
+      wheelFrames = 0;
       document.documentElement.classList.remove("is-wheel-scrolling");
     };
     function tickSmoothWheel(now) {
-      const actualY = window.scrollY || document.documentElement.scrollTop || 0;
-      if (wheelLastTime && Math.abs(actualY - wheelLastAppliedY) > 6) {
-        stopSmoothWheel();
-        return;
+      if (wheelFrames > 0) {
+        const actualY = window.scrollY || document.documentElement.scrollTop || 0;
+        if (Math.abs(actualY - wheelLastWrittenY) > 16) {
+          stopSmoothWheel();
+          return;
+        }
       }
-      const dt = wheelLastTime ? (now - wheelLastTime) : 16.67;
+      let dt = 8.33;
+      if (wheelLastTime > 0) {
+        const rawDt = now - wheelLastTime;
+        dt = rawDt > 0 ? rawDt : 8.33;
+      }
       wheelLastTime = now;
-      const step = computeSmoothWheelStep(actualY, wheelTargetY, dt);
-      window.scrollTo(0, step.nextY);
-      wheelLastAppliedY = window.scrollY || document.documentElement.scrollTop || step.nextY;
+      wheelFrames++;
+      const step = computeSmoothWheelStep(wheelCurY, wheelTargetY, dt);
+      wheelCurY = step.nextY;
+      wheelLastWrittenY = wheelCurY;
+      window.scrollTo(0, wheelCurY);
       if (step.done) stopSmoothWheel();
       else wheelRaf = requestAnimationFrame(tickSmoothWheel);
     }
     window.addEventListener("wheel", (e) => {
-      if (state.smoothWheel === false || e.defaultPrevented) return;
+      if (!isEnhancedMotion() || e.defaultPrevented) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (document.querySelector(".modal-backdrop.open")) return;
       if (!isDiscreteMouseWheel(e.deltaY, e.deltaX, e.deltaMode)) return;
       if (findScrollableAncestor(e.target, e.deltaY)) return;
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      if (maxScroll <= 0) return;
-      const curY = window.scrollY || document.documentElement.scrollTop || 0;
+      const curY = wheelRaf ? wheelCurY : (window.scrollY || document.documentElement.scrollTop || 0);
+      wheelMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (wheelMaxScroll <= 0) return;
       const delta = normalizeWheelDelta(e.deltaY, e.deltaMode, window.innerHeight);
       if (delta === 0) return;
       const baseTarget = wheelRaf ? wheelTargetY : curY;
-      const nextTarget = Math.max(Math.max(0, curY - 640), Math.min(Math.min(maxScroll, curY + 640), baseTarget + delta));
+      const nextTarget = Math.max(Math.max(0, curY - 880), Math.min(Math.min(wheelMaxScroll, curY + 880), baseTarget + delta));
       if (Math.abs(nextTarget - curY) < 0.5 && !wheelRaf) return;
       e.preventDefault();
       wheelTargetY = nextTarget;
       document.documentElement.classList.add("is-wheel-scrolling");
       if (!wheelRaf) {
-        wheelLastTime = performance.now();
-        wheelLastAppliedY = curY;
+        wheelCurY = curY;
+        wheelLastWrittenY = curY;
+        wheelLastTime = 0;
+        wheelFrames = 0;
         wheelRaf = requestAnimationFrame(tickSmoothWheel);
       }
     }, { passive: false });

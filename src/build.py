@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.8.1.
+"""Portable single-file builder for Xigai Review Guide v2.8.2.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.8.1（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.8.2（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -352,7 +352,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.8.1</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.8.2</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -748,20 +748,13 @@ def build_html() -> str:
       </div>
       <div class="setting-row">
         <div class="setting-info">
-          <div class="setting-label">界面展开与切换动效</div>
-          <div class="setting-desc">参考 GitHub 开源思路（Auto-Animate / Spring-Easing），增强版为弹性平滑过渡</div>
+          <div class="setting-label">动效与性能模式</div>
+          <div class="setting-desc">普通模式保持原生滚轮与零额外动效更省性能；增强模式开启高刷丝滑滚轮、弹性展开与 3D 动效</div>
         </div>
-        <select class="setting-select" id="motion-mode-select" aria-label="选择动画模式">
-          <option value="enhanced">✨ 增强灵动（推荐）</option>
-          <option value="default">⚡ 默认简约（快速响应）</option>
+        <select class="setting-select" id="motion-mode-select" aria-label="选择动效与性能模式">
+          <option value="enhanced">✨ 增强灵动（高刷丝滑滚轮 + 弹性与 3D 动效）</option>
+          <option value="default">⚡ 普通简约（原生滚轮，零额外性能开销）</option>
         </select>
-      </div>
-      <div class="setting-row">
-        <div class="setting-info">
-          <div class="setting-label">丝滑鼠标滚轮优化</div>
-          <div class="setting-desc">消除滚轮一格格跳动，短尾阻尼跟手不拖沓（不影响触控板与弹窗内滚）</div>
-        </div>
-        <label class="switch"><input id="smooth-wheel-toggle" type="checkbox" checked><span class="switch-slider"></span></label>
       </div>
       <div class="font-credits">
         动效灵感致谢：

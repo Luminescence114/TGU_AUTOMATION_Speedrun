@@ -4,6 +4,16 @@
 
 ---
 
+## [v2.8.2] - 2026-12-25
+### 高刷丝滑滚轮流畅度修复 & 并入动效与性能模式
+- **消除滚动掉帧（~30fps → 原生 60/120/144Hz）**：
+  - 将 `onScrollUpdate` 中重型 Scroll-Spy 拆分为 `100ms` 节流 + `120ms` 尾部校准的 `runScrollSpy()`，并缓存 `cachedMaxScroll` / `cachedTbH` 与旧/新激活 DOM 引用（`O(1)` 切换，不再每帧遍历 `querySelectorAll` 与 `getBoundingClientRect()`）；
+  - 修复 `wheel` 首帧 `rAF now < performance.now()` 导致首帧 `dt` 被压至 `1ms` 停顿的 bug；
+  - 改为内部浮点 `wheelCurY` 累加推进（`TAU = 68ms`），取消每帧 `scrollTo` 后立即回读 `scrollY`，并将外部漂移让权阈值放宽至 `16px` 兼容 Windows DPI 缩放。
+- **统一收归「动效与性能模式」**：删除独立 `#smooth-wheel-toggle`，滚轮优化仅在 `enhanced`（增强灵动）模式下启用，`default`（普通简约）模式完全使用系统原生滚轮零额外开销。
+
+---
+
 ## [v2.8.1] - 2026-12-25
 ### 界面微调：收藏夹移至顶栏第二栏
 - 将 `⭐ 收藏夹 N` 按钮（`#starred-filter-btn`）移入顶栏第二行 `.toolbar-right`（紧随 `展开导图`），阅读任意章节都能吸顶一键筛选收藏卡片；开启时若页面已向下滚动会自动平滑回顶展示结果。
