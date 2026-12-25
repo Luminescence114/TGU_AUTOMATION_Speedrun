@@ -1083,6 +1083,25 @@ html[data-motion="enhanced"] .nav-exp-btn {
   border-color: var(--border-strong);
   color: var(--muted);
 }
+mark.search-hl {
+  background: rgba(250, 204, 21, 0.36);
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 3px;
+  box-shadow: inset 0 -1.5px 0 rgba(180, 83, 9, 0.55);
+}
+mark.search-hl.is-fuzzy {
+  background: color-mix(in srgb, var(--accent-soft) 90%, transparent);
+  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--accent) 52%, transparent);
+}
+html[data-mode="dark"] mark.search-hl {
+  background: rgba(250, 204, 21, 0.24);
+  box-shadow: inset 0 -1.5px 0 rgba(250, 204, 21, 0.65);
+}
+html[data-mode="dark"] mark.search-hl.is-fuzzy {
+  background: color-mix(in srgb, var(--accent-soft) 80%, transparent);
+  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--accent) 62%, transparent);
+}
 
 .filter-row {
   display: flex;

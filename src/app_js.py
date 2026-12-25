@@ -725,12 +725,18 @@ JS_CONTENT = r"""
     const b = card.querySelector('[data-field="brief"]');
     const d = card.querySelector(".detail-content");
     const s = card.querySelector(".summary-text");
+    const snapClean = (el) => {
+      if (!el) return "";
+      const c = el.cloneNode(true);
+      stripSearchHighlights(c);
+      return c.innerHTML;
+    };
     undoStack.push({
       cardId: card.dataset.id,
       title: t ? t.textContent : "",
-      brief: b ? b.innerHTML : "",
-      detail: d ? d.innerHTML : "",
-      summary: s ? s.innerHTML : ""
+      brief: snapClean(b),
+      detail: snapClean(d),
+      summary: snapClean(s)
     });
     if (undoStack.length > 40) undoStack.shift();
     updateUndoBtn();
@@ -775,6 +781,7 @@ JS_CONTENT = r"""
     const stripBlind = (el) => {
       if (!el) return "";
       const c = el.cloneNode(true);
+      stripSearchHighlights(c);
       c.querySelectorAll(".blind-unit, .blind-revealed").forEach((x) => {
         x.classList.remove("blind-unit", "blind-revealed");
         if (x.getAttribute("title") === "点击核对 / 重新遮盖") x.removeAttribute("title");
@@ -961,7 +968,7 @@ JS_CONTENT = r"""
     if (action === "bold") return { tag: "strong", cls: "", group: "strong, b" };
     if (action === "hl-line") return { tag: "span", cls: "u-wave hl-line", group: "span.u-wave, mark.hl-line" };
     if (action === "clear-wave") return { clear: "span.u-wave, mark.hl-line" };
-    if (action.startsWith("hl-")) return { tag: "mark", cls: "u-hl " + action, group: "mark.u-hl:not(.hl-line), mark:not(.hl-line)" };
+    if (action.startsWith("hl-")) return { tag: "mark", cls: "u-hl " + action, group: "mark.u-hl:not(.hl-line), mark:not(.hl-line):not(.search-hl)" };
     if (action.startsWith("font:")) {
       const fk = action.slice(5);
       if (fk === "default" || !FONT_STACK_KEYS.includes(fk)) return { clear: "span.u-ff" };
@@ -1027,6 +1034,7 @@ JS_CONTENT = r"""
     const txt = el.textContent.replace(/\u200B/g, "").trim();
     if (!txt) return "";
     const clone = el.cloneNode(true);
+    stripSearchHighlights(clone);
     cleanupInlineFormats(clone);
     return clone.innerHTML
       .replace(/\u200B/g, "")
@@ -1226,9 +1234,131 @@ JS_CONTENT = r"""
   const cardHomeAnchors = new WeakMap();
   let rankedCards = [];
 
+  function findSearchHighlightRanges(text, query) {
+    const src = String(text || "");
+    const qRaw = String(query || "").trim().toLowerCase();
+    if (!src || !qRaw) return { ranges: [], hasDirect: false };
+    const lower = src.toLowerCase();
+    const tokens = qRaw.split(/\s+/).filter(Boolean);
+    const needles = Array.from(new Set([qRaw].concat(tokens))).sort((a, b) => b.length - a.length);
+
+    const rawDirect = [];
+    for (const nd of needles) {
+      if (!nd) continue;
+      let pos = 0;
+      while (pos <= lower.length - nd.length) {
+        const idx = lower.indexOf(nd, pos);
+        if (idx === -1) break;
+        rawDirect.push({ start: idx, end: idx + nd.length, fuzzy: false });
+        pos = idx + nd.length;
+      }
+    }
+
+    const mergeIntervals = (arr) => {
+      if (!arr.length) return [];
+      const sorted = arr.slice().sort((a, b) => (a.start - b.start) || (b.end - a.end));
+      const out = [Object.assign({}, sorted[0])];
+      for (let i = 1; i < sorted.length; i++) {
+        const prev = out[out.length - 1];
+        const cur = sorted[i];
+        if (cur.start <= prev.end && cur.fuzzy === prev.fuzzy) {
+          if (cur.end > prev.end) prev.end = cur.end;
+        } else if (cur.start < prev.end) {
+          if (cur.end > prev.end) out.push({ start: prev.end, end: cur.end, fuzzy: cur.fuzzy });
+        } else {
+          out.push(Object.assign({}, cur));
+        }
+      }
+      return out;
+    };
+
+    if (rawDirect.length) {
+      return { ranges: mergeIntervals(rawDirect), hasDirect: true };
+    }
+
+    const rawFuzzy = [];
+    for (const tk of tokens) {
+      if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk)) {
+        const idxs = [];
+        let j = 0;
+        for (let i = 0; i < lower.length && j < tk.length; i++) {
+          if (lower[i] === tk[j]) { idxs.push(i); j++; }
+        }
+        if (j === tk.length) {
+          for (const k of idxs) rawFuzzy.push({ start: k, end: k + 1, fuzzy: true });
+        }
+      }
+    }
+    return { ranges: mergeIntervals(rawFuzzy), hasDirect: false };
+  }
+
+  function highlightMatchHtml(text, query) {
+    const src = String(text || "");
+    const res = findSearchHighlightRanges(src, query);
+    if (!res.ranges.length) return escapeHtml(src);
+    let out = "";
+    let cursor = 0;
+    for (const r of res.ranges) {
+      if (r.start > cursor) out += escapeHtml(src.slice(cursor, r.start));
+      out += '<mark class="search-hl' + (r.fuzzy ? ' is-fuzzy' : '') + '">' + escapeHtml(src.slice(r.start, r.end)) + '</mark>';
+      cursor = r.end;
+    }
+    if (cursor < src.length) out += escapeHtml(src.slice(cursor));
+    return out;
+  }
+
+  function stripSearchHighlights(root) {
+    if (!root || !root.querySelectorAll) return;
+    const marks = Array.from(root.querySelectorAll("mark.search-hl"));
+    for (const m of marks) {
+      const p = m.parentNode;
+      if (!p) continue;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+      if (typeof p.normalize === "function") p.normalize();
+    }
+  }
+
+  function applySearchHighlights(card, query) {
+    if (!card || !query) return;
+    const areas = card.querySelectorAll('[data-field="title"], [data-field="brief"], .detail-content, .summary-text');
+    const skipSel = ".pt-num, .diff-num, .pt-dot, .detail-label, .tb-note-label, button, svg, script, style, mark.search-hl";
+    for (const area of areas) {
+      const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          const p = node.parentElement;
+          if (!p || p.closest(skipSel)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const textNodes = [];
+      let n;
+      while ((n = walker.nextNode())) textNodes.push(n);
+      for (const tn of textNodes) {
+        const val = tn.nodeValue;
+        const res = findSearchHighlightRanges(val, query);
+        if (!res.ranges.length || !tn.parentNode) continue;
+        const frag = document.createDocumentFragment();
+        let cursor = 0;
+        for (const r of res.ranges) {
+          if (r.start > cursor) frag.appendChild(document.createTextNode(val.slice(cursor, r.start)));
+          const mk = document.createElement("mark");
+          mk.className = "search-hl" + (r.fuzzy ? " is-fuzzy" : "");
+          mk.textContent = val.slice(r.start, r.end);
+          frag.appendChild(mk);
+          cursor = r.end;
+        }
+        if (cursor < val.length) frag.appendChild(document.createTextNode(val.slice(cursor)));
+        tn.parentNode.replaceChild(frag, tn);
+      }
+    }
+  }
+
   function restoreSearchOrder() {
     if (rankedCards.length) {
       for (const card of rankedCards) {
+        stripSearchHighlights(card);
         card.querySelectorAll(".search-rank-badge").forEach((b) => b.remove());
         delete card.dataset.searchTier;
         const anchor = cardHomeAnchors.get(card);
@@ -1310,6 +1440,7 @@ JS_CONTENT = r"""
           badge.textContent = (chName ? chName + " · " : "") + (isDirect ? "直接匹配" : "模糊相关");
           tagsWrap.insertBefore(badge, tagsWrap.firstChild);
         }
+        applySearchHighlights(card, q);
         resList.appendChild(card);
         rankedCards.push(card);
       }
@@ -2411,7 +2542,8 @@ JS_CONTENT = r"""
       const optsHtml = (q.opts || []).map((o, oi) => {
         const isOk = (q.ans || []).includes(oi);
         const keyTxt = kind === "tf" ? (oi === 0 ? "✓" : "✕") : (letters[oi] + ".");
-        return '<div class="qdir-opt-row' + (isOk ? ' is-correct' : '') + '">' + keyTxt + ' ' + escapeHtml(o) + (isOk ? ' ✓' : '') + '</div>';
+        const optHtml = qTrim ? highlightMatchHtml(o, qTrim) : escapeHtml(o);
+        return '<div class="qdir-opt-row' + (isOk ? ' is-correct' : '') + '">' + keyTxt + ' ' + optHtml + (isOk ? ' ✓' : '') + '</div>';
       }).join("");
       return '<div class="qdir-item' + (inWrong ? ' is-wrong' : '') + (inFav ? ' is-fav' : '') + '" data-qdir-id="' + escapeHtml(q.id) + '">' +
         '<div class="qdir-item-head">' +
@@ -2428,8 +2560,8 @@ JS_CONTENT = r"""
             '<button type="button" class="mini-btn" data-qdir-go="' + escapeHtml(q.id) + '">去做此题</button>' +
           '</div>' +
         '</div>' +
-        '<div class="qdir-stem">' + escapeHtml(q.q) + '</div>' +
-        '<div class="qdir-ans-box" hidden>' + optsHtml + (q.exp ? '<div class="qdir-exp">解析：' + escapeHtml(q.exp) + '</div>' : '') + '</div>' +
+        '<div class="qdir-stem">' + (qTrim ? highlightMatchHtml(q.q, qTrim) : escapeHtml(q.q)) + '</div>' +
+        '<div class="qdir-ans-box" hidden>' + optsHtml + (q.exp ? '<div class="qdir-exp">解析：' + (qTrim ? highlightMatchHtml(q.exp, qTrim) : escapeHtml(q.exp)) + '</div>' : '') + '</div>' +
       '</div>';
     }).join("");
   }
@@ -2898,8 +3030,8 @@ JS_CONTENT = r"""
         : "";
       return '<div class="fc-ov-item' + (it.isDone ? ' done' : '') + (it.isCur ? ' current' : '') + '">' +
         '<button type="button" class="fc-ov-jump" data-fc-ov-jump="' + it.idx + '">' +
-          '<span class="fc-ov-meta"><span>#' + (it.idx + 1) + '</span><span>' + escapeHtml(it.chTitle) + '</span>' + tierBadge + '</span>' +
-          '<span class="fc-ov-title">' + escapeHtml(it.title) + '</span>' +
+          '<span class="fc-ov-meta"><span>#' + (it.idx + 1) + '</span><span>' + (qTrim ? highlightMatchHtml(it.chTitle, qTrim) : escapeHtml(it.chTitle)) + '</span>' + tierBadge + '</span>' +
+          '<span class="fc-ov-title">' + (qTrim ? highlightMatchHtml(it.title, qTrim) : escapeHtml(it.title)) + '</span>' +
         '</button>' +
         '<button type="button" class="fc-ov-toggle' + (it.isDone ? ' is-done' : '') + '" data-fc-ov-master="' + escapeHtml(it.id) + '">' + (it.isDone ? '✓ 已熟' : '标熟') + '</button>' +
       '</div>';
@@ -4275,6 +4407,7 @@ JS_CONTENT = r"""
       const cleanSrc = (el) => {
         if (!el) return "";
         const c = el.cloneNode(true);
+        stripSearchHighlights(c);
         c.querySelectorAll(".blind-unit, .blind-revealed").forEach((x) => {
           x.classList.remove("blind-unit", "blind-revealed");
         });
