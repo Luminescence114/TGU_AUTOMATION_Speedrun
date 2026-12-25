@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.10.0（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.10.1（导论—第十七章）</title>
 <style>
 
 :root {
@@ -4274,7 +4274,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.10.0</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.10.1</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -13150,14 +13150,18 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
 
   function applyGlobalMindmaps(allOpen, openChIds) {
     const openSet = new Set(Array.isArray(openChIds) ? openChIds : []);
+    let changed = false;
     document.querySelectorAll(".mindmap-box").forEach((box) => {
       const chId = box.closest(".chapter")?.id || "";
       const shouldOpen = !!allOpen || (chId && openSet.has(chId));
-      box.classList.toggle("collapsed", !shouldOpen);
+      const nextCollapsed = !shouldOpen;
+      if (box.classList.contains("collapsed") === nextCollapsed) return;
+      box.classList.toggle("collapsed", nextCollapsed);
       const tb = box.querySelector(".mm-toggle-btn");
       if (tb) tb.textContent = shouldOpen ? "收起导图 ▲" : "展开导图 ▼";
+      changed = true;
     });
-    syncGlobalMindmapBtn();
+    if (changed) syncGlobalMindmapBtn();
   }
 
   function getOpenMindmapSnapshot() {
@@ -13185,6 +13189,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   function applyReciteMode(mode, opts) {
     const m = ["off", "mask", "blind"].includes(mode) ? mode : "off";
     const changed = m !== currentReciteMode;
+    if (!changed && !(opts && opts.force)) return;
     currentReciteMode = m;
     const isMask = m === "mask";
     const isBlind = m === "blind";
@@ -13245,26 +13250,66 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     }
   }
 
+  let modeIdleSyncTimer = 0;
+
+  function getVisibleViewportCards(topMargin, bottomMargin, maxCount) {
+    const vh = window.innerHeight || 900;
+    const minBottom = typeof topMargin === "number" ? topMargin : -40;
+    const maxTop = vh + (typeof bottomMargin === "number" ? bottomMargin : 60);
+    const limit = typeof maxCount === "number" ? maxCount : 12;
+    const out = [];
+    if (rankedCards.length > 0) {
+      const sCards = document.querySelectorAll("#search-results-list .card");
+      for (let i = 0; i < sCards.length; i++) {
+        const c = sCards[i];
+        if (c.dataset.userHidden === "1" || c.style.display === "none") continue;
+        const rect = c.getBoundingClientRect();
+        if (rect.top > maxTop) break;
+        if (rect.bottom > minBottom) {
+          out.push({ card: c, rect });
+          if (out.length >= limit) break;
+        }
+      }
+      return out;
+    }
+    const chapters = document.querySelectorAll("#chapters-root .chapter");
+    for (let i = 0; i < chapters.length; i++) {
+      const ch = chapters[i];
+      if (ch.style.display === "none") continue;
+      const chRect = ch.getBoundingClientRect();
+      if (chRect.bottom < minBottom) continue;
+      if (chRect.top > maxTop) break;
+      const cards = ch.querySelectorAll(".card");
+      for (let j = 0; j < cards.length; j++) {
+        const c = cards[j];
+        if (c.dataset.userHidden === "1" || c.style.display === "none") continue;
+        const rect = c.getBoundingClientRect();
+        if (rect.top > maxTop) break;
+        if (rect.bottom > minBottom) {
+          out.push({ card: c, rect });
+          if (out.length >= limit) return out;
+        }
+      }
+    }
+    return out;
+  }
+
   function captureViewportAnchor() {
     const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
     const topLine = (document.getElementById("topbar")?.offsetHeight || 96) + 14;
     if (scrollY < 40) return { atTop: true, scrollY, topLine, el: null, id: "", rectTop: 0, rectBottom: 0 };
-    const scopeSel = rankedCards.length > 0 ? "#search-results-list .card" : "#chapters-root .card";
-    const candidates = Array.from(document.querySelectorAll(scopeSel))
-      .filter((c) => c.dataset.userHidden !== "1" && c.style.display !== "none");
-    for (let i = 0; i < candidates.length; i++) {
-      const rect = candidates[i].getBoundingClientRect();
-      if (rect.bottom > topLine + 20) {
-        return {
-          atTop: false,
-          scrollY,
-          topLine,
-          el: candidates[i],
-          id: candidates[i].id || "",
-          rectTop: rect.top,
-          rectBottom: rect.bottom
-        };
-      }
+    const vis = getVisibleViewportCards(topLine + 20, 60, 12);
+    if (vis.length) {
+      const first = vis[0];
+      return {
+        atTop: false,
+        scrollY,
+        topLine,
+        el: first.card,
+        id: first.card.id || "",
+        rectTop: first.rect.top,
+        rectBottom: first.rect.bottom
+      };
     }
     const hub = document.getElementById("memory-hub");
     if (hub) {
@@ -13308,6 +13353,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     applyDelta();
     requestAnimationFrame(() => {
       applyDelta();
+      if (opts && typeof opts.onFirstFrame === "function") opts.onFirstFrame();
       requestAnimationFrame(() => {
         applyDelta();
         htmlEl.style.scrollBehavior = prevBehavior;
@@ -13320,6 +13366,10 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   function setGlobalReadingMode(mode) {
     const nextMode = mode === "full" ? "full" : "brief";
     if (nextMode === currentReadingMode) return;
+    if (modeIdleSyncTimer) {
+      clearTimeout(modeIdleSyncTimer);
+      modeIdleSyncTimer = 0;
+    }
     const anchor = captureViewportAnchor();
     const targetInfo = computeModeAnchorTarget(anchor, nextMode, anchor.topLine);
     const mm = getOpenMindmapSnapshot();
@@ -13369,9 +13419,10 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         );
       }
     }
-    document.querySelectorAll(".card").forEach((card) => {
+
+    // Only clear cards that actually carry override classes (avoids touching all 119 cards)
+    document.querySelectorAll(".card.force-open, .card.force-close").forEach((card) => {
       card.classList.remove("force-open", "force-close");
-      syncCardPeekBtn(card);
     });
 
     applyGlobalSummary(trans.nextSummary);
@@ -13381,50 +13432,65 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       document.querySelectorAll(".card").forEach((card) => applyInPlaceBlind(card, true));
     }
 
-    // Smoothly lock reading position before paint + 2-pass rAF content-visibility stabilization
-    lockViewportAnchor(targetInfo.atTop ? null : anchor.el, targetInfo.targetTop);
+    const pulseTarget = (!targetInfo.atTop && anchor.el && anchor.el.classList && anchor.el.classList.contains("card")) ? anchor.el : null;
+    if (pulseTarget) pulseTarget.classList.remove("mode-anchor-pulse");
 
-    // Subtle non-layout-shifting transition on currently visible cards
-    if (isEnhancedMotion()) {
-      const vh = window.innerHeight || 900;
-      const visCards = Array.from(document.querySelectorAll(rankedCards.length > 0 ? "#search-results-list .card" : "#chapters-root .card"))
-        .filter((c) => {
-          if (c.dataset.userHidden === "1" || c.style.display === "none") return false;
-          const r = c.getBoundingClientRect();
-          return r.bottom > -40 && r.top < vh + 60;
-        })
-        .slice(0, 8);
-      if (isFull) {
-        visCards.forEach((c) => {
-          c.querySelectorAll(".detail-body, .logic-viz, .summary-drawer").forEach((sec) => {
-            if (typeof sec.animate === "function" && sec.offsetParent !== null) {
-              sec.animate(
-                [
-                  { opacity: 0, transform: "translateY(-8px)" },
-                  { opacity: 1, transform: "translateY(0)" }
-                ],
-                { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-              );
-            }
-          });
-        });
-      } else {
-        visCards.forEach((c) => {
-          if (typeof c.animate === "function") {
-            c.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+    // Lock scroll before paint; run chapter-pruned visible-card animations on rAF #1 (zero forced reflow)
+    lockViewportAnchor(targetInfo.atTop ? null : anchor.el, targetInfo.targetTop, {
+      onFirstFrame: () => {
+        const vis = getVisibleViewportCards(-40, 60, 6);
+        vis.forEach((item) => syncCardPeekBtn(item.card));
+        if (isEnhancedMotion()) {
+          if (isFull) {
+            vis.forEach((item) => {
+              const c = item.card;
+              if (c.classList.contains("is-collapsed")) return;
+              const secs = c.querySelectorAll(".detail-body, .logic-viz");
+              secs.forEach((sec) => {
+                if (typeof sec.animate === "function") {
+                  sec.animate(
+                    [
+                      { opacity: 0, transform: "translateY(-8px)" },
+                      { opacity: 1, transform: "translateY(0)" }
+                    ],
+                    { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+                  );
+                }
+              });
+              if (trans.nextSummary || c.classList.contains("show-summary")) {
+                const sd = c.querySelector(".summary-drawer");
+                if (sd && typeof sd.animate === "function") {
+                  sd.animate(
+                    [
+                      { opacity: 0, transform: "translateY(-6px)" },
+                      { opacity: 1, transform: "translateY(0)" }
+                    ],
+                    { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+                  );
+                }
+              }
+            });
+          } else {
+            vis.forEach((item) => {
+              if (typeof item.card.animate === "function") {
+                item.card.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+              }
+            });
           }
-        });
+        }
+        if (pulseTarget) {
+          pulseTarget.classList.add("mode-anchor-pulse");
+          setTimeout(() => pulseTarget.classList.remove("mode-anchor-pulse"), 700);
+        }
       }
-    }
+    });
 
-    if (!targetInfo.atTop && anchor.el && anchor.el.classList && anchor.el.classList.contains("card")) {
-      anchor.el.classList.remove("mode-anchor-pulse");
-      void anchor.el.offsetWidth;
-      anchor.el.classList.add("mode-anchor-pulse");
-      setTimeout(() => anchor.el && anchor.el.classList.remove("mode-anchor-pulse"), 700);
-    }
     showToast(isFull ? "已切换至 📖 原文模式（已保持当前位置）" : "已切换至 ⚡ 速背模式（已保持当前位置）");
-    safeSaveState();
+    modeIdleSyncTimer = setTimeout(() => {
+      modeIdleSyncTimer = 0;
+      syncAllPeekBtns();
+      safeSaveState();
+    }, 90);
   }
 
   /* ===== In-Place Zero-Shift Blind Recall Engine (Issue #5) ===== */
@@ -14195,15 +14261,10 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     preSearchAnchorId = "";
     preSearchAnchorTop = 0;
     const tbH = (document.getElementById("topbar")?.offsetHeight || 96) + 12;
-    const candidates = Array.from(document.querySelectorAll("#chapters-root .card"))
-      .filter((c) => c.dataset.userHidden !== "1" && c.style.display !== "none");
-    for (let i = 0; i < candidates.length; i++) {
-      const rect = candidates[i].getBoundingClientRect();
-      if (rect.bottom > tbH) {
-        preSearchAnchorId = candidates[i].id || "";
-        preSearchAnchorTop = rect.top;
-        break;
-      }
+    const vis = getVisibleViewportCards(tbH, 60, 12);
+    if (vis.length) {
+      preSearchAnchorId = vis[0].card.id || "";
+      preSearchAnchorTop = vis[0].rect.top;
     }
     if (!preSearchAnchorId) {
       const hub = document.getElementById("memory-hub");

@@ -4,6 +4,14 @@
 
 ---
 
+## [v2.10.1] - 2026-12-25
+### 消除「速背 → 原文」切换卡顿
+- 新增章级剪枝视口卡片查询 `getVisibleViewportCards()`（同步重构 `captureViewportAnchor` 与 `capturePreSearchAnchor`），绝不对屏幕外 `content-visibility: auto` 章节内的卡片调用 `getBoundingClientRect()`。
+- 移除 `setGlobalReadingMode` 点击帧内的 `sec.offsetParent !== null`、`void anchor.el.offsetWidth` 与全量 119 卡 `.peek-btn` 同步写入；改为仅清理 `.force-open/.force-close`、在 `lockViewportAnchor` 首帧 `rAF` 同步可见卡片并启动 WAAPI 过渡，其余按钮同步与 `safeSaveState()` 延后 `90ms` 执行。
+- 优化 `applyGlobalMindmaps` 跳过无变化章节，以及 `applyReciteMode` 未变化时提前返回。
+
+---
+
 ## [v2.10.0] - 2026-12-25
 ### 搜索体验全面重构 & 速背/原文平滑锚定切换
 - **「速背 ↔ 原文」视口锚定平滑切换**：引入 `captureViewportAnchor`、`computeModeAnchorTarget` 与双帧 `rAF` `lockViewportAnchor`（`full -> brief` 时钳制负 `rectTop` 到吸顶栏下沿），并在增强动效模式下为当前视口内卡片播放轻柔淡入/滑入与 `.mode-anchor-pulse` 定位脉冲。
