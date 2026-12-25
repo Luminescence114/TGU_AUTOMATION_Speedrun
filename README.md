@@ -2,6 +2,10 @@
 
 一套面向《工业控制网络》（CH1–CH6）的零外部依赖单文件离线互动复习工具，支持电脑端与手机端自适应阅读、3D 实车 CAN 总线交互拓扑、CRC 模 2 除法动态演示、全书模糊搜索、自定义划词高亮与挖空、30 道可重刷高频题库、22 张 3D 记忆闪卡以及 4 套百分模拟卷。
 
+## 特别声明
+
+本项目==基于许愿式编程==，一切代码均由哈吉米完成，后期极小概率会继续维护。
+
 ## 目录结构
 
 ```text
@@ -29,14 +33,3 @@ python3 src/build.py
 ```
 
 脚本会自动重新生成 `dist/工业控制网络期末复习指南.html` 并同步更新根目录的 `index.html`。
-
-## 上传到 GitHub 并开启 GitHub Pages
-
-解压后在 `icn-review-guide` 目录打开终端执行：
-
-```bash
-git remote add origin https://github.com/<你的用户名>/<你的仓库名>.git
-git push -u origin main
-```
-
-推送完成后，在 GitHub 仓库的 **Settings → Pages → Build and deployment** 中选择 **Deploy from a branch** → 分支选 `main`、目录选 `/ (root)`，保存后即可直接通过网页链接在手机和电脑随时在线打开复习。
