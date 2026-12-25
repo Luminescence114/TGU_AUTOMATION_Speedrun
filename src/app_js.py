@@ -55,6 +55,7 @@ JS_CONTENT = r"""
     builtinClozeOff: false,
     maskUserHl: false,
     sidebarWidth: 268,
+    sidebarWrap: false,
     compactTopbar: false,
     quizScores: {},
     wrongQs: []
@@ -91,10 +92,16 @@ JS_CONTENT = r"""
     }
   }
 
+  let saveDebounceTimer = null;
   function safeSaveState() {
+    clearTimeout(saveDebounceTimer);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {}
+  }
+  function scheduleSaveState(delay) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = setTimeout(safeSaveState, delay || 250);
   }
 
   function escapeHtml(s) {
@@ -133,20 +140,49 @@ JS_CONTENT = r"""
     }
   }
 
+  let fontScaleRaf = 0;
   function applyFontScale(scale) {
     const clamped = Math.max(0.8, Math.min(1.5, Math.round(Number(scale || 1) * 10) / 10));
     state.fontScale = clamped;
-    document.documentElement.style.setProperty("--font-scale", String(clamped));
+    const label = Math.round(clamped * 100) + "%";
     const pct = document.getElementById("font-reset-btn");
-    if (pct) pct.textContent = Math.round(clamped * 100) + "%";
+    const tbPct = document.getElementById("tb-font-reset");
+    if (pct) pct.textContent = label;
+    if (tbPct) tbPct.textContent = label;
+    if (!fontScaleRaf) {
+      fontScaleRaf = requestAnimationFrame(() => {
+        fontScaleRaf = 0;
+        document.documentElement.style.setProperty("--font-scale", String(state.fontScale));
+      });
+    }
   }
 
+  let fontFamilyRaf = 0;
   function applyGlobalFont(fontKey) {
     const key = FONT_STACK_KEYS.includes(fontKey) ? fontKey : "default";
     state.fontFamily = key;
-    document.documentElement.style.setProperty("--font-body", "var(--ff-" + key + ")");
     const sel = document.getElementById("global-font-select");
+    const tbSel = document.getElementById("tb-font-select");
     if (sel) sel.value = key;
+    if (tbSel) tbSel.value = key;
+    if (!fontFamilyRaf) {
+      fontFamilyRaf = requestAnimationFrame(() => {
+        fontFamilyRaf = 0;
+        document.documentElement.style.setProperty("--font-body", "var(--ff-" + state.fontFamily + ")");
+      });
+    }
+  }
+
+  function applySidebarWrap(wrapped) {
+    state.sidebarWrap = !!wrapped;
+    const sb = document.getElementById("sidebar");
+    const btn = document.getElementById("sidebar-wrap-btn");
+    if (sb) sb.classList.toggle("is-wrapped", state.sidebarWrap);
+    if (btn) {
+      btn.textContent = state.sidebarWrap ? "单行省略" : "展开全称";
+      btn.title = state.sidebarWrap ? "切换为紧凑单行省略显示" : "展开显示完整章节全称";
+    }
+    if (state.sidebarWrap) hideNavTooltip();
   }
 
   function syncOnlineFonts(enabled) {
@@ -248,6 +284,12 @@ JS_CONTENT = r"""
     document.querySelectorAll(".view-pane").forEach((pane) => {
       pane.classList.toggle("active", pane.id === "view-" + view);
     });
+    const tb = document.getElementById("topbar");
+    if (tb) {
+      tb.classList.toggle("view-non-study", view !== "study");
+      updateTopbarHeightVar();
+      requestAnimationFrame(updateTopbarHeightVar);
+    }
     hideSelPopover();
     hideNavTooltip();
     if (view === "quiz" && !quizList.length) startQuiz("random10");
@@ -973,6 +1015,7 @@ JS_CONTENT = r"""
     applyBuiltinCloze(!state.builtinClozeOff);
     applyMaskUserHl(!!state.maskUserHl);
     applySidebarWidth(state.sidebarWidth || 268);
+    applySidebarWrap(!!state.sidebarWrap);
 
     // Mount custom cards
     document.querySelectorAll('.card[data-custom="1"]').forEach((c) => c.remove());
@@ -1122,9 +1165,10 @@ JS_CONTENT = r"""
   }
   function showNavTooltip(link) {
     if (window.innerWidth <= 900) return;
-    const tip = document.getElementById("nav-tooltip");
     const sb = document.getElementById("sidebar");
-    if (!tip || !sb || !link) return;
+    if (!sb || sb.classList.contains("is-wrapped")) return;
+    const tip = document.getElementById("nav-tooltip");
+    if (!tip || !link) return;
     const fullTitle = link.dataset.fullTitle || link.getAttribute("title") || "";
     if (!fullTitle) return;
     const cnt = link.querySelector(".nav-cnt")?.textContent || "";
@@ -1224,6 +1268,23 @@ JS_CONTENT = r"""
       ).join("");
   }
 
+  function buildOptionOrder(q) {
+    const n = q.opts.length;
+    const order = Array.from({ length: n }, (_, i) => i);
+    if (getQuestionKind(q) === "tf" || n <= 2) return order;
+    const fixedTail = [];
+    const movable = [];
+    order.forEach((idx) => {
+      if (/以上|上述|全选|都不对/.test(q.opts[idx] || "")) fixedTail.push(idx);
+      else movable.push(idx);
+    });
+    for (let i = movable.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = movable[i]; movable[i] = movable[j]; movable[j] = tmp;
+    }
+    return movable.concat(fixedTail);
+  }
+
   function startQuiz(mode) {
     quizMode = mode;
     const sel = document.getElementById("quiz-ch-select");
@@ -1232,6 +1293,7 @@ JS_CONTENT = r"""
     const srcFilterWrap = document.getElementById("quiz-src-filter");
     if (srcFilterWrap) srcFilterWrap.style.opacity = isMock ? "0.45" : "1";
 
+    let rawList = [];
     if (mode === "random10" || mode === "random20" || mode === "random30") {
       const limit = mode === "random30" ? 30 : mode === "random20" ? 20 : 10;
       const pool = applyQuizFiltersToPool(getAllQuestionsFlat(), false);
@@ -1239,18 +1301,19 @@ JS_CONTENT = r"""
         const j = Math.floor(Math.random() * (i + 1));
         const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
       }
-      quizList = pool.slice(0, limit);
+      rawList = pool.slice(0, limit);
     } else if (mode === "wrong") {
       const wrongSet = new Set(state.wrongQs || []);
       const pool = getAllQuestionsFlat().filter((q) => wrongSet.has(q.id));
-      quizList = applyQuizFiltersToPool(pool, false);
+      rawList = applyQuizFiltersToPool(pool, false);
     } else if (isMock) {
       const pool = (MOCK_EXAMS[mode].questions || []).map((q) => Object.assign({ mockId: mode }, q));
-      quizList = applyQuizFiltersToPool(pool, true);
+      rawList = applyQuizFiltersToPool(pool, true);
     } else {
       const pool = (CHAPTER_QUIZZES[mode] || []).map((q) => Object.assign({ chId: mode }, q));
-      quizList = applyQuizFiltersToPool(pool, false);
+      rawList = applyQuizFiltersToPool(pool, false);
     }
+    quizList = rawList.map((q) => Object.assign({}, q, { _optOrder: buildOptionOrder(q) }));
     quizIdx = 0;
     quizCorrectCount = 0;
     quizSessionAnswers = {};
@@ -1330,17 +1393,20 @@ JS_CONTENT = r"""
     const kindLabel = kind === "tf" ? "判断题" : kind === "multi" ? "多选题" : "单选题";
     const srcLabel = q.src || "教材精编";
     const letters = kind === "tf" ? ["✓", "✕"] : ["A", "B", "C", "D", "E", "F"];
+    const order = q._optOrder || q.opts.map((_, i) => i);
+    const mappedAns = q.ans.map((origIdx) => order.indexOf(origIdx)).sort((a, b) => a - b);
     const answeredCount = Object.keys(quizSessionAnswers).length;
     const correctSoFar = Object.values(quizSessionAnswers).filter((x) => x.ok).length;
-    prog.textContent = "第 " + (quizIdx + 1) + " / " + quizList.length + " 题 · " + kindLabel + "（已答 " + answeredCount + "）";
+    prog.textContent = "第 " + (quizIdx + 1) + " / " + quizList.length + " 题 · " + kindLabel + "（已答 " + answeredCount + (kind === "tf" ? "）" : " · 选项已乱序）");
     live.textContent = "答对：" + correctSoFar;
 
-    const optsHtml = q.opts.map((opt, i) => {
+    const optsHtml = order.map((origIdx, i) => {
+      const opt = q.opts[origIdx];
       let cls = "quiz-opt";
       if (!quizAnswered) {
         if (quizSelected.has(i)) cls += " selected";
       } else {
-        const isAns = q.ans.includes(i);
+        const isAns = mappedAns.includes(i);
         const isPicked = quizSelected.has(i);
         if (isAns) cls += " correct";
         else if (isPicked && !isAns) cls += " wrong";
@@ -1353,11 +1419,10 @@ JS_CONTENT = r"""
     let fbHtml = "";
     if (quizAnswered) {
       const pickedArr = Array.from(quizSelected).sort((a, b) => a - b);
-      const ansArr = q.ans.slice().sort((a, b) => a - b);
-      const isOk = pickedArr.length === ansArr.length && pickedArr.every((v, idx) => v === ansArr[idx]);
+      const isOk = pickedArr.length === mappedAns.length && pickedArr.every((v, idx) => v === mappedAns[idx]);
       const ansText = kind === "tf"
-        ? (ansArr[0] === 0 ? "正确（√）" : "错误（×）")
-        : ansArr.map((i) => letters[i]).join("、");
+        ? (q.ans[0] === 0 ? "正确（√）" : "错误（×）")
+        : mappedAns.map((i) => letters[i]).join("、");
       fbHtml =
         '<div class="quiz-feedback ' + (isOk ? "ok" : "err") + '">' +
           '<div><strong>' + (isOk ? "✅ 回答正确！" : "❌ 回答有误，正确答案：" + ansText) + '</strong></div>' +
@@ -1390,9 +1455,10 @@ JS_CONTENT = r"""
     if (quizAnswered || !quizList[quizIdx]) return;
     if (quizSelected.size === 0) { showToast("请先选择答案再提交"); return; }
     const q = quizList[quizIdx];
+    const order = q._optOrder || q.opts.map((_, i) => i);
+    const mappedAns = q.ans.map((origIdx) => order.indexOf(origIdx)).sort((a, b) => a - b);
     const pickedArr = Array.from(quizSelected).sort((a, b) => a - b);
-    const ansArr = q.ans.slice().sort((a, b) => a - b);
-    const isOk = pickedArr.length === ansArr.length && pickedArr.every((v, idx) => v === ansArr[idx]);
+    const isOk = pickedArr.length === mappedAns.length && pickedArr.every((v, idx) => v === mappedAns[idx]);
     quizAnswered = true;
     quizSessionAnswers[quizIdx] = { picked: pickedArr, ok: isOk };
     if (isOk) {
@@ -1442,13 +1508,16 @@ JS_CONTENT = r"""
     if (counter) counter.textContent = (fcIdx + 1) + " / " + fcList.length;
     if (masterBtn) masterBtn.textContent = isDone ? "✅ 已掌握（点击取消）" : "☑ 标为已掌握";
     front.innerHTML =
+      '<span class="fc-corner">正面 · 考点提问</span>' +
       '<div class="fc-meta"><span>' + escapeHtml(chTitle) + '</span>' + (c.dataset.pages ? '<span class="tag tag-page">' + escapeHtml(c.dataset.pages) + '</span>' : '') + '</div>' +
       '<h3 class="fc-q-title">' + escapeHtml(title) + '</h3>' +
-      '<span class="fc-hint">点击卡片或按 Space 翻转查看速背要点</span>';
+      '<span class="fc-hint">点击卡片任意位置或按 Space 翻面</span>';
     back.innerHTML =
-      '<div class="fc-meta" style="justify-content:flex-start;"><strong>' + escapeHtml(title) + '</strong></div>' +
+      '<span class="fc-corner">背面 · 速背要点</span>' +
+      '<div class="fc-meta" style="justify-content:flex-start;margin-top:10px;"><strong>' + escapeHtml(title) + '</strong></div>' +
       '<div class="fc-back-body">' + brief + '</div>' +
-      (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '');
+      (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
+      '<div class="fc-back-foot">再次点击卡片翻回正面</div>';
   }
 
   /* ===== Modals ===== */
@@ -1475,16 +1544,25 @@ JS_CONTENT = r"""
     tickClock();
     setInterval(tickClock, 1000);
 
-    // Default collapse hub & mindmaps
+    // Default collapse hub & mindmaps (independent per-chapter control)
     const hubEl = document.getElementById("memory-hub");
     const hubTog = document.getElementById("hub-toggle");
     if (hubEl && hubTog) { hubEl.classList.add("collapsed"); hubTog.textContent = "展开速查总舱 ▼"; }
-    document.body.classList.add("hide-mindmaps");
+    function syncGlobalMindmapBtn() {
+      const btn = document.getElementById("mindmap-toggle-btn");
+      if (!btn) return;
+      const boxes = Array.from(document.querySelectorAll(".mindmap-box"));
+      const allOpen = boxes.length > 0 && boxes.every((b) => !b.classList.contains("collapsed"));
+      btn.classList.toggle("active", allOpen);
+      btn.textContent = allOpen ? "🧠 收起导图" : "🧠 展开导图";
+      btn.title = allOpen ? "一键收起全部章节导图" : "一键展开全部章节导图";
+    }
     document.querySelectorAll(".mindmap-box").forEach((box) => {
       box.classList.add("collapsed");
       const b = box.querySelector(".mm-toggle-btn");
       if (b) b.textContent = "展开导图 ▼";
     });
+    syncGlobalMindmapBtn();
 
     // Topbar compact toggle (with mobile GPU reflow fix per skill.md §6)
     const topbar = document.getElementById("topbar");
@@ -1530,7 +1608,12 @@ JS_CONTENT = r"""
     });
     document.getElementById("global-font-select")?.addEventListener("change", (e) => {
       applyGlobalFont(e.target.value);
-      safeSaveState();
+      scheduleSaveState(150);
+      showToast("已切换全局字体");
+    });
+    document.getElementById("tb-font-select")?.addEventListener("change", (e) => {
+      applyGlobalFont(e.target.value);
+      scheduleSaveState(150);
       showToast("已切换全局字体");
     });
     document.getElementById("online-font-toggle")?.addEventListener("change", (e) => {
@@ -1549,9 +1632,12 @@ JS_CONTENT = r"""
       applyMaskUserHl(e.target.checked);
       safeSaveState();
     });
-    document.getElementById("font-dec-btn")?.addEventListener("click", () => { applyFontScale((state.fontScale || 1) - 0.1); safeSaveState(); });
-    document.getElementById("font-inc-btn")?.addEventListener("click", () => { applyFontScale((state.fontScale || 1) + 0.1); safeSaveState(); });
-    document.getElementById("font-reset-btn")?.addEventListener("click", () => { applyFontScale(1); safeSaveState(); showToast("字号已恢复 100%"); });
+    document.getElementById("font-dec-btn")?.addEventListener("click", () => { applyFontScale((state.fontScale || 1) - 0.1); scheduleSaveState(250); });
+    document.getElementById("font-inc-btn")?.addEventListener("click", () => { applyFontScale((state.fontScale || 1) + 0.1); scheduleSaveState(250); });
+    document.getElementById("font-reset-btn")?.addEventListener("click", () => { applyFontScale(1); scheduleSaveState(150); showToast("字号已恢复 100%"); });
+    document.getElementById("tb-font-dec")?.addEventListener("click", () => { applyFontScale((state.fontScale || 1) - 0.1); scheduleSaveState(250); });
+    document.getElementById("tb-font-inc")?.addEventListener("click", () => { applyFontScale((state.fontScale || 1) + 0.1); scheduleSaveState(250); });
+    document.getElementById("tb-font-reset")?.addEventListener("click", () => { applyFontScale(1); scheduleSaveState(150); showToast("字号已恢复 100%"); });
     document.getElementById("settings-open-backup-btn")?.addEventListener("click", () => {
       closeModal("settings-modal");
       updateHiddenInfo();
@@ -1575,6 +1661,10 @@ JS_CONTENT = r"""
         document.body.classList.toggle("sidebar-collapsed");
       }
       hideNavTooltip();
+    });
+    document.getElementById("sidebar-wrap-btn")?.addEventListener("click", () => {
+      applySidebarWrap(!state.sidebarWrap);
+      safeSaveState();
     });
     document.getElementById("sidebar-hide-btn")?.addEventListener("click", () => {
       if (window.innerWidth <= 900) closeMobileSidebar();
@@ -1626,6 +1716,10 @@ JS_CONTENT = r"""
     sidebar?.querySelectorAll(".nav-link").forEach((a) => {
       a.addEventListener("click", () => {
         if (activeView !== "study") switchView("study");
+        if (a.getAttribute("href") === "#memory-hub" && hubEl && hubEl.classList.contains("collapsed")) {
+          hubEl.classList.remove("collapsed");
+          if (hubTog) hubTog.textContent = "收起速查总舱 ▲";
+        }
         sidebar.querySelectorAll(".nav-link").forEach((x) => x.classList.remove("active"));
         a.classList.add("active");
         closeMobileSidebar();
@@ -1659,14 +1753,15 @@ JS_CONTENT = r"""
       const on = document.body.classList.toggle("show-summaries");
       e.currentTarget.classList.toggle("active", on);
     });
-    document.getElementById("mindmap-toggle-btn")?.addEventListener("click", (e) => {
-      const hidden = document.body.classList.toggle("hide-mindmaps");
-      e.currentTarget.classList.toggle("active", !hidden);
-      document.querySelectorAll(".mindmap-box").forEach((box) => {
-        box.classList.toggle("collapsed", hidden);
+    document.getElementById("mindmap-toggle-btn")?.addEventListener("click", () => {
+      const boxes = Array.from(document.querySelectorAll(".mindmap-box"));
+      const anyCollapsed = boxes.some((b) => b.classList.contains("collapsed"));
+      boxes.forEach((box) => {
+        box.classList.toggle("collapsed", !anyCollapsed);
         const b = box.querySelector(".mm-toggle-btn");
-        if (b) b.textContent = hidden ? "展开导图 ▼" : "收起导图 ▲";
+        if (b) b.textContent = anyCollapsed ? "收起导图 ▲" : "展开导图 ▼";
       });
+      syncGlobalMindmapBtn();
     });
     let allCollapsed = false;
     document.getElementById("collapse-all-btn")?.addEventListener("click", (e) => {
@@ -1780,12 +1875,13 @@ JS_CONTENT = r"""
         return;
       }
 
-      // Mindmap controls
+      // Mindmap controls (independent per chapter)
       const mmTog = e.target.closest(".mm-toggle-btn");
       if (mmTog) {
         const box = mmTog.closest(".mindmap-box");
         const col = box.classList.toggle("collapsed");
         mmTog.textContent = col ? "展开导图 ▼" : "收起导图 ▲";
+        syncGlobalMindmapBtn();
         return;
       }
       const mmExpAll = e.target.closest(".mm-expand-all-btn");
@@ -2272,6 +2368,7 @@ JS_CONTENT = r"""
       }
       if (e.target.closest("#quiz-retry-one-btn")) {
         delete quizSessionAnswers[quizIdx];
+        if (quizList[quizIdx]) quizList[quizIdx]._optOrder = buildOptionOrder(quizList[quizIdx]);
         quizSelected = new Set();
         quizAnswered = false;
         renderQuizStage();
@@ -2304,8 +2401,10 @@ JS_CONTENT = r"""
       showToast("已打乱闪卡顺序");
     });
     const fcCardEl = document.getElementById("fc-card");
-    fcCardEl?.addEventListener("click", () => fcCardEl.classList.toggle("is-flipped"));
-    document.getElementById("fc-flip-btn")?.addEventListener("click", () => fcCardEl?.classList.toggle("is-flipped"));
+    fcCardEl?.addEventListener("click", (e) => {
+      if (e.target.closest("a, button")) return;
+      fcCardEl.classList.toggle("is-flipped");
+    });
     document.getElementById("fc-prev-btn")?.addEventListener("click", () => {
       if (!fcList.length) return;
       fcIdx = (fcIdx - 1 + fcList.length) % fcList.length;
@@ -2377,6 +2476,7 @@ JS_CONTENT = r"""
       if (parsed.fontFamily) state.fontFamily = parsed.fontFamily;
       if (typeof parsed.onlineFonts === "boolean") state.onlineFonts = parsed.onlineFonts;
       if (parsed.sidebarWidth) state.sidebarWidth = parsed.sidebarWidth;
+      if (typeof parsed.sidebarWrap === "boolean") state.sidebarWrap = parsed.sidebarWrap;
       safeSaveState();
       applyStateToDOM();
       return true;
@@ -2511,7 +2611,7 @@ JS_CONTENT = r"""
     const bttRing = document.getElementById("btt-ring-fg");
     const RING_CIRC = 125.66;
     const chSections = Array.from(document.querySelectorAll(".chapter"));
-    const navLinks = Array.from(document.querySelectorAll(".nav-link[data-ch]"));
+    const allNavLinks = Array.from(document.querySelectorAll(".nav-link"));
     let scrollTick = false;
     function onScrollUpdate() {
       scrollTick = false;
@@ -2521,14 +2621,15 @@ JS_CONTENT = r"""
       bttBtn?.classList.toggle("show", scrollTop > 220);
       if (bttRing) bttRing.style.strokeDashoffset = (RING_CIRC * (1 - ratio)).toFixed(2);
       if (activeView === "study") {
-        let currentId = "";
+        let activeHref = "";
+        if (hubEl && hubEl.getBoundingClientRect().top <= 180) activeHref = "#memory-hub";
         for (let i = 0; i < chSections.length; i++) {
           if (chSections[i].style.display === "none") continue;
-          if (chSections[i].getBoundingClientRect().top <= 180) currentId = chSections[i].id;
+          if (chSections[i].getBoundingClientRect().top <= 180) activeHref = "#" + chSections[i].id;
           else break;
         }
-        if (currentId) {
-          navLinks.forEach((a) => a.classList.toggle("active", a.dataset.ch === currentId));
+        if (activeHref) {
+          allNavLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === activeHref));
         }
       }
     }

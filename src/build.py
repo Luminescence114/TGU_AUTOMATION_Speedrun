@@ -140,7 +140,7 @@ def build_html() -> str:
 {CSS_CONTENT}
 </style>
 </head>
-<body class="mode-brief hide-mindmaps">
+<body class="mode-brief">
 
 <!-- Double-layer Animated Ambient Gradient Background -->
 <div class="ambient-bg" aria-hidden="true">
@@ -190,11 +190,24 @@ def build_html() -> str:
       <button class="ctrl-btn" id="mask-btn" type="button" title="遮盖关键词与自定义挖空进行默背">🙈 挖空</button>
       <button class="ctrl-btn" id="blind-btn" type="button" title="原位遮盖整行要点进行完整盲背（位置大小与原文 1:1 一致）">👁 盲背</button>
       <button class="ctrl-btn" id="summary-toggle-btn" type="button" title="统一展开或收起底部助记与总结">💡 助记</button>
-      <button class="ctrl-btn" id="mindmap-toggle-btn" type="button" title="统一展开或收起各章思维导图">🧠 导图</button>
+      <button class="ctrl-btn" id="mindmap-toggle-btn" type="button" title="一键展开全部章节思维导图">🧠 展开导图</button>
       <span class="tb-divider" aria-hidden="true"></span>
       <button class="ctrl-btn" id="add-card-btn" type="button" title="新增自定义考点卡片">＋ 新增</button>
       <button class="ctrl-btn" id="undo-btn" type="button" disabled title="暂无可撤回的标注或修改 (Ctrl+Z)">↩ 撤回</button>
       <button class="ctrl-btn" id="backup-btn" type="button" title="导出 JSON / 独立 HTML 或无损合并导入">📦 备份</button>
+      <span class="tb-divider tb-desktop-only" aria-hidden="true"></span>
+      <select class="tb-font-select tb-desktop-only" id="tb-font-select" title="快速切换全局阅读字体" aria-label="快速切换字体">
+        <option value="default">Aa 默认黑体</option>
+        <option value="wenkai">Aa 霞鹜文楷</option>
+        <option value="serif">Aa 思源宋体</option>
+        <option value="fangsong">Aa 京华老宋</option>
+        <option value="mono">Aa Maple 等宽</option>
+      </select>
+      <div class="font-group tb-font-group tb-desktop-only" title="快速缩放字号（点击百分比重置 100%）">
+        <button class="font-btn" id="tb-font-dec" type="button" aria-label="缩小字号">A-</button>
+        <button class="font-pct" id="tb-font-reset" type="button" title="点击重置 100%">100%</button>
+        <button class="font-btn" id="tb-font-inc" type="button" aria-label="放大字号">A+</button>
+      </div>
     </div>
   </div>
 </header>
@@ -210,7 +223,10 @@ def build_html() -> str:
           <div class="sidebar-head-title">全书整体结构图</div>
           <div class="sidebar-head-sub">拖动右缘可调宽 · 悬停看全称</div>
         </div>
-        <button class="sidebar-mini-btn" id="sidebar-hide-btn" type="button" title="收起侧边栏">« 收起</button>
+        <div class="sidebar-head-actions">
+          <button class="sidebar-mini-btn" id="sidebar-wrap-btn" type="button" title="切换显示完整章节全称或单行省略">展开全称</button>
+          <button class="sidebar-mini-btn" id="sidebar-hide-btn" type="button" title="收起侧边栏">« 收起</button>
+        </div>
       </div>
 
       <div class="prog-card">
@@ -284,8 +300,8 @@ def build_html() -> str:
         </section>
 
         <section class="hero">
-          <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.1</h2>
-          <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解），支持原位无跳动盲背、多行安全标注、自定义字体颜色与 8 套日夜柔和主题。</p>
+          <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.2</h2>
+          <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解），支持独立导图、乱序刷题、拟真自适应 3D 闪卡与极速字体切换。</p>
           <div class="hero-badges">
             <span class="h-badge">↔️ 侧边栏自由拖拽调宽</span>
             <span class="h-badge">👁 原位 1:1 盲背零跳动</span>
@@ -373,7 +389,6 @@ def build_html() -> str:
           </div>
           <div class="fc-nav-row">
             <button class="btn-secondary" id="fc-prev-btn" type="button">← 上一张</button>
-            <button class="btn-secondary" id="fc-flip-btn" type="button">🔄 翻转 (Space)</button>
             <button class="btn-secondary" id="fc-master-btn" type="button">☑ 标为已掌握</button>
             <button class="btn-primary" id="fc-next-btn" type="button">下一张 →</button>
           </div>
