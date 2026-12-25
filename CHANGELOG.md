@@ -4,6 +4,15 @@
 
 ---
 
+## [v2.10.0] - 2026-12-25
+### 搜索体验全面重构 & 速背/原文平滑锚定切换
+- **「速背 ↔ 原文」视口锚定平滑切换**：引入 `captureViewportAnchor`、`computeModeAnchorTarget` 与双帧 `rAF` `lockViewportAnchor`（`full -> brief` 时钳制负 `rectTop` 到吸顶栏下沿），并在增强动效模式下为当前视口内卡片播放轻柔淡入/滑入与 `.mode-anchor-pulse` 定位脉冲。
+- **修复搜索结果卡片按钮失效与点击任意处退出**：将委托监听容器从 `#chapters-root` 上提至公共包装 `#study-cards-stage`；优先处理 `[data-search-toggle]` 与 `[data-action]` 按钮（`peek/viz/summary/memo/blind` 在搜索态下均可用）；点击卡片任意非交互区域即可原地锚定、按命中板块自动展开并平滑退出搜索。
+- **修复标题关键词高亮变竖排**：`.card-title` 由 `display: flex` 改为 `display: block` + 绝对定位 `::before` 箭头；`mark.search-hl` 明确 `display: inline` 与 `box-decoration-break: clone`。
+- **语义分层排序、紧窗模糊与聚焦高亮视图**：`scoreTextMatch` 严格按 `标题 > 速背 > 原文 > 助记/图解/批注 > 章节/页码` 分层并彻底排除 `.edit-toolbar` 等 UI 杂音；新增 `findTightSubsequence` 限制同句紧窗；`isMetaLikeQuery` 禁止对章号/页码做模糊发散；跨内联标签高亮 `highlightElementCrossNodes` 支持 `<span>`/`<mark>` 跨节点匹配且 `stripSearchHighlights` 无损还原；搜索结果支持「标题命中折叠 / 正文命中聚焦+色值暗化+`··· 展开完整卡片`」及状态栏 `展开全部结果 / 仅看命中段` 切换。
+
+---
+
 ## [v2.9.2] - 2026-12-25
 ### 合并「速背 / 原文」为双态单按钮切换
 - 将 `#mode-brief-btn` 与 `#mode-full-btn` 合并为 `#read-mode-btn`（`⚡ 速背 ↔ 📖 原文`），配备两点胶囊指示器、高对比深浅主题悬浮色与增强模式 WAAPI 弹性缩放/文字滑入过渡，顶栏第二行更加紧凑统一。

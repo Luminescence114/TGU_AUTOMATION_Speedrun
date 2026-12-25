@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.9.2.
+"""Portable single-file builder for Xigai Review Guide v2.10.0.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.9.2（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.10.0（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -336,7 +336,10 @@ def build_html() -> str:
           </div>
           <div class="search-status-bar" id="search-status-bar">
             <span id="search-status-text"></span>
-            <button class="mini-btn" id="search-status-clear" type="button">清空搜索</button>
+            <div class="search-status-actions">
+              <button class="mini-btn" id="search-expand-all-btn" type="button">展开全部结果</button>
+              <button class="mini-btn" id="search-status-clear" type="button">清空搜索</button>
+            </div>
           </div>
           <div class="filter-row">
             <span class="filter-label">题型:</span>
@@ -364,7 +367,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.9.2</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.10.0</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -518,9 +521,11 @@ def build_html() -> str:
 
         {hub_html}
 
-        <div class="search-results-list" id="search-results-list" hidden></div>
-        <div id="chapters-root">
-          {chapters_html}
+        <div id="study-cards-stage">
+          <div class="search-results-list" id="search-results-list" hidden></div>
+          <div id="chapters-root">
+            {chapters_html}
+          </div>
         </div>
 
         <div class="empty-state" id="empty-state">

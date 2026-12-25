@@ -67,6 +67,7 @@ CSS_CONTENT = r"""
   --amb-1: rgba(236, 136, 154, 0.50);
   --amb-2: rgba(248, 188, 134, 0.48);
   --amb-3: rgba(188, 162, 238, 0.42);
+  --search-dim-fg: rgba(100, 116, 139, 0.72);
 }
 
 /* 2. Flexoki 暖宣纸 */
@@ -1135,12 +1136,37 @@ html[data-motion="enhanced"] .nav-exp-btn {
   color: var(--accent-text);
 }
 .search-status-bar.show { display: flex; }
+.search-status-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
 .search-results-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .search-results-list[hidden] { display: none !important; }
+#search-results-list .card {
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#search-results-list .card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.08);
+}
+#search-results-list .card .user-memo-editor,
+#search-results-list .card [contenteditable="true"] {
+  cursor: text;
+}
+#search-results-list .card button,
+#search-results-list .card .act-btn,
+#search-results-list .card .chk,
+#search-results-list .card .star-btn,
+#search-results-list .card .search-more-bar {
+  cursor: pointer;
+}
 #search-results-list .card-top {
   cursor: pointer;
   border-radius: 8px;
@@ -1149,7 +1175,112 @@ html[data-motion="enhanced"] .nav-exp-btn {
   transition: background-color 0.16s ease;
 }
 #search-results-list .card-top:hover {
-  background: color-mix(in srgb, var(--accent-soft) 52%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+/* Search Focus & Collapsed Mode (v2.10.0) */
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal) .card-title::before {
+  transform: rotate(-90deg);
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.is-blind) .brief-body {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.search-reveal-detail) .detail-body {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.search-reveal-viz) .logic-viz {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.search-reveal-summary) .summary-drawer {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.search-reveal-memo) .user-memo-box {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.is-blind):not(.search-reveal-detail):not(.search-reveal-viz):not(.search-reveal-summary):not(.search-reveal-memo) .card-top {
+  margin-bottom: 0;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-brief-hit):not(.is-blind) .brief-body {
+  display: none;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-detail-hit):not(.search-reveal-detail) .detail-body {
+  display: none;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-viz-hit):not(.search-reveal-viz) .logic-viz {
+  display: none;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-summary-hit):not(.search-reveal-summary) .summary-drawer {
+  display: none;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-memo-hit):not(.search-reveal-memo) .user-memo-box {
+  display: none;
+}
+.card.is-search-card.is-search-focused.s-has-detail-hit:not(.force-close) .detail-body,
+.card.is-search-card.search-reveal-detail .detail-body,
+.card.is-search-card.search-full-reveal .detail-body {
+  display: block;
+}
+.card.is-search-card.force-close:not(.search-reveal-detail):not(.search-full-reveal) .detail-body {
+  display: none !important;
+}
+.card.is-search-card.is-search-focused.s-has-viz-hit .logic-viz,
+.card.is-search-card.search-reveal-viz .logic-viz {
+  display: block;
+}
+.card.is-search-card.is-search-focused.s-has-summary-hit .summary-drawer,
+.card.is-search-card.search-reveal-summary .summary-drawer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.card.is-search-card.is-search-focused.s-has-memo-hit .user-memo-box,
+.card.is-search-card.search-reveal-memo .user-memo-box {
+  display: block;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.is-blind) .s-nonhit-hide {
+  display: none !important;
+}
+/* Dim surrounding non-match text via color only (NEVER parent opacity!) so mark.search-hl stays vivid */
+.card.is-search-card:not(.search-full-reveal) .s-hit-block {
+  color: var(--search-dim-fg);
+  border-left: 2.5px solid rgba(2, 132, 199, 0.72);
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: rgba(14, 165, 233, 0.05);
+}
+.card.is-search-card:not(.search-full-reveal) .s-hit-block .kw,
+.card.is-search-card:not(.search-full-reveal) .s-hit-block .tb-hl,
+.card.is-search-card:not(.search-full-reveal) .s-hit-block .diff-hl,
+.card.is-search-card:not(.search-full-reveal) .s-hit-block .u-cloze {
+  color: var(--search-dim-fg);
+  background: color-mix(in srgb, var(--bg-subtle) 58%, transparent);
+  border-bottom-color: var(--border);
+  font-weight: 500;
+}
+.card.is-search-card.s-has-title-hit:not(.search-full-reveal) .card-title {
+  color: var(--text-2);
+}
+.search-more-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 8px;
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--surface-soft) 72%, transparent);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.search-more-bar:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
 }
 .search-rank-badge {
   display: inline-flex;
@@ -1170,12 +1301,32 @@ html[data-motion="enhanced"] .nav-exp-btn {
   border-color: color-mix(in srgb, var(--ok) 38%, transparent);
   color: var(--ok);
 }
+.search-rank-badge.is-meta {
+  background: rgba(14, 165, 233, 0.10);
+  border-color: rgba(2, 132, 199, 0.34);
+  color: #0369a1;
+}
+html[data-mode="dark"] .search-rank-badge.is-meta {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+}
 .search-rank-badge.is-fuzzy {
   background: var(--surface-soft);
   border-color: var(--border-strong);
   color: var(--muted);
 }
+.search-rank-badge mark.search-hl {
+  padding: 0 2px;
+  border-width: 1px;
+}
 mark.search-hl {
+  display: inline;
+  vertical-align: baseline;
+  font-weight: 700;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  opacity: 1;
   background: rgba(14, 165, 233, 0.22);
   color: #0369a1;
   padding: 0 3px;
@@ -1189,6 +1340,9 @@ mark.search-hl.is-fuzzy {
   border: 1px dashed rgba(99, 102, 241, 0.65);
   box-shadow: none;
 }
+html[data-mode="dark"] {
+  --search-dim-fg: rgba(148, 163, 184, 0.68);
+}
 html[data-mode="dark"] mark.search-hl {
   background: rgba(56, 189, 248, 0.24);
   color: #e0f2fe;
@@ -1200,6 +1354,14 @@ html[data-mode="dark"] mark.search-hl.is-fuzzy {
   color: #e0e7ff;
   border: 1px dashed rgba(165, 180, 252, 0.72);
   box-shadow: none;
+}
+html[data-mode="dark"] .card.is-search-card:not(.search-full-reveal) .s-hit-block {
+  border-left-color: rgba(56, 189, 248, 0.75);
+  background: rgba(56, 189, 248, 0.08);
+}
+.card.mode-anchor-pulse {
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 40%, transparent), var(--shadow);
+  transition: box-shadow 0.35s ease;
 }
 
 .filter-row {
@@ -2486,10 +2648,15 @@ body.mode-full .logic-viz,
 .star-btn:hover, .star-btn.starred { color: #d97706; }
 
 .card-title {
-  margin: 0; font-size: calc(17px * var(--font-scale)); line-height: 1.42; font-weight: 700;
-  color: var(--text); flex: 1; min-width: 170px; cursor: pointer; display: flex; align-items: baseline; gap: 6px;
+  margin: 0; font-size: calc(17px * var(--font-scale)); line-height: 1.45; font-weight: 700;
+  color: var(--text); flex: 1; min-width: 170px; cursor: pointer;
+  display: block; position: relative; padding-left: 16px;
 }
-.card-title::before { content: "▾"; font-size: 0.72em; color: var(--muted); transition: transform 0.16s ease; flex-shrink: 0; }
+.card-title::before {
+  content: "▾"; font-size: 0.72em; color: var(--muted);
+  position: absolute; left: 0; top: 0.22em; line-height: 1;
+  transition: transform 0.16s ease;
+}
 .card.is-collapsed .card-title::before { transform: rotate(-90deg); }
 .card.is-collapsed .card-actions,
 .card.is-collapsed .blind-bar,

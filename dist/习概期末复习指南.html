@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.9.2（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.10.0（导论—第十七章）</title>
 <style>
 
 :root {
@@ -71,6 +71,7 @@
   --amb-1: rgba(236, 136, 154, 0.50);
   --amb-2: rgba(248, 188, 134, 0.48);
   --amb-3: rgba(188, 162, 238, 0.42);
+  --search-dim-fg: rgba(100, 116, 139, 0.72);
 }
 
 /* 2. Flexoki 暖宣纸 */
@@ -1139,12 +1140,37 @@ html[data-motion="enhanced"] .nav-exp-btn {
   color: var(--accent-text);
 }
 .search-status-bar.show { display: flex; }
+.search-status-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
 .search-results-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .search-results-list[hidden] { display: none !important; }
+#search-results-list .card {
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#search-results-list .card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.08);
+}
+#search-results-list .card .user-memo-editor,
+#search-results-list .card [contenteditable="true"] {
+  cursor: text;
+}
+#search-results-list .card button,
+#search-results-list .card .act-btn,
+#search-results-list .card .chk,
+#search-results-list .card .star-btn,
+#search-results-list .card .search-more-bar {
+  cursor: pointer;
+}
 #search-results-list .card-top {
   cursor: pointer;
   border-radius: 8px;
@@ -1153,7 +1179,112 @@ html[data-motion="enhanced"] .nav-exp-btn {
   transition: background-color 0.16s ease;
 }
 #search-results-list .card-top:hover {
-  background: color-mix(in srgb, var(--accent-soft) 52%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+/* Search Focus & Collapsed Mode (v2.10.0) */
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal) .card-title::before {
+  transform: rotate(-90deg);
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.is-blind) .brief-body {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.search-reveal-detail) .detail-body {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.search-reveal-viz) .logic-viz {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.search-reveal-summary) .summary-drawer {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.search-reveal-memo) .user-memo-box {
+  display: none;
+}
+.card.is-search-card.is-search-collapsed:not(.search-full-reveal):not(.is-blind):not(.search-reveal-detail):not(.search-reveal-viz):not(.search-reveal-summary):not(.search-reveal-memo) .card-top {
+  margin-bottom: 0;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-brief-hit):not(.is-blind) .brief-body {
+  display: none;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-detail-hit):not(.search-reveal-detail) .detail-body {
+  display: none;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-viz-hit):not(.search-reveal-viz) .logic-viz {
+  display: none;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-summary-hit):not(.search-reveal-summary) .summary-drawer {
+  display: none;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.s-has-memo-hit):not(.search-reveal-memo) .user-memo-box {
+  display: none;
+}
+.card.is-search-card.is-search-focused.s-has-detail-hit:not(.force-close) .detail-body,
+.card.is-search-card.search-reveal-detail .detail-body,
+.card.is-search-card.search-full-reveal .detail-body {
+  display: block;
+}
+.card.is-search-card.force-close:not(.search-reveal-detail):not(.search-full-reveal) .detail-body {
+  display: none !important;
+}
+.card.is-search-card.is-search-focused.s-has-viz-hit .logic-viz,
+.card.is-search-card.search-reveal-viz .logic-viz {
+  display: block;
+}
+.card.is-search-card.is-search-focused.s-has-summary-hit .summary-drawer,
+.card.is-search-card.search-reveal-summary .summary-drawer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.card.is-search-card.is-search-focused.s-has-memo-hit .user-memo-box,
+.card.is-search-card.search-reveal-memo .user-memo-box {
+  display: block;
+}
+.card.is-search-card.is-search-focused:not(.search-full-reveal):not(.is-blind) .s-nonhit-hide {
+  display: none !important;
+}
+/* Dim surrounding non-match text via color only (NEVER parent opacity!) so mark.search-hl stays vivid */
+.card.is-search-card:not(.search-full-reveal) .s-hit-block {
+  color: var(--search-dim-fg);
+  border-left: 2.5px solid rgba(2, 132, 199, 0.72);
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: rgba(14, 165, 233, 0.05);
+}
+.card.is-search-card:not(.search-full-reveal) .s-hit-block .kw,
+.card.is-search-card:not(.search-full-reveal) .s-hit-block .tb-hl,
+.card.is-search-card:not(.search-full-reveal) .s-hit-block .diff-hl,
+.card.is-search-card:not(.search-full-reveal) .s-hit-block .u-cloze {
+  color: var(--search-dim-fg);
+  background: color-mix(in srgb, var(--bg-subtle) 58%, transparent);
+  border-bottom-color: var(--border);
+  font-weight: 500;
+}
+.card.is-search-card.s-has-title-hit:not(.search-full-reveal) .card-title {
+  color: var(--text-2);
+}
+.search-more-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 8px;
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--surface-soft) 72%, transparent);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.search-more-bar:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
 }
 .search-rank-badge {
   display: inline-flex;
@@ -1174,12 +1305,32 @@ html[data-motion="enhanced"] .nav-exp-btn {
   border-color: color-mix(in srgb, var(--ok) 38%, transparent);
   color: var(--ok);
 }
+.search-rank-badge.is-meta {
+  background: rgba(14, 165, 233, 0.10);
+  border-color: rgba(2, 132, 199, 0.34);
+  color: #0369a1;
+}
+html[data-mode="dark"] .search-rank-badge.is-meta {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+}
 .search-rank-badge.is-fuzzy {
   background: var(--surface-soft);
   border-color: var(--border-strong);
   color: var(--muted);
 }
+.search-rank-badge mark.search-hl {
+  padding: 0 2px;
+  border-width: 1px;
+}
 mark.search-hl {
+  display: inline;
+  vertical-align: baseline;
+  font-weight: 700;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  opacity: 1;
   background: rgba(14, 165, 233, 0.22);
   color: #0369a1;
   padding: 0 3px;
@@ -1193,6 +1344,9 @@ mark.search-hl.is-fuzzy {
   border: 1px dashed rgba(99, 102, 241, 0.65);
   box-shadow: none;
 }
+html[data-mode="dark"] {
+  --search-dim-fg: rgba(148, 163, 184, 0.68);
+}
 html[data-mode="dark"] mark.search-hl {
   background: rgba(56, 189, 248, 0.24);
   color: #e0f2fe;
@@ -1204,6 +1358,14 @@ html[data-mode="dark"] mark.search-hl.is-fuzzy {
   color: #e0e7ff;
   border: 1px dashed rgba(165, 180, 252, 0.72);
   box-shadow: none;
+}
+html[data-mode="dark"] .card.is-search-card:not(.search-full-reveal) .s-hit-block {
+  border-left-color: rgba(56, 189, 248, 0.75);
+  background: rgba(56, 189, 248, 0.08);
+}
+.card.mode-anchor-pulse {
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 40%, transparent), var(--shadow);
+  transition: box-shadow 0.35s ease;
 }
 
 .filter-row {
@@ -2490,10 +2652,15 @@ body.mode-full .logic-viz,
 .star-btn:hover, .star-btn.starred { color: #d97706; }
 
 .card-title {
-  margin: 0; font-size: calc(17px * var(--font-scale)); line-height: 1.42; font-weight: 700;
-  color: var(--text); flex: 1; min-width: 170px; cursor: pointer; display: flex; align-items: baseline; gap: 6px;
+  margin: 0; font-size: calc(17px * var(--font-scale)); line-height: 1.45; font-weight: 700;
+  color: var(--text); flex: 1; min-width: 170px; cursor: pointer;
+  display: block; position: relative; padding-left: 16px;
 }
-.card-title::before { content: "▾"; font-size: 0.72em; color: var(--muted); transition: transform 0.16s ease; flex-shrink: 0; }
+.card-title::before {
+  content: "▾"; font-size: 0.72em; color: var(--muted);
+  position: absolute; left: 0; top: 0.22em; line-height: 1;
+  transition: transform 0.16s ease;
+}
 .card.is-collapsed .card-title::before { transform: rotate(-90deg); }
 .card.is-collapsed .card-actions,
 .card.is-collapsed .blind-bar,
@@ -4076,7 +4243,10 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
           </div>
           <div class="search-status-bar" id="search-status-bar">
             <span id="search-status-text"></span>
-            <button class="mini-btn" id="search-status-clear" type="button">清空搜索</button>
+            <div class="search-status-actions">
+              <button class="mini-btn" id="search-expand-all-btn" type="button">展开全部结果</button>
+              <button class="mini-btn" id="search-status-clear" type="button">清空搜索</button>
+            </div>
           </div>
           <div class="filter-row">
             <span class="filter-label">题型:</span>
@@ -4104,7 +4274,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.9.2</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.10.0</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -4451,9 +4621,10 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
 </div>
 </section>
 
-        <div class="search-results-list" id="search-results-list" hidden></div>
-        <div id="chapters-root">
-          
+        <div id="study-cards-stage">
+          <div class="search-results-list" id="search-results-list" hidden></div>
+          <div id="chapters-root">
+            
         
 <section class="chapter" id="ch0">
   <header class="ch-head">
@@ -11676,6 +11847,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
     </div>
   </div>
 </section>
+          </div>
         </div>
 
         <div class="empty-state" id="empty-state">
@@ -12537,8 +12709,9 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   function renderSidebarCardTrees() {
     document.querySelectorAll(".nav-sub-list[data-nav-sub]").forEach((ul) => {
       const cid = ul.dataset.navSub;
-      const cards = Array.from(document.querySelectorAll('#chapters-root .card[data-ch="' + cid + '"]'))
-        .filter((c) => c.dataset.userHidden !== "1");
+      const cards = Array.from(document.querySelectorAll('#study-cards-stage .card[data-ch="' + cid + '"]'))
+        .filter((c) => c.dataset.userHidden !== "1")
+        .sort((a, b) => Number(a.dataset.origIdx || 0) - Number(b.dataset.origIdx || 0));
       if (!cards.length) {
         ul.innerHTML = '<li style="font-size:11px;color:var(--muted);padding:3px 6px;">暂无显示题目</li>';
         return;
@@ -12890,6 +13063,11 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
 
   /* ===== Two-Way Quick/Full Detail Logic (Issue #4) ===== */
   function isCardDetailVisible(card) {
+    if (card.classList.contains("is-search-card")) {
+      if (card.classList.contains("force-close")) return false;
+      if (card.classList.contains("search-reveal-detail") || card.classList.contains("search-full-reveal")) return true;
+      return card.classList.contains("s-has-detail-hit");
+    }
     if (card.classList.contains("force-open")) return true;
     if (card.classList.contains("force-close")) return false;
     return document.body.classList.contains("mode-full");
@@ -13067,9 +13245,83 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     }
   }
 
+  function captureViewportAnchor() {
+    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    const topLine = (document.getElementById("topbar")?.offsetHeight || 96) + 14;
+    if (scrollY < 40) return { atTop: true, scrollY, topLine, el: null, id: "", rectTop: 0, rectBottom: 0 };
+    const scopeSel = rankedCards.length > 0 ? "#search-results-list .card" : "#chapters-root .card";
+    const candidates = Array.from(document.querySelectorAll(scopeSel))
+      .filter((c) => c.dataset.userHidden !== "1" && c.style.display !== "none");
+    for (let i = 0; i < candidates.length; i++) {
+      const rect = candidates[i].getBoundingClientRect();
+      if (rect.bottom > topLine + 20) {
+        return {
+          atTop: false,
+          scrollY,
+          topLine,
+          el: candidates[i],
+          id: candidates[i].id || "",
+          rectTop: rect.top,
+          rectBottom: rect.bottom
+        };
+      }
+    }
+    const hub = document.getElementById("memory-hub");
+    if (hub) {
+      const r = hub.getBoundingClientRect();
+      if (r.bottom > topLine + 20) {
+        return {
+          atTop: false,
+          scrollY,
+          topLine,
+          el: hub,
+          id: "memory-hub",
+          rectTop: r.top,
+          rectBottom: r.bottom
+        };
+      }
+    }
+    return { atTop: true, scrollY, topLine, el: null, id: "", rectTop: 0, rectBottom: 0 };
+  }
+
+  function computeModeAnchorTarget(anchor, toMode, topLine) {
+    if (!anchor || anchor.atTop) return { atTop: true, targetTop: 0 };
+    const line = typeof topLine === "number" ? topLine : (anchor.topLine || 110);
+    if (anchor.rectTop >= line) return { atTop: false, targetTop: anchor.rectTop };
+    if (toMode === "full") return { atTop: false, targetTop: anchor.rectTop };
+    return { atTop: false, targetTop: Math.max(line, anchor.rectTop) };
+  }
+
+  function lockViewportAnchor(anchorEl, targetTop, opts) {
+    const htmlEl = document.documentElement;
+    const prevBehavior = htmlEl.style.scrollBehavior;
+    stopSmoothWheel();
+    htmlEl.style.scrollBehavior = "auto";
+    const applyDelta = () => {
+      if (!anchorEl) {
+        window.scrollTo(0, 0);
+        return;
+      }
+      const delta = anchorEl.getBoundingClientRect().top - targetTop;
+      if (Math.abs(delta) > 2) window.scrollBy(0, delta);
+    };
+    applyDelta();
+    requestAnimationFrame(() => {
+      applyDelta();
+      requestAnimationFrame(() => {
+        applyDelta();
+        htmlEl.style.scrollBehavior = prevBehavior;
+        if (typeof window.__refreshSpyNow === "function") window.__refreshSpyNow();
+        if (opts && typeof opts.onDone === "function") opts.onDone();
+      });
+    });
+  }
+
   function setGlobalReadingMode(mode) {
     const nextMode = mode === "full" ? "full" : "brief";
     if (nextMode === currentReadingMode) return;
+    const anchor = captureViewportAnchor();
+    const targetInfo = computeModeAnchorTarget(anchor, nextMode, anchor.topLine);
     const mm = getOpenMindmapSnapshot();
     const trans = resolveReadingModeTransition(currentReadingMode, nextMode, {
       curSummary: document.body.classList.contains("show-summaries"),
@@ -13128,6 +13380,50 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     if (globalBlind) {
       document.querySelectorAll(".card").forEach((card) => applyInPlaceBlind(card, true));
     }
+
+    // Smoothly lock reading position before paint + 2-pass rAF content-visibility stabilization
+    lockViewportAnchor(targetInfo.atTop ? null : anchor.el, targetInfo.targetTop);
+
+    // Subtle non-layout-shifting transition on currently visible cards
+    if (isEnhancedMotion()) {
+      const vh = window.innerHeight || 900;
+      const visCards = Array.from(document.querySelectorAll(rankedCards.length > 0 ? "#search-results-list .card" : "#chapters-root .card"))
+        .filter((c) => {
+          if (c.dataset.userHidden === "1" || c.style.display === "none") return false;
+          const r = c.getBoundingClientRect();
+          return r.bottom > -40 && r.top < vh + 60;
+        })
+        .slice(0, 8);
+      if (isFull) {
+        visCards.forEach((c) => {
+          c.querySelectorAll(".detail-body, .logic-viz, .summary-drawer").forEach((sec) => {
+            if (typeof sec.animate === "function" && sec.offsetParent !== null) {
+              sec.animate(
+                [
+                  { opacity: 0, transform: "translateY(-8px)" },
+                  { opacity: 1, transform: "translateY(0)" }
+                ],
+                { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+              );
+            }
+          });
+        });
+      } else {
+        visCards.forEach((c) => {
+          if (typeof c.animate === "function") {
+            c.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
+          }
+        });
+      }
+    }
+
+    if (!targetInfo.atTop && anchor.el && anchor.el.classList && anchor.el.classList.contains("card")) {
+      anchor.el.classList.remove("mode-anchor-pulse");
+      void anchor.el.offsetWidth;
+      anchor.el.classList.add("mode-anchor-pulse");
+      setTimeout(() => anchor.el && anchor.el.classList.remove("mode-anchor-pulse"), 700);
+    }
+    showToast(isFull ? "已切换至 📖 原文模式（已保持当前位置）" : "已切换至 ⚡ 速背模式（已保持当前位置）");
     safeSaveState();
   }
 
@@ -13580,13 +13876,52 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     }
   }
 
-  /* ===== Smart Fuzzy Search (skill.md §5.1) ===== */
+  /* ===== Smart Tiered Search & Tight-Window Subsequence (v2.10.0) ===== */
   function isSubsequence(needle, hay) {
     let i = 0;
     for (let j = 0; j < hay.length && i < needle.length; j++) {
       if (hay[j] === needle[i]) i++;
     }
     return i === needle.length;
+  }
+
+  function findTightSubsequence(sub, str) {
+    const s = String(sub || "");
+    const h = String(str || "");
+    if (!s || !h || s.length > h.length) return null;
+    const maxSpan = Math.max(s.length * 3 + 2, 8);
+    const breakRe = /[。！？；\n\r]/;
+    const firstCh = s[0];
+    let best = null;
+    let bestSpan = Infinity;
+    for (let start = 0; start <= h.length - s.length; start++) {
+      if (h[start] !== firstCh) continue;
+      const limit = Math.min(h.length, start + maxSpan);
+      const idxs = [start];
+      let j = 1;
+      let broken = false;
+      for (let i = start + 1; i < limit && j < s.length; i++) {
+        if (breakRe.test(h[i])) { broken = true; break; }
+        if (h[i] === s[j]) {
+          idxs.push(i);
+          j++;
+        }
+      }
+      if (!broken && j === s.length) {
+        const end = idxs[idxs.length - 1] + 1;
+        const span = end - start;
+        if (span < bestSpan) {
+          bestSpan = span;
+          best = { start, end, indices: idxs };
+          if (span === s.length) break;
+        }
+      }
+    }
+    return best;
+  }
+
+  function isMetaLikeQuery(qRaw) {
+    return /^(第[一二三四五六七八九十\d]+章|导论|ch\d+|p\d+|\d{1,3})$/i.test(String(qRaw || "").trim());
   }
 
   function levenshtein(a, b) {
@@ -13623,67 +13958,110 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     if (!qRaw) return { score: 1, tier: "all" };
     const tokens = qRaw.split(/\s+/).filter(Boolean);
     if (!tokens.length) return { score: 1, tier: "all" };
-    const title = String((fields && fields.title) || "").toLowerCase();
-    const meta = String((fields && fields.meta) || "").toLowerCase();
-    const brief = String((fields && fields.brief) || "").toLowerCase();
-    const full = String((fields && fields.full) || (title + " " + meta + " " + brief)).toLowerCase();
-    let fullWords = null;
+    const f = fields || {};
+    const title = String(f.title || "").toLowerCase();
+    const brief = String(f.brief || "").toLowerCase();
+    const hasSemanticExtra = (f.detail !== undefined || f.summary !== undefined || f.viz !== undefined || f.memo !== undefined);
+    const detail = String(f.detail || "").toLowerCase();
+    const summary = String(f.summary || "").toLowerCase();
+    const viz = String(f.viz || "").toLowerCase();
+    const memo = String(f.memo || "").toLowerCase();
+    const meta = String(f.meta || "").toLowerCase();
+    const contentBody = hasSemanticExtra
+      ? [brief, detail, summary, viz, memo].filter(Boolean).join(" ")
+      : String(f.full || brief).toLowerCase();
+    const fullAll = [title, contentBody, meta].filter(Boolean).join(" ");
+    const metaLike = isMetaLikeQuery(qRaw);
+    let bodyWords = null;
 
     let tokenScore = 0;
-    let directCount = 0;
+    let directContentCount = 0;
+    let directMetaOnlyCount = 0;
 
     for (const tk of tokens) {
       let tkScore = 0;
-      let isDirect = false;
+      let hitKind = "none";
       const tIdx = title.indexOf(tk);
       const bIdx = brief.indexOf(tk);
-      if (title === tk) { tkScore = 4200; isDirect = true; }
-      else if (title.startsWith(tk)) { tkScore = 2800; isDirect = true; }
-      else if (tIdx !== -1) { tkScore = 2000 + Math.max(0, 60 - tIdx); isDirect = true; }
-      else if (meta.includes(tk)) { tkScore = 1400; isDirect = true; }
-      else if (bIdx !== -1) { tkScore = 1000 + Math.max(0, 30 - Math.floor(bIdx / 10)); isDirect = true; }
-      else if (full.includes(tk)) { tkScore = 600; isDirect = true; }
-      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, title)) { tkScore = 120; }
-      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, brief)) { tkScore = 70; }
-      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, full)) { tkScore = 35; }
-      else if (tk.length >= 3 && /^[a-z0-9]+$/.test(tk)) {
-        if (!fullWords) fullWords = full.match(/[a-z0-9]+/g) || [];
-        for (const w of fullWords) {
-          if (levenshtein(tk, w) <= 1) { tkScore = 50; break; }
+      if (title === tk) { tkScore = 6000; hitKind = "content"; }
+      else if (title.startsWith(tk)) { tkScore = 4500; hitKind = "content"; }
+      else if (tIdx !== -1) { tkScore = 3500 + Math.max(0, 80 - tIdx); hitKind = "content"; }
+      else if (bIdx !== -1) { tkScore = 2200 + Math.max(0, 40 - Math.floor(bIdx / 12)); hitKind = "content"; }
+      else if (hasSemanticExtra && detail.includes(tk)) { tkScore = 1500; hitKind = "content"; }
+      else if (hasSemanticExtra && (summary.includes(tk) || viz.includes(tk) || memo.includes(tk))) { tkScore = 1100; hitKind = "content"; }
+      else if (!hasSemanticExtra && contentBody.includes(tk)) { tkScore = 1300; hitKind = "content"; }
+      else if (meta.includes(tk)) { tkScore = metaLike ? 2600 : 450; hitKind = metaLike ? "content" : "meta"; }
+      else if (!metaLike && tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && findTightSubsequence(tk, title)) { tkScore = 300; hitKind = "fuzzy"; }
+      else if (!metaLike && tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && findTightSubsequence(tk, brief)) { tkScore = 180; hitKind = "fuzzy"; }
+      else if (!metaLike && tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && findTightSubsequence(tk, contentBody)) { tkScore = 90; hitKind = "fuzzy"; }
+      else if (!metaLike && tk.length >= 3 && /^[a-z0-9]+$/.test(tk)) {
+        if (!bodyWords) bodyWords = fullAll.match(/[a-z0-9]+/g) || [];
+        for (const w of bodyWords) {
+          if (levenshtein(tk, w) <= 1) { tkScore = 80; hitKind = "fuzzy"; break; }
         }
       }
       if (tkScore === 0) return { score: 0, tier: "none" };
-      if (isDirect) {
-        directCount++;
-        const occ = countLiteralOccurrences(full, tk);
-        if (occ > 1) tkScore += Math.min(80, (occ - 1) * 15);
+      if (hitKind === "content") {
+        directContentCount++;
+        const occ = countLiteralOccurrences(title + " " + contentBody, tk);
+        if (occ > 1) tkScore += Math.min(120, (occ - 1) * 20);
+      } else if (hitKind === "meta") {
+        directMetaOnlyCount++;
       }
       tokenScore += tkScore;
     }
 
     let phraseBonus = 0;
+    let phraseHit = "none";
     const pTitleIdx = title.indexOf(qRaw);
-    if (title === qRaw) phraseBonus = 120000;
-    else if (title.startsWith(qRaw)) phraseBonus = 70000;
-    else if (pTitleIdx !== -1) phraseBonus = 45000 + Math.max(0, 80 - pTitleIdx);
-    else if (meta.includes(qRaw)) phraseBonus = 30000;
-    else if (brief.includes(qRaw)) phraseBonus = 20000;
-    else if (full.includes(qRaw)) phraseBonus = 12000;
+    const pBriefIdx = brief.indexOf(qRaw);
+    if (title === qRaw) { phraseBonus = 200000; phraseHit = "content"; }
+    else if (title.startsWith(qRaw)) { phraseBonus = 140000; phraseHit = "content"; }
+    else if (pTitleIdx !== -1) { phraseBonus = 110000 + Math.max(0, 120 - pTitleIdx); phraseHit = "content"; }
+    else if (pBriefIdx !== -1) {
+      const bOcc = countLiteralOccurrences(brief, qRaw);
+      phraseBonus = 80000 + Math.max(0, 80 - Math.floor(pBriefIdx / 10)) + Math.min(200, Math.max(0, bOcc - 1) * 40);
+      phraseHit = "content";
+    } else if (hasSemanticExtra && detail.includes(qRaw)) {
+      const dOcc = countLiteralOccurrences(detail, qRaw);
+      phraseBonus = 58000 + Math.min(200, Math.max(0, dOcc - 1) * 40);
+      phraseHit = "content";
+    } else if (hasSemanticExtra && summary.includes(qRaw)) {
+      phraseBonus = 42000; phraseHit = "content";
+    } else if (hasSemanticExtra && viz.includes(qRaw)) {
+      phraseBonus = 36000; phraseHit = "content";
+    } else if (hasSemanticExtra && memo.includes(qRaw)) {
+      phraseBonus = 32000; phraseHit = "content";
+    } else if (!hasSemanticExtra && contentBody.includes(qRaw)) {
+      phraseBonus = 52000; phraseHit = "content";
+    } else if (meta.includes(qRaw)) {
+      phraseBonus = metaLike ? 95000 : 16000;
+      phraseHit = metaLike ? "content" : "meta";
+    }
 
-    const allDirect = directCount === tokens.length;
-    const directBonus = allDirect ? 5000 : 0;
-    const tier = phraseBonus > 0 ? "exact" : (allDirect ? "direct" : "fuzzy");
+    const allContentDirect = directContentCount === tokens.length;
+    const onlyMetaDirect = directContentCount === 0 && directMetaOnlyCount === tokens.length && !metaLike;
+    const directBonus = allContentDirect ? 12000 : 0;
+    let tier = "fuzzy";
+    if (phraseHit === "content") tier = "exact";
+    else if (allContentDirect) tier = "direct";
+    else if (phraseHit === "meta" || onlyMetaDirect) tier = "meta";
+    else if (directContentCount > 0) tier = "direct";
     return { score: phraseBonus + directBonus + tokenScore, tier };
   }
 
   function scoreCardMatchDetail(card, query) {
-    const titleEl = card.querySelector('[data-field="title"]');
-    const title = titleEl ? titleEl.textContent : "";
-    const chLabel = (typeof CH_NAMES === "object" && CH_NAMES && CH_NAMES[card.dataset.ch]) ? CH_NAMES[card.dataset.ch] : (card.dataset.ch || "");
-    const meta = chLabel + " " + (card.dataset.pages || "");
+    const title = card.querySelector('[data-field="title"]')?.textContent || "";
     const brief = card.querySelector('[data-field="brief"]')?.textContent || "";
-    const full = card.textContent || "";
-    return scoreTextMatch(query, { title, meta, brief, full });
+    const detailContent = card.querySelector(".detail-content")?.textContent || "";
+    const tbNote = card.querySelector(".tb-note-text")?.textContent || "";
+    const detail = (detailContent + " " + tbNote).trim();
+    const summary = card.querySelector(".summary-text")?.textContent || "";
+    const viz = card.querySelector(".logic-viz")?.textContent || "";
+    const memo = card.querySelector(".user-memo-editor")?.textContent || "";
+    const chLabel = (typeof CH_NAMES === "object" && CH_NAMES && CH_NAMES[card.dataset.ch]) ? CH_NAMES[card.dataset.ch] : (card.dataset.ch || "");
+    const meta = (chLabel + " " + (card.dataset.pages || "")).trim();
+    return scoreTextMatch(query, { title, brief, detail, summary, viz, memo, meta });
   }
 
   function scoreCardMatch(card, query) {
@@ -13762,11 +14140,42 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   }
 
   const cardHomeAnchors = new WeakMap();
+  const cardSearchSnapshots = new WeakMap();
   let rankedCards = [];
+  let searchExpandAll = false;
+  let lastSearchQuery = "";
   let wasSearchActive = false;
   let preSearchScrollY = null;
   let preSearchAnchorId = "";
   let preSearchAnchorTop = 0;
+
+  const SEARCH_CARD_CLASSES = [
+    "is-search-card", "is-search-collapsed", "is-search-focused", "search-full-reveal",
+    "s-has-title-hit", "s-has-brief-hit", "s-has-detail-hit", "s-has-viz-hit",
+    "s-has-summary-hit", "s-has-memo-hit",
+    "search-reveal-detail", "search-reveal-viz", "search-reveal-summary", "search-reveal-memo"
+  ];
+  const SEARCH_BLOCK_CLASSES = ["s-hit-block", "s-nonhit-hide", "s-dim-block", "s-sec-hit"];
+
+  function syncSearchExpandAllBtn() {
+    const btn = document.getElementById("search-expand-all-btn");
+    if (!btn) return;
+    btn.textContent = searchExpandAll ? "仅看命中段" : "展开全部结果";
+    btn.classList.toggle("active", searchExpandAll);
+    const hasResults = rankedCards.length > 0;
+    btn.hidden = !hasResults;
+  }
+
+  function updateSearchMoreBarLabel(card) {
+    if (!card) return;
+    const bar = card.querySelector(".search-more-bar");
+    if (!bar) return;
+    const fullOpen = card.classList.contains("search-full-reveal");
+    const cnt = Number(bar.dataset.hiddenCnt || 0);
+    bar.textContent = fullOpen
+      ? "▲ 收起为仅看命中段"
+      : (cnt > 0 ? "··· 展开完整卡片（已收起 " + cnt + " 处未命中内容）" : "··· 展开完整卡片");
+  }
 
   function pushRecentSearch(list, query, limit) {
     const q = String(query || "").trim();
@@ -13879,13 +14288,9 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const rawFuzzy = [];
     for (const tk of tokens) {
       if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk)) {
-        const idxs = [];
-        let j = 0;
-        for (let i = 0; i < lower.length && j < tk.length; i++) {
-          if (lower[i] === tk[j]) { idxs.push(i); j++; }
-        }
-        if (j === tk.length) {
-          for (const k of idxs) rawFuzzy.push({ start: k, end: k + 1, fuzzy: true });
+        const tight = findTightSubsequence(tk, lower);
+        if (tight && tight.indices) {
+          for (const k of tight.indices) rawFuzzy.push({ start: k, end: k + 1, fuzzy: true });
         }
       }
     }
@@ -13917,50 +14322,234 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       p.removeChild(m);
       if (typeof p.normalize === "function") p.normalize();
     }
+    if (root.classList) {
+      SEARCH_BLOCK_CLASSES.forEach((c) => root.classList.remove(c));
+    }
+    root.querySelectorAll(".s-hit-block, .s-nonhit-hide, .s-dim-block, .s-sec-hit").forEach((el) => {
+      SEARCH_BLOCK_CLASSES.forEach((c) => el.classList.remove(c));
+    });
+    root.querySelectorAll(".search-more-bar, .search-rank-badge").forEach((b) => b.remove());
   }
 
-  function applySearchHighlights(card, query) {
-    if (!card || !query) return;
-    const areas = card.querySelectorAll('[data-field="title"], [data-field="brief"], .detail-content, .summary-text');
-    const skipSel = ".pt-num, .diff-num, .pt-dot, .detail-label, .tb-note-label, button, svg, script, style, mark.search-hl";
-    for (const area of areas) {
-      const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT, {
-        acceptNode(node) {
-          if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-          const p = node.parentElement;
-          if (!p || p.closest(skipSel)) return NodeFilter.FILTER_REJECT;
-          return NodeFilter.FILTER_ACCEPT;
-        }
-      });
-      const textNodes = [];
-      let n;
-      while ((n = walker.nextNode())) textNodes.push(n);
-      for (const tn of textNodes) {
-        const val = tn.nodeValue;
-        const res = findSearchHighlightRanges(val, query);
-        if (!res.ranges.length || !tn.parentNode) continue;
-        const frag = document.createDocumentFragment();
-        let cursor = 0;
-        for (const r of res.ranges) {
-          if (r.start > cursor) frag.appendChild(document.createTextNode(val.slice(cursor, r.start)));
-          const mk = document.createElement("mark");
-          mk.className = "search-hl" + (r.fuzzy ? " is-fuzzy" : "");
-          mk.textContent = val.slice(r.start, r.end);
-          frag.appendChild(mk);
-          cursor = r.end;
-        }
-        if (cursor < val.length) frag.appendChild(document.createTextNode(val.slice(cursor)));
-        tn.parentNode.replaceChild(frag, tn);
+  const SEARCH_HL_SKIP_SEL = ".pt-num, .diff-num, .pt-dot, .detail-label, .tb-note-label, .summary-badge, .user-memo-head, .search-rank-badge, .search-more-bar, button, svg, script, style, mark.search-hl";
+
+  function highlightElementCrossNodes(el, query) {
+    if (!el || !query) return false;
+    const doc = el.ownerDocument || document;
+    const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+        const p = node.parentElement;
+        if (!p || p.closest(SEARCH_HL_SKIP_SEL)) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const entries = [];
+    let combined = "";
+    let n;
+    while ((n = walker.nextNode())) {
+      const val = n.nodeValue;
+      entries.push({ node: n, start: combined.length, end: combined.length + val.length, val });
+      combined += val;
+    }
+    if (!entries.length || !combined.trim()) return false;
+    const res = findSearchHighlightRanges(combined, query);
+    if (!res.ranges.length) return false;
+
+    for (let ei = entries.length - 1; ei >= 0; ei--) {
+      const ent = entries[ei];
+      if (!ent.node.parentNode) continue;
+      const localRanges = [];
+      for (const r of res.ranges) {
+        if (r.end <= ent.start || r.start >= ent.end) continue;
+        localRanges.push({
+          start: Math.max(0, r.start - ent.start),
+          end: Math.min(ent.val.length, r.end - ent.start),
+          fuzzy: !!r.fuzzy
+        });
+      }
+      if (!localRanges.length) continue;
+      const frag = doc.createDocumentFragment();
+      let cursor = 0;
+      for (const lr of localRanges) {
+        if (lr.start > cursor) frag.appendChild(doc.createTextNode(ent.val.slice(cursor, lr.start)));
+        const mk = doc.createElement("mark");
+        mk.className = "search-hl" + (lr.fuzzy ? " is-fuzzy" : "");
+        mk.textContent = ent.val.slice(lr.start, lr.end);
+        frag.appendChild(mk);
+        cursor = lr.end;
+      }
+      if (cursor < ent.val.length) frag.appendChild(doc.createTextNode(ent.val.slice(cursor)));
+      ent.node.parentNode.replaceChild(frag, ent.node);
+    }
+    return true;
+  }
+
+  function applyBlockFocus(container, blockSelector, query) {
+    if (!container) return { hit: false, hiddenCnt: 0 };
+    const blocks = Array.from(container.querySelectorAll(blockSelector))
+      .filter((el) => !el.closest(".search-more-bar") && !el.parentElement?.closest(blockSelector));
+    if (!blocks.length) {
+      const hit = highlightElementCrossNodes(container, query);
+      if (hit) container.classList.add("s-hit-block");
+      return { hit, hiddenCnt: 0 };
+    }
+    let hitAny = false;
+    let hitCnt = 0;
+    const hitArr = [];
+    for (const blk of blocks) {
+      const hit = highlightElementCrossNodes(blk, query);
+      hitArr.push({ blk, hit });
+      if (hit) { hitAny = true; hitCnt++; }
+    }
+    if (!hitAny) {
+      // Fallback for phrase spanning across sibling blocks
+      const wholeHit = highlightElementCrossNodes(container, query);
+      if (wholeHit) {
+        container.classList.add("s-hit-block");
+        return { hit: true, hiddenCnt: 0 };
+      }
+      return { hit: false, hiddenCnt: 0 };
+    }
+    let hiddenCnt = 0;
+    for (const item of hitArr) {
+      if (item.hit) item.blk.classList.add("s-hit-block");
+      else {
+        item.blk.classList.add("s-nonhit-hide");
+        hiddenCnt++;
       }
     }
+    return { hit: true, hiddenCnt };
   }
 
-  function restoreSearchOrder() {
+  function applySearchHighlightsAndFocus(card, query, matchInfo) {
+    if (!card || !query) return;
+    const titleEl = card.querySelector('[data-field="title"]');
+    const titleHit = titleEl ? highlightElementCrossNodes(titleEl, query) : false;
+
+    const briefEl = card.querySelector('[data-field="brief"]');
+    const briefRes = applyBlockFocus(briefEl, ".pt-lead, .pt-row, .diff-pt, p, li", query);
+
+    const detailEl = card.querySelector(".detail-body");
+    const detailContent = detailEl ? detailEl.querySelector(".detail-content") : null;
+    const tbNoteBox = detailEl ? detailEl.querySelector(".tb-note-box") : null;
+    const detailContentRes = applyBlockFocus(detailContent, ".detail-pt-block, p, li", query);
+    let tbNoteHit = false;
+    if (tbNoteBox) {
+      const tbTxt = tbNoteBox.querySelector(".tb-note-text") || tbNoteBox;
+      tbNoteHit = highlightElementCrossNodes(tbTxt, query);
+      if (tbNoteHit) tbNoteBox.classList.add("s-hit-block");
+    }
+    const detailHit = detailContentRes.hit || tbNoteHit;
+    if (detailHit) {
+      if (!detailContentRes.hit && detailContent) detailContent.classList.add("s-nonhit-hide");
+      if (!tbNoteHit && tbNoteBox) tbNoteBox.classList.add("s-nonhit-hide");
+    }
+
+    const summaryEl = card.querySelector(".summary-text");
+    const summaryHit = summaryEl ? highlightElementCrossNodes(summaryEl, query) : false;
+    if (summaryHit && summaryEl) summaryEl.classList.add("s-hit-block");
+
+    const vizEl = card.querySelector(".logic-viz");
+    const vizRes = applyBlockFocus(vizEl, ".lv-head, .lv-box, .lv-base-bar", query);
+    const vizHit = vizRes.hit;
+
+    const memoEl = card.querySelector(".user-memo-editor");
+    const memoHit = memoEl ? highlightElementCrossNodes(memoEl, query) : false;
+    if (memoHit && memoEl) memoEl.classList.add("s-hit-block");
+
+    const hitSections = [];
+    if (titleHit) hitSections.push("title");
+    if (briefRes.hit) hitSections.push("brief");
+    if (detailHit) hitSections.push("detail");
+    if (vizHit) hitSections.push("viz");
+    if (summaryHit) hitSections.push("summary");
+    if (memoHit) hitSections.push("memo");
+
+    card.classList.add("is-search-card");
+    card.classList.toggle("s-has-title-hit", titleHit);
+    card.classList.toggle("s-has-brief-hit", briefRes.hit);
+    card.classList.toggle("s-has-detail-hit", detailHit);
+    card.classList.toggle("s-has-viz-hit", vizHit);
+    card.classList.toggle("s-has-summary-hit", summaryHit);
+    card.classList.toggle("s-has-memo-hit", memoHit);
+    card.dataset.searchHitSections = hitSections.join(",");
+
+    const anyBodyHit = briefRes.hit || detailHit || vizHit || summaryHit || memoHit;
+    let hiddenCount = 0;
+    if (anyBodyHit) {
+      card.classList.add("is-search-focused");
+      card.classList.remove("is-collapsed");
+      hiddenCount += briefRes.hiddenCnt + detailContentRes.hiddenCnt;
+      if (briefEl && !briefRes.hit) hiddenCount++;
+      if (detailEl && !detailHit) hiddenCount++;
+      if (vizEl && !vizHit) hiddenCount++;
+      if (summaryEl && !summaryHit) hiddenCount++;
+      if (memoEl && memoEl.textContent.trim() && !memoHit) hiddenCount++;
+      if (hiddenCount > 0) {
+        const moreBar = document.createElement("button");
+        moreBar.type = "button";
+        moreBar.className = "search-more-bar";
+        moreBar.dataset.searchToggle = "expand";
+        moreBar.dataset.hiddenCnt = String(hiddenCount);
+        card.appendChild(moreBar);
+        updateSearchMoreBarLabel(card);
+      }
+    } else {
+      card.classList.add("is-search-collapsed");
+    }
+
+    if (searchExpandAll) {
+      card.classList.add("search-full-reveal");
+      updateSearchMoreBarLabel(card);
+    }
+
+    const tagsWrap = card.querySelector(".card-tags");
+    if (tagsWrap) {
+      const chFull = (typeof CH_NAMES === "object" && CH_NAMES && CH_NAMES[card.dataset.ch]) ? CH_NAMES[card.dataset.ch] : (card.dataset.ch || "");
+      const chShort = chFull.split(" ")[0];
+      const badge = document.createElement("span");
+      const tier = (matchInfo && matchInfo.tier) || "fuzzy";
+      const isMetaOnly = tier === "meta" && !titleHit && !anyBodyHit;
+      const isDirect = tier === "exact" || tier === "direct";
+      badge.className = "search-rank-badge " + (isDirect ? "is-direct" : (isMetaOnly ? "is-meta" : "is-fuzzy"));
+      const labelMap = { title: "标题", brief: "速背", detail: "原文", viz: "图解", summary: "助记", memo: "批注" };
+      const locTxt = hitSections.map((k) => labelMap[k]).filter(Boolean).join("+");
+      if (isMetaOnly) {
+        badge.innerHTML = highlightMatchHtml(chFull || chShort, query) + " · 章节相关 · 点击定位 ↵";
+      } else if (isDirect) {
+        badge.textContent = (chShort ? chShort + " · " : "") + (locTxt ? locTxt + "命中" : "直接匹配") + " · 点击定位 ↵";
+      } else {
+        badge.textContent = (chShort ? chShort + " · " : "") + (locTxt ? locTxt + "模糊" : "模糊相关") + " · 点击定位 ↵";
+      }
+      tagsWrap.insertBefore(badge, tagsWrap.firstChild);
+    }
+    syncCardPeekBtn(card);
+  }
+
+  function restoreSearchOrder(opts) {
+    const preserveId = opts && opts.preserveCardId ? String(opts.preserveCardId) : "";
     if (rankedCards.length) {
       for (const card of rankedCards) {
         stripSearchHighlights(card);
-        card.querySelectorAll(".search-rank-badge").forEach((b) => b.remove());
+        SEARCH_CARD_CLASSES.forEach((c) => card.classList.remove(c));
         delete card.dataset.searchTier;
+        delete card.dataset.searchHitSections;
+        const snap = cardSearchSnapshots.get(card);
+        if (snap && card.dataset.id !== preserveId) {
+          card.classList.toggle("is-collapsed", !!snap.collapsed);
+          card.classList.toggle("force-open", !!snap.forceOpen);
+          card.classList.toggle("force-close", !!snap.forceClose);
+          card.classList.toggle("show-viz", !!snap.showViz);
+          card.classList.toggle("show-summary", !!snap.showSummary);
+          const memoBox = card.querySelector(".user-memo-box");
+          if (memoBox) memoBox.hidden = !!snap.memoHidden;
+          card.querySelector(".viz-btn")?.classList.toggle("active", !!snap.showViz);
+          card.querySelector(".sum-btn")?.classList.toggle("active", !!snap.showSummary);
+          card.querySelector(".memo-btn")?.classList.toggle("active", !snap.memoHidden);
+        }
+        cardSearchSnapshots.delete(card);
+        syncCardPeekBtn(card);
         const anchor = cardHomeAnchors.get(card);
         if (anchor && anchor.parentNode) {
           anchor.parentNode.insertBefore(card, anchor);
@@ -13977,12 +14566,17 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       resList.innerHTML = "";
     }
     if (chRoot) chRoot.hidden = false;
+    syncSearchExpandAllBtn();
   }
 
   function applyFilters(opts) {
     const q = (document.getElementById("search-input")?.value || "").trim();
     const enteringSearch = !wasSearchActive && !!q;
     let shouldRestoreScroll = false;
+    if (q !== lastSearchQuery) {
+      searchExpandAll = false;
+      lastSearchQuery = q;
+    }
     if (enteringSearch) {
       capturePreSearchAnchor();
       wasSearchActive = true;
@@ -13995,7 +14589,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         preSearchAnchorTop = 0;
       }
     }
-    restoreSearchOrder();
+    restoreSearchOrder(opts);
     const clearBtn = document.getElementById("search-clear");
     if (clearBtn) clearBtn.classList.toggle("show", q.length > 0);
     const statusBar = document.getElementById("search-status-bar");
@@ -14006,6 +14600,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     let totalActive = 0;
     let shown = 0;
     let directCnt = 0;
+    let metaCnt = 0;
     let fuzzyCnt = 0;
 
     if (q && resList && chRoot) {
@@ -14039,22 +14634,24 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       resList.hidden = false;
       for (const m of matches) {
         const card = m.card;
+        const memoBox = card.querySelector(".user-memo-box");
+        cardSearchSnapshots.set(card, {
+          collapsed: card.classList.contains("is-collapsed"),
+          forceOpen: card.classList.contains("force-open"),
+          forceClose: card.classList.contains("force-close"),
+          showViz: card.classList.contains("show-viz"),
+          showSummary: card.classList.contains("show-summary"),
+          memoHidden: memoBox ? memoBox.hidden : true
+        });
         const anchor = document.createComment("card-home");
         if (card.parentNode) card.parentNode.insertBefore(anchor, card);
         cardHomeAnchors.set(card, anchor);
         card.style.display = "";
         card.dataset.searchTier = m.tier;
-        const isDirect = m.tier === "exact" || m.tier === "direct";
-        if (isDirect) directCnt++; else fuzzyCnt++;
-        const tagsWrap = card.querySelector(".card-tags");
-        if (tagsWrap) {
-          const badge = document.createElement("span");
-          badge.className = "search-rank-badge " + (isDirect ? "is-direct" : "is-fuzzy");
-          const chName = (typeof CH_NAMES === "object" && CH_NAMES && CH_NAMES[card.dataset.ch]) ? CH_NAMES[card.dataset.ch].split(" ")[0] : (card.dataset.ch || "");
-          badge.textContent = (chName ? chName + " · " : "") + (isDirect ? "直接匹配" : "模糊相关") + " · 点击定位 ↵";
-          tagsWrap.insertBefore(badge, tagsWrap.firstChild);
-        }
-        applySearchHighlights(card, q);
+        if (m.tier === "exact" || m.tier === "direct") directCnt++;
+        else if (m.tier === "meta") metaCnt++;
+        else fuzzyCnt++;
+        applySearchHighlightsAndFocus(card, q, m);
         resList.appendChild(card);
         rankedCards.push(card);
       }
@@ -14087,6 +14684,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       });
     }
 
+    syncSearchExpandAllBtn();
     const mc = document.getElementById("match-count");
     if (mc) mc.textContent = "显示 " + shown + " / " + totalActive + " 条";
     const tbMc = document.getElementById("tb-match-count");
@@ -14098,7 +14696,10 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     if (statusBar && statusTxt) {
       if (q) {
         statusBar.classList.add("show");
-        statusTxt.textContent = "搜索「" + q + "」：命中 " + shown + " 条（直接匹配 " + directCnt + " 条，模糊相关 " + fuzzyCnt + " 条 · 按匹配度排序）";
+        const parts = ["直接匹配 " + directCnt + " 条"];
+        if (metaCnt > 0) parts.push("章节相关 " + metaCnt + " 条");
+        if (fuzzyCnt > 0) parts.push("模糊相关 " + fuzzyCnt + " 条");
+        statusTxt.textContent = "搜索「" + q + "」：命中 " + shown + " 条（" + parts.join("，") + " · 点击任意卡片即可定位退出）";
       } else {
         statusBar.classList.remove("show");
       }
@@ -16361,6 +16962,15 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       setSearchQuery("");
       hideRecentPop();
     });
+    document.getElementById("search-expand-all-btn")?.addEventListener("click", () => {
+      searchExpandAll = !searchExpandAll;
+      document.querySelectorAll("#search-results-list .card").forEach((c) => {
+        c.classList.toggle("search-full-reveal", searchExpandAll);
+        updateSearchMoreBarLabel(c);
+        syncCardPeekBtn(c);
+      });
+      syncSearchExpandAllBtn();
+    });
     document.getElementById("search-status-clear")?.addEventListener("click", () => {
       setSearchQuery("");
       hideRecentPop();
@@ -16774,8 +17384,8 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       if (state.timelineLayout === "auto") renderHubTimeline();
     });
 
-    // Chapters delegated clicks
-    const root = document.getElementById("chapters-root");
+    // Chapters + Search Results unified delegated clicks (v2.10.0)
+    const root = document.getElementById("study-cards-stage");
     root?.addEventListener("change", (e) => {
       const chk = e.target.closest(".prog-chk");
       if (!chk) return;
@@ -16871,62 +17481,134 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         if (masked) { masked.classList.toggle("revealed"); return; }
       }
 
-      // Search-result header locate & smooth exit search (v2.9.1)
-      const searchCardTop = e.target.closest("#search-results-list .card-top");
-      if (searchCardTop && !e.target.closest("button, input, label, a, mark.u-hl, span.u-wave, [contenteditable]")) {
-        const sel = window.getSelection();
-        if (!sel || sel.isCollapsed) {
-          const targetCard = searchCardTop.closest(".card");
-          if (targetCard) {
-            const beforeTop = targetCard.getBoundingClientRect().top;
-            const tbH = (document.getElementById("topbar")?.offsetHeight || 96) + 18;
-            const targetTop = Math.max(tbH, Math.min(beforeTop, Math.round(window.innerHeight * 0.36)));
-            setSearchQuery("", { restoreScroll: false });
-            hideRecentPop();
-            tbSearchBox?.classList.remove("is-open");
-            tbSearchInput?.blur();
-            searchInput?.blur();
-            targetCard.classList.remove("is-collapsed");
-
-            stopSmoothWheel();
-            const htmlEl = document.documentElement;
-            const prevBehavior = htmlEl.style.scrollBehavior;
-            htmlEl.style.scrollBehavior = "auto";
-            window.scrollBy(0, targetCard.getBoundingClientRect().top - targetTop);
-
-            const chEl = targetCard.closest(".chapter");
-            if (isEnhancedMotion() && typeof targetCard.animate === "function") {
-              if (chEl && typeof chEl.animate === "function") {
-                chEl.animate([{ opacity: 0.55 }, { opacity: 1 }], {
-                  duration: 300,
-                  easing: "cubic-bezier(0.22, 1, 0.36, 1)"
-                });
-              }
-              targetCard.animate([{ transform: "scale(1.012)" }, { transform: "scale(1)" }], {
-                duration: 340,
-                easing: "cubic-bezier(0.22, 1, 0.36, 1)"
-              });
-            }
-            targetCard.classList.add("flash-focus");
-            setTimeout(() => targetCard.classList.remove("flash-focus"), 1500);
-            showToast("已定位到当前卡片并退出搜索");
-
-            requestAnimationFrame(() => {
-              const delta2 = targetCard.getBoundingClientRect().top - targetTop;
-              if (Math.abs(delta2) > 3) window.scrollBy(0, delta2);
-              htmlEl.style.scrollBehavior = prevBehavior;
-              if (typeof window.__refreshSpyNow === "function") window.__refreshSpyNow();
-            });
-          }
-          return;
+      // Per-card search expand / focus toggle (does NOT exit search)
+      const searchMoreBtn = e.target.closest('[data-search-toggle="expand"]');
+      if (searchMoreBtn) {
+        e.stopPropagation();
+        const cardEl = searchMoreBtn.closest(".card");
+        if (cardEl) {
+          animateContainerToggle(cardEl, () => {
+            cardEl.classList.toggle("search-full-reveal");
+            updateSearchMoreBarLabel(cardEl);
+            syncCardPeekBtn(cardEl);
+          });
         }
+        return;
       }
 
-      // Card title collapse
-      const titleEl = e.target.closest(".card-title");
-      if (titleEl) {
-        const cardEl = titleEl.closest(".card");
-        animateContainerToggle(cardEl, () => cardEl?.classList.toggle("is-collapsed"));
+      // Card action buttons FIRST so buttons inside search results always work (v2.10.0)
+      const card = e.target.closest(".card");
+      const actEl = card ? e.target.closest("[data-action]") : null;
+      if (card && actEl) {
+        const id = card.dataset.id;
+        const act = actEl.dataset.action;
+        const inSearchCard = card.classList.contains("is-search-card");
+
+        if (act === "blind") {
+          const willBlind = !card.classList.contains("is-blind");
+          if (inSearchCard && willBlind) {
+            card.classList.add("search-full-reveal");
+            updateSearchMoreBarLabel(card);
+          }
+          applyInPlaceBlind(card, willBlind);
+        } else if (act === "peek") {
+          const isGlobalFull = document.body.classList.contains("mode-full");
+          animateContainerToggle(card, () => {
+            if (inSearchCard) {
+              const curVis = isCardDetailVisible(card);
+              if (curVis) {
+                card.classList.remove("search-reveal-detail", "force-open");
+                card.classList.add("force-close");
+                card.classList.remove("search-full-reveal");
+              } else {
+                card.classList.remove("force-close");
+                card.classList.add("search-reveal-detail", "search-full-reveal", "force-open");
+              }
+              updateSearchMoreBarLabel(card);
+            } else if (isGlobalFull) {
+              card.classList.remove("force-open");
+              card.classList.toggle("force-close");
+            } else {
+              card.classList.remove("force-close");
+              card.classList.toggle("force-open");
+            }
+            syncCardPeekBtn(card);
+          });
+          if (card.classList.contains("is-blind")) applyInPlaceBlind(card, true);
+        } else if (act === "viz") {
+          animateContainerToggle(card, () => {
+            const on = card.classList.toggle("show-viz");
+            if (inSearchCard) card.classList.toggle("search-reveal-viz", on);
+            actEl.classList.toggle("active", on);
+          });
+        } else if (act === "summary") {
+          animateContainerToggle(card, () => {
+            const on = card.classList.toggle("show-summary");
+            if (inSearchCard) card.classList.toggle("search-reveal-summary", on);
+            actEl.classList.toggle("active", on);
+          });
+        } else if (act === "star") {
+          if (state.starred[id]) delete state.starred[id];
+          else state.starred[id] = true;
+          actEl.textContent = state.starred[id] ? "★" : "☆";
+          actEl.classList.toggle("starred", !!state.starred[id]);
+          safeSaveState();
+          updateProgress();
+          if (filterMine || filterStarred) applyFilters();
+        } else if (act === "edit") {
+          openStructuredEditModal(card);
+        } else if (act === "memo") {
+          const box = card.querySelector(".user-memo-box");
+          if (box) {
+            const willShow = inSearchCard
+              ? !(card.classList.contains("search-reveal-memo") || !box.hidden)
+              : box.hidden;
+            actEl.classList.toggle("active", willShow);
+            if (inSearchCard) card.classList.toggle("search-reveal-memo", willShow);
+            animateHiddenToggle(box, willShow);
+            if (willShow) setTimeout(() => box.querySelector(".user-memo-editor")?.focus(), 40);
+          }
+        } else if (act === "clear-memo") {
+          const ed = card.querySelector(".user-memo-editor");
+          const box = card.querySelector(".user-memo-box");
+          if (ed) ed.textContent = "";
+          delete state.memos[id];
+          safeSaveState();
+          if (box) box.hidden = true;
+          card.classList.remove("search-reveal-memo");
+          card.querySelector(".memo-btn")?.classList.remove("active");
+          if (filterMine) applyFilters();
+        } else if (act === "delete") {
+          if (card.dataset.custom === "1") {
+            const removed = (state.customCards || []).find((x) => x.id === id);
+            state.customCards = (state.customCards || []).filter((x) => x.id !== id);
+            card.remove();
+            safeSaveState();
+            renderSidebarCardTrees();
+            updateProgress();
+            applyFilters();
+            showToast("已删除自定义卡片", () => {
+              if (removed) { state.customCards.push(removed); safeSaveState(); applyStateToDOM(); }
+            });
+          } else {
+            if (!state.hidden.includes(id)) state.hidden.push(id);
+            card.dataset.userHidden = "1";
+            safeSaveState();
+            renderSidebarCardTrees();
+            updateProgress();
+            applyFilters();
+            updateHiddenInfo();
+            showToast("已隐藏该卡片（可在备份弹窗恢复）", () => {
+              state.hidden = state.hidden.filter((x) => x !== id);
+              delete card.dataset.userHidden;
+              safeSaveState();
+              renderSidebarCardTrees();
+              updateProgress();
+              applyFilters();
+              updateHiddenInfo();
+            });
+          }
+        }
         return;
       }
 
@@ -16942,95 +17624,71 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         }
       }
 
-      const card = e.target.closest(".card");
-      if (!card) return;
-      const id = card.dataset.id;
-      const actEl = e.target.closest("[data-action]");
-      if (!actEl) return;
-      const act = actEl.dataset.action;
+      // Click ANYWHERE on a search-result card (excluding controls/editable/selection) -> smooth locate & exit search (v2.10.0)
+      const searchCard = e.target.closest("#search-results-list .card");
+      if (searchCard && !e.target.closest("button, input, label, a, [data-action], [data-search-toggle], [data-blind-cmd], .user-memo-editor, [contenteditable], mark.u-hl, span.u-wave")) {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) {
+          const beforeTop = searchCard.getBoundingClientRect().top;
+          const tbH = (document.getElementById("topbar")?.offsetHeight || 96) + 18;
+          const targetTop = Math.max(tbH, Math.min(beforeTop, Math.round(window.innerHeight * 0.36)));
+          const hitSections = (searchCard.dataset.searchHitSections || "").split(",").filter(Boolean);
+          const preserveId = searchCard.dataset.id;
 
-      if (act === "blind") {
-        applyInPlaceBlind(card, !card.classList.contains("is-blind"));
-      } else if (act === "peek") {
-        const isGlobalFull = document.body.classList.contains("mode-full");
-        animateContainerToggle(card, () => {
-          if (isGlobalFull) {
-            card.classList.remove("force-open");
-            card.classList.toggle("force-close");
-          } else {
-            card.classList.remove("force-close");
-            card.classList.toggle("force-open");
+          setSearchQuery("", { restoreScroll: false, preserveCardId: preserveId });
+          hideRecentPop();
+          tbSearchBox?.classList.remove("is-open");
+          tbSearchInput?.blur();
+          searchInput?.blur();
+
+          searchCard.classList.remove("is-collapsed");
+          if (hitSections.includes("detail") && !document.body.classList.contains("mode-full")) {
+            searchCard.classList.remove("force-close");
+            searchCard.classList.add("force-open");
+            syncCardPeekBtn(searchCard);
           }
-          syncCardPeekBtn(card);
-        });
-        if (card.classList.contains("is-blind")) applyInPlaceBlind(card, true);
-      } else if (act === "viz") {
-        animateContainerToggle(card, () => {
-          const on = card.classList.toggle("show-viz");
-          actEl.classList.toggle("active", on);
-        });
-      } else if (act === "summary") {
-        animateContainerToggle(card, () => {
-          const on = card.classList.toggle("show-summary");
-          actEl.classList.toggle("active", on);
-        });
-      } else if (act === "star") {
-        if (state.starred[id]) delete state.starred[id];
-        else state.starred[id] = true;
-        actEl.textContent = state.starred[id] ? "★" : "☆";
-        actEl.classList.toggle("starred", !!state.starred[id]);
-        safeSaveState();
-        updateProgress();
-        if (filterMine || filterStarred) applyFilters();
-      } else if (act === "edit") {
-        openStructuredEditModal(card);
-      } else if (act === "memo") {
-        const box = card.querySelector(".user-memo-box");
-        if (box) {
-          const willShow = box.hidden;
-          actEl.classList.toggle("active", willShow);
-          animateHiddenToggle(box, willShow);
-          if (willShow) setTimeout(() => box.querySelector(".user-memo-editor")?.focus(), 40);
+          if (hitSections.includes("viz")) {
+            searchCard.classList.add("show-viz");
+            searchCard.querySelector(".viz-btn")?.classList.add("active");
+          }
+          if (hitSections.includes("summary") && !document.body.classList.contains("show-summaries")) {
+            searchCard.classList.add("show-summary");
+            searchCard.querySelector(".sum-btn")?.classList.add("active");
+          }
+          if (hitSections.includes("memo")) {
+            const memoBox = searchCard.querySelector(".user-memo-box");
+            if (memoBox) memoBox.hidden = false;
+            searchCard.querySelector(".memo-btn")?.classList.add("active");
+          }
+
+          lockViewportAnchor(searchCard, targetTop);
+
+          const chEl = searchCard.closest(".chapter");
+          if (isEnhancedMotion() && typeof searchCard.animate === "function") {
+            if (chEl && typeof chEl.animate === "function") {
+              chEl.animate([{ opacity: 0.55 }, { opacity: 1 }], {
+                duration: 280,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+              });
+            }
+            searchCard.animate([{ transform: "scale(1.012)" }, { transform: "scale(1)" }], {
+              duration: 320,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+            });
+          }
+          searchCard.classList.add("flash-focus");
+          setTimeout(() => searchCard.classList.remove("flash-focus"), 1500);
+          showToast("已定位到当前卡片并退出搜索");
+          return;
         }
-      } else if (act === "clear-memo") {
-        const ed = card.querySelector(".user-memo-editor");
-        const box = card.querySelector(".user-memo-box");
-        if (ed) ed.textContent = "";
-        delete state.memos[id];
-        safeSaveState();
-        if (box) box.hidden = true;
-        card.querySelector(".memo-btn")?.classList.remove("active");
-        if (filterMine) applyFilters();
-      } else if (act === "delete") {
-        if (card.dataset.custom === "1") {
-          const removed = (state.customCards || []).find((x) => x.id === id);
-          state.customCards = (state.customCards || []).filter((x) => x.id !== id);
-          card.remove();
-          safeSaveState();
-          renderSidebarCardTrees();
-          updateProgress();
-          applyFilters();
-          showToast("已删除自定义卡片", () => {
-            if (removed) { state.customCards.push(removed); safeSaveState(); applyStateToDOM(); }
-          });
-        } else {
-          if (!state.hidden.includes(id)) state.hidden.push(id);
-          card.dataset.userHidden = "1";
-          safeSaveState();
-          renderSidebarCardTrees();
-          updateProgress();
-          applyFilters();
-          updateHiddenInfo();
-          showToast("已隐藏该卡片（可在备份弹窗恢复）", () => {
-            state.hidden = state.hidden.filter((x) => x !== id);
-            delete card.dataset.userHidden;
-            safeSaveState();
-            renderSidebarCardTrees();
-            updateProgress();
-            applyFilters();
-            updateHiddenInfo();
-          });
-        }
+      }
+
+      // Card title collapse (normal study view only)
+      const titleEl = e.target.closest(".card-title");
+      if (titleEl && !titleEl.closest("#search-results-list")) {
+        const cardEl = titleEl.closest(".card");
+        animateContainerToggle(cardEl, () => cardEl?.classList.toggle("is-collapsed"));
+        return;
       }
     });
 
