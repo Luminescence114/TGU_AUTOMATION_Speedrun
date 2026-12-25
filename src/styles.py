@@ -1103,12 +1103,12 @@ html[data-motion="enhanced"] .nav-exp-btn {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.pill[data-attr="starred"].active {
+.tb-star-btn.active {
   background: var(--warn-soft);
   border-color: var(--warn);
   color: var(--warn);
 }
-.pill[data-attr="starred"].active .pill-cnt {
+.tb-star-btn.active .pill-cnt {
   background: color-mix(in srgb, var(--warn) 22%, transparent);
   color: var(--warn);
 }

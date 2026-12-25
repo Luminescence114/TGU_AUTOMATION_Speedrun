@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.8.0（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.8.1（导论—第十七章）</title>
 <style>
 
 :root {
@@ -1107,12 +1107,12 @@ html[data-motion="enhanced"] .nav-exp-btn {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.pill[data-attr="starred"].active {
+.tb-star-btn.active {
   background: var(--warn-soft);
   border-color: var(--warn);
   color: var(--warn);
 }
-.pill[data-attr="starred"].active .pill-cnt {
+.tb-star-btn.active .pill-cnt {
   background: color-mix(in srgb, var(--warn) 22%, transparent);
   color: var(--warn);
 }
@@ -3704,6 +3704,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
       <button class="ctrl-btn" id="blind-btn" type="button" title="原位遮盖整行要点进行完整盲背（位置大小与原文 1:1 一致）">👁 盲背</button>
       <button class="ctrl-btn" id="summary-toggle-btn" type="button" title="统一展开或收起底部助记与总结">💡 助记</button>
       <button class="ctrl-btn" id="mindmap-toggle-btn" type="button" title="一键展开全部章节思维导图">🧠 展开导图</button>
+      <button class="ctrl-btn tb-star-btn" id="starred-filter-btn" type="button" aria-pressed="false" title="只显示已收藏的考点卡片">⭐ 收藏夹 <span class="pill-cnt" id="starred-filter-cnt">0</span></button>
       <span class="tb-divider" aria-hidden="true"></span>
       <button class="ctrl-btn" id="add-card-btn" type="button" title="新增自定义考点卡片">＋ 新增</button>
       <button class="ctrl-btn" id="undo-btn" type="button" disabled title="暂无可撤回的标注或修改 (Ctrl+Z)">↩ 撤回</button>
@@ -3833,7 +3834,6 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
               <button class="pill" data-source-filter="handwritten" type="button">✍️ 手写版</button>
             </div>
             <div class="pill-group" id="attr-pills">
-              <button class="pill" data-attr="starred" type="button" title="只显示已收藏的考点卡片">⭐ 收藏夹 <span class="pill-cnt" id="starred-filter-cnt">0</span></button>
               <button class="pill" data-attr="note" type="button" title="只看教材划线/笔记重点">★ 笔记</button>
               <button class="pill" data-attr="mine" type="button" title="只看我标注、挖空、收藏或批注的卡片">🖍️ 标记</button>
             </div>
@@ -3845,7 +3845,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.8.0</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.8.1</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -13429,6 +13429,11 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const tbSi = document.getElementById("tb-search-input");
     if (tbSi) tbSi.value = "";
     document.getElementById("tb-search-box")?.classList.remove("has-query", "is-open");
+    const starBtn = document.getElementById("starred-filter-btn");
+    if (starBtn) {
+      starBtn.classList.remove("active");
+      starBtn.setAttribute("aria-pressed", "false");
+    }
     syncTypePills();
     document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.sourceFilter === "all"));
     document.querySelectorAll("#attr-pills .pill").forEach((p) => p.classList.remove("active"));
@@ -15543,10 +15548,20 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p === btn));
       applyFilters();
     });
+    document.getElementById("starred-filter-btn")?.addEventListener("click", (e) => {
+      filterStarred = !filterStarred;
+      const btn = e.currentTarget;
+      btn.classList.toggle("active", filterStarred);
+      btn.setAttribute("aria-pressed", filterStarred ? "true" : "false");
+      applyFilters();
+      if (filterStarred && (window.scrollY || document.documentElement.scrollTop || 0) > 240) {
+        stopSmoothWheel();
+        window.scrollTo({ top: 0, behavior: isEnhancedMotion() ? "smooth" : "auto" });
+      }
+    });
     document.getElementById("attr-pills")?.addEventListener("click", (e) => {
       const btn = e.target.closest(".pill[data-attr]");
       if (!btn) return;
-      if (btn.dataset.attr === "starred") { filterStarred = !filterStarred; btn.classList.toggle("active", filterStarred); }
       if (btn.dataset.attr === "note") { filterNote = !filterNote; btn.classList.toggle("active", filterNote); }
       if (btn.dataset.attr === "mine") { filterMine = !filterMine; btn.classList.toggle("active", filterMine); }
       applyFilters();

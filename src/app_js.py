@@ -1377,6 +1377,11 @@ JS_CONTENT = r"""
     const tbSi = document.getElementById("tb-search-input");
     if (tbSi) tbSi.value = "";
     document.getElementById("tb-search-box")?.classList.remove("has-query", "is-open");
+    const starBtn = document.getElementById("starred-filter-btn");
+    if (starBtn) {
+      starBtn.classList.remove("active");
+      starBtn.setAttribute("aria-pressed", "false");
+    }
     syncTypePills();
     document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.sourceFilter === "all"));
     document.querySelectorAll("#attr-pills .pill").forEach((p) => p.classList.remove("active"));
@@ -3491,10 +3496,20 @@ JS_CONTENT = r"""
       document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p === btn));
       applyFilters();
     });
+    document.getElementById("starred-filter-btn")?.addEventListener("click", (e) => {
+      filterStarred = !filterStarred;
+      const btn = e.currentTarget;
+      btn.classList.toggle("active", filterStarred);
+      btn.setAttribute("aria-pressed", filterStarred ? "true" : "false");
+      applyFilters();
+      if (filterStarred && (window.scrollY || document.documentElement.scrollTop || 0) > 240) {
+        stopSmoothWheel();
+        window.scrollTo({ top: 0, behavior: isEnhancedMotion() ? "smooth" : "auto" });
+      }
+    });
     document.getElementById("attr-pills")?.addEventListener("click", (e) => {
       const btn = e.target.closest(".pill[data-attr]");
       if (!btn) return;
-      if (btn.dataset.attr === "starred") { filterStarred = !filterStarred; btn.classList.toggle("active", filterStarred); }
       if (btn.dataset.attr === "note") { filterNote = !filterNote; btn.classList.toggle("active", filterNote); }
       if (btn.dataset.attr === "mine") { filterMine = !filterMine; btn.classList.toggle("active", filterMine); }
       applyFilters();

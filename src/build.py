@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.8.0.
+"""Portable single-file builder for Xigai Review Guide v2.8.1.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.8.0（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.8.1（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -229,6 +229,7 @@ def build_html() -> str:
       <button class="ctrl-btn" id="blind-btn" type="button" title="原位遮盖整行要点进行完整盲背（位置大小与原文 1:1 一致）">👁 盲背</button>
       <button class="ctrl-btn" id="summary-toggle-btn" type="button" title="统一展开或收起底部助记与总结">💡 助记</button>
       <button class="ctrl-btn" id="mindmap-toggle-btn" type="button" title="一键展开全部章节思维导图">🧠 展开导图</button>
+      <button class="ctrl-btn tb-star-btn" id="starred-filter-btn" type="button" aria-pressed="false" title="只显示已收藏的考点卡片">⭐ 收藏夹 <span class="pill-cnt" id="starred-filter-cnt">0</span></button>
       <span class="tb-divider" aria-hidden="true"></span>
       <button class="ctrl-btn" id="add-card-btn" type="button" title="新增自定义考点卡片">＋ 新增</button>
       <button class="ctrl-btn" id="undo-btn" type="button" disabled title="暂无可撤回的标注或修改 (Ctrl+Z)">↩ 撤回</button>
@@ -340,7 +341,6 @@ def build_html() -> str:
               <button class="pill" data-source-filter="handwritten" type="button">✍️ 手写版</button>
             </div>
             <div class="pill-group" id="attr-pills">
-              <button class="pill" data-attr="starred" type="button" title="只显示已收藏的考点卡片">⭐ 收藏夹 <span class="pill-cnt" id="starred-filter-cnt">0</span></button>
               <button class="pill" data-attr="note" type="button" title="只看教材划线/笔记重点">★ 笔记</button>
               <button class="pill" data-attr="mine" type="button" title="只看我标注、挖空、收藏或批注的卡片">🖍️ 标记</button>
             </div>
@@ -352,7 +352,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.8.0</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.8.1</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
