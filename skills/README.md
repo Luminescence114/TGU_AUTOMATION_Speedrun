@@ -2,14 +2,6 @@
 
 本目录用于存放制作「单文件离线互动复习网页」的通用 Skill 文件与配套模板。
 
-> 当前为占位目录，待后续上传具体 Skill 后更新本说明。
+## 已收录 Skills
 
-建议目录结构：
-
-```text
-skills/
-└── <skill-name>/
-    ├── SKILL.md
-    ├── references/
-    └── templates/
-```
+- [`interactive-study-web-guide/SKILL.md`](interactive-study-web-guide/SKILL.md)：互动考前复习网页制作指南与 Skill 规范（涵盖模块化构建、ICN 同源 8 主题与流动渐变背景、智能模糊搜索、分离式挖空、双端自适应与避坑清单）。
