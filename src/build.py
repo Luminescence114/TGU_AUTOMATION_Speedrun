@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.6.0.
+"""Portable single-file builder for Xigai Review Guide v2.7.0.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.6（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.7（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -347,7 +347,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.6</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.7</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -464,6 +464,7 @@ def build_html() -> str:
 
         {hub_html}
 
+        <div class="search-results-list" id="search-results-list" hidden></div>
         <div id="chapters-root">
           {chapters_html}
         </div>
@@ -614,7 +615,6 @@ def build_html() -> str:
                 <span class="fc-stat-pill is-done" id="fc-stat-done">✅ 已标熟 0</span>
                 <span class="fc-stat-pill is-left" id="fc-stat-left">⏳ 剩余 0</span>
               </div>
-              <div class="fc-prog-track"><div class="fc-prog-fill" id="fc-prog-fill"></div></div>
               <div class="fc-heatmap" id="fc-heatmap" aria-label="闪卡掌握分布（点击格子直达卡片）"></div>
             </div>
             <div class="fc-mastery-acts">
@@ -623,6 +623,7 @@ def build_html() -> str:
             </div>
           </div>
           <div class="fc-scene" id="fc-scene">
+            <div class="fc-ghost-layer" id="fc-ghost-layer" aria-hidden="true"></div>
             <div class="fc-card" id="fc-card" tabindex="0" role="button" aria-label="点击翻转闪卡">
               <div class="fc-face fc-face-front" id="fc-front"></div>
               <div class="fc-face fc-face-back" id="fc-back"></div>
@@ -640,7 +641,7 @@ def build_html() -> str:
                 <button class="pill" type="button" data-fc-ov="undone">⏳ 剩余未熟</button>
                 <button class="pill" type="button" data-fc-ov="done">✅ 已标熟</button>
               </div>
-              <input class="search-input fc-ov-search" id="fc-ov-search" type="text" placeholder="搜索闪卡标题或章节...">
+              <input class="search-input fc-ov-search" id="fc-ov-search" type="text" placeholder="搜索闪卡（直接匹配优先，支持跳字/正文）...">
               <span class="match-count" id="fc-ov-count">0 / 0</span>
             </div>
             <div class="fc-ov-list" id="fc-ov-list"></div>

@@ -1052,35 +1052,89 @@ JS_CONTENT = r"""
     return dp[m][n];
   }
 
-  function scoreCardMatch(card, query) {
-    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (!tokens.length) return 1;
-    const titleEl = card.querySelector('[data-field="title"]');
-    const title = (titleEl ? titleEl.textContent : "").toLowerCase();
-    const pages = (card.dataset.pages || "").toLowerCase();
-    const brief = (card.querySelector('[data-field="brief"]')?.textContent || "").toLowerCase();
-    const full = (card.textContent || "").toLowerCase();
-    const fullWords = full.match(/[a-z0-9]+/g) || [];
-    let score = 0;
+  function countLiteralOccurrences(hay, needle) {
+    if (!hay || !needle) return 0;
+    let count = 0;
+    let pos = 0;
+    while (count < 6) {
+      const idx = hay.indexOf(needle, pos);
+      if (idx === -1) break;
+      count++;
+      pos = idx + Math.max(1, needle.length);
+    }
+    return count;
+  }
+
+  function scoreTextMatch(query, fields) {
+    const qRaw = String(query || "").trim().toLowerCase();
+    if (!qRaw) return { score: 1, tier: "all" };
+    const tokens = qRaw.split(/\s+/).filter(Boolean);
+    if (!tokens.length) return { score: 1, tier: "all" };
+    const title = String((fields && fields.title) || "").toLowerCase();
+    const meta = String((fields && fields.meta) || "").toLowerCase();
+    const brief = String((fields && fields.brief) || "").toLowerCase();
+    const full = String((fields && fields.full) || (title + " " + meta + " " + brief)).toLowerCase();
+    let fullWords = null;
+
+    let tokenScore = 0;
+    let directCount = 0;
 
     for (const tk of tokens) {
       let tkScore = 0;
-      if (title.includes(tk)) tkScore = 100;
-      else if (pages.includes(tk)) tkScore = 80;
-      else if (brief.includes(tk)) tkScore = 50;
-      else if (full.includes(tk)) tkScore = 30;
-      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, title)) tkScore = 40;
-      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, brief)) tkScore = 22;
-      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, full)) tkScore = 12;
+      let isDirect = false;
+      const tIdx = title.indexOf(tk);
+      const bIdx = brief.indexOf(tk);
+      if (title === tk) { tkScore = 4200; isDirect = true; }
+      else if (title.startsWith(tk)) { tkScore = 2800; isDirect = true; }
+      else if (tIdx !== -1) { tkScore = 2000 + Math.max(0, 60 - tIdx); isDirect = true; }
+      else if (meta.includes(tk)) { tkScore = 1400; isDirect = true; }
+      else if (bIdx !== -1) { tkScore = 1000 + Math.max(0, 30 - Math.floor(bIdx / 10)); isDirect = true; }
+      else if (full.includes(tk)) { tkScore = 600; isDirect = true; }
+      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, title)) { tkScore = 120; }
+      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, brief)) { tkScore = 70; }
+      else if (tk.length >= 2 && /[\u4e00-\u9fa5]/.test(tk) && isSubsequence(tk, full)) { tkScore = 35; }
       else if (tk.length >= 3 && /^[a-z0-9]+$/.test(tk)) {
+        if (!fullWords) fullWords = full.match(/[a-z0-9]+/g) || [];
         for (const w of fullWords) {
-          if (levenshtein(tk, w) <= 1) { tkScore = 15; break; }
+          if (levenshtein(tk, w) <= 1) { tkScore = 50; break; }
         }
       }
-      if (tkScore === 0) return 0;
-      score += tkScore;
+      if (tkScore === 0) return { score: 0, tier: "none" };
+      if (isDirect) {
+        directCount++;
+        const occ = countLiteralOccurrences(full, tk);
+        if (occ > 1) tkScore += Math.min(80, (occ - 1) * 15);
+      }
+      tokenScore += tkScore;
     }
-    return score;
+
+    let phraseBonus = 0;
+    const pTitleIdx = title.indexOf(qRaw);
+    if (title === qRaw) phraseBonus = 120000;
+    else if (title.startsWith(qRaw)) phraseBonus = 70000;
+    else if (pTitleIdx !== -1) phraseBonus = 45000 + Math.max(0, 80 - pTitleIdx);
+    else if (meta.includes(qRaw)) phraseBonus = 30000;
+    else if (brief.includes(qRaw)) phraseBonus = 20000;
+    else if (full.includes(qRaw)) phraseBonus = 12000;
+
+    const allDirect = directCount === tokens.length;
+    const directBonus = allDirect ? 5000 : 0;
+    const tier = phraseBonus > 0 ? "exact" : (allDirect ? "direct" : "fuzzy");
+    return { score: phraseBonus + directBonus + tokenScore, tier };
+  }
+
+  function scoreCardMatchDetail(card, query) {
+    const titleEl = card.querySelector('[data-field="title"]');
+    const title = titleEl ? titleEl.textContent : "";
+    const chLabel = (typeof CH_NAMES === "object" && CH_NAMES && CH_NAMES[card.dataset.ch]) ? CH_NAMES[card.dataset.ch] : (card.dataset.ch || "");
+    const meta = chLabel + " " + (card.dataset.pages || "");
+    const brief = card.querySelector('[data-field="brief"]')?.textContent || "";
+    const full = card.textContent || "";
+    return scoreTextMatch(query, { title, meta, brief, full });
+  }
+
+  function scoreCardMatch(card, query) {
+    return scoreCardMatchDetail(card, query).score;
   }
 
   /* ===== Filters, Progress & DOM Sync ===== */
@@ -1150,19 +1204,50 @@ JS_CONTENT = r"""
     });
   }
 
+  const cardHomeAnchors = new WeakMap();
+  let rankedCards = [];
+
+  function restoreSearchOrder() {
+    if (rankedCards.length) {
+      for (const card of rankedCards) {
+        card.querySelectorAll(".search-rank-badge").forEach((b) => b.remove());
+        delete card.dataset.searchTier;
+        const anchor = cardHomeAnchors.get(card);
+        if (anchor && anchor.parentNode) {
+          anchor.parentNode.insertBefore(card, anchor);
+          anchor.remove();
+        }
+        cardHomeAnchors.delete(card);
+      }
+      rankedCards = [];
+    }
+    const resList = document.getElementById("search-results-list");
+    const chRoot = document.getElementById("chapters-root");
+    if (resList) {
+      resList.hidden = true;
+      resList.innerHTML = "";
+    }
+    if (chRoot) chRoot.hidden = false;
+  }
+
   function applyFilters() {
+    restoreSearchOrder();
     const q = (document.getElementById("search-input")?.value || "").trim();
     const clearBtn = document.getElementById("search-clear");
     if (clearBtn) clearBtn.classList.toggle("show", q.length > 0);
     const statusBar = document.getElementById("search-status-bar");
     const statusTxt = document.getElementById("search-status-text");
+    const resList = document.getElementById("search-results-list");
+    const chRoot = document.getElementById("chapters-root");
 
     let totalActive = 0;
     let shown = 0;
+    let directCnt = 0;
+    let fuzzyCnt = 0;
 
-    document.querySelectorAll(".chapter").forEach((sec) => {
-      let secShown = 0;
-      sec.querySelectorAll(".card").forEach((card) => {
+    if (q && resList && chRoot) {
+      const matches = [];
+      document.querySelectorAll(".chapter .card").forEach((card) => {
         if (card.dataset.userHidden === "1") {
           card.style.display = "none";
           return;
@@ -1174,19 +1259,67 @@ JS_CONTENT = r"""
         if (ok && selectedSource !== "all" && src !== selectedSource) ok = false;
         if (ok && filterNote && card.dataset.note !== "1") ok = false;
         if (ok && filterMine && !cardHasMyMarks(card)) ok = false;
-        if (ok && q) {
-          if (scoreCardMatch(card, q) === 0) ok = false;
+        if (!ok) {
+          card.style.display = "none";
+          return;
         }
-        card.style.display = ok ? "" : "none";
-        if (ok) { shown++; secShown++; }
+        const m = scoreCardMatchDetail(card, q);
+        if (m.score > 0) {
+          matches.push({ card, score: m.score, tier: m.tier, origIdx: Number(card.dataset.origIdx || 0) });
+        } else {
+          card.style.display = "none";
+        }
       });
-      const hwWrap = sec.querySelector(".hw-section");
-      if (hwWrap) {
-        const hwVis = Array.from(hwWrap.querySelectorAll(".card")).some((c) => c.style.display !== "none");
-        hwWrap.style.display = hwVis ? "" : "none";
+      matches.sort((a, b) => (b.score - a.score) || (a.origIdx - b.origIdx));
+      chRoot.hidden = true;
+      resList.hidden = false;
+      for (const m of matches) {
+        const card = m.card;
+        const anchor = document.createComment("card-home");
+        if (card.parentNode) card.parentNode.insertBefore(anchor, card);
+        cardHomeAnchors.set(card, anchor);
+        card.style.display = "";
+        card.dataset.searchTier = m.tier;
+        const isDirect = m.tier === "exact" || m.tier === "direct";
+        if (isDirect) directCnt++; else fuzzyCnt++;
+        const tagsWrap = card.querySelector(".card-tags");
+        if (tagsWrap) {
+          const badge = document.createElement("span");
+          badge.className = "search-rank-badge " + (isDirect ? "is-direct" : "is-fuzzy");
+          const chName = (typeof CH_NAMES === "object" && CH_NAMES && CH_NAMES[card.dataset.ch]) ? CH_NAMES[card.dataset.ch].split(" ")[0] : (card.dataset.ch || "");
+          badge.textContent = (chName ? chName + " · " : "") + (isDirect ? "直接匹配" : "模糊相关");
+          tagsWrap.insertBefore(badge, tagsWrap.firstChild);
+        }
+        resList.appendChild(card);
+        rankedCards.push(card);
       }
-      sec.style.display = secShown > 0 ? "" : "none";
-    });
+      shown = matches.length;
+    } else {
+      document.querySelectorAll(".chapter").forEach((sec) => {
+        let secShown = 0;
+        sec.querySelectorAll(".card").forEach((card) => {
+          if (card.dataset.userHidden === "1") {
+            card.style.display = "none";
+            return;
+          }
+          totalActive++;
+          let ok = true;
+          if (selectedTypes.size > 0 && !selectedTypes.has(card.dataset.type)) ok = false;
+          const src = card.dataset.source || "textbook";
+          if (ok && selectedSource !== "all" && src !== selectedSource) ok = false;
+          if (ok && filterNote && card.dataset.note !== "1") ok = false;
+          if (ok && filterMine && !cardHasMyMarks(card)) ok = false;
+          card.style.display = ok ? "" : "none";
+          if (ok) { shown++; secShown++; }
+        });
+        const hwWrap = sec.querySelector(".hw-section");
+        if (hwWrap) {
+          const hwVis = Array.from(hwWrap.querySelectorAll(".card")).some((c) => c.style.display !== "none");
+          hwWrap.style.display = hwVis ? "" : "none";
+        }
+        sec.style.display = secShown > 0 ? "" : "none";
+      });
+    }
 
     const mc = document.getElementById("match-count");
     if (mc) mc.textContent = "显示 " + shown + " / " + totalActive + " 条";
@@ -1199,7 +1332,7 @@ JS_CONTENT = r"""
     if (statusBar && statusTxt) {
       if (q) {
         statusBar.classList.add("show");
-        statusTxt.textContent = "智能模糊搜索「" + q + "」：命中 " + shown + " 条相关考点";
+        statusTxt.textContent = "搜索「" + q + "」：命中 " + shown + " 条（直接匹配 " + directCnt + " 条，模糊相关 " + fuzzyCnt + " 条 · 按匹配度排序）";
       } else {
         statusBar.classList.remove("show");
       }
@@ -1304,12 +1437,18 @@ JS_CONTENT = r"""
     applyHeroCollapsed(!!state.heroCollapsed);
     applyMotionMode(state.motionMode || "enhanced");
 
+    // Restore any reparented search cards before mutating custom cards
+    restoreSearchOrder();
+
     // Mount custom cards
     document.querySelectorAll('.card[data-custom="1"]').forEach((c) => c.remove());
     (state.customCards || []).forEach((c) => {
       const ch = document.getElementById(c.ch);
       const list = ch ? ch.querySelector(".card-list") : null;
       if (list) list.appendChild(buildCustomCardElement(c));
+    });
+    document.querySelectorAll(".card").forEach((card, idx) => {
+      card.dataset.origIdx = String(idx);
     });
 
     // Apply edits, done, star, memo, hidden
@@ -2201,20 +2340,31 @@ JS_CONTENT = r"""
     if (!listEl) return;
     const wrongSet = new Set(state.wrongQs || []);
     const favSet = new Set(state.favQs || []);
-    const qLower = qdirQuery.trim().toLowerCase();
+    const qTrim = qdirQuery.trim();
     const all = getAllQuestionsFlat();
-    const filtered = all.filter((q) => {
-      if (qdirMode === "wrong" && !wrongSet.has(q.id)) return false;
-      if (qdirMode === "fav" && !favSet.has(q.id)) return false;
-      if (qdirScope === "mock_all" && !q.mockId) return false;
-      if (qdirScope !== "all" && qdirScope !== "mock_all" && q.chId !== qdirScope) return false;
-      if (qdirType !== "all" && getQuestionKind(q) !== qdirType) return false;
-      if (qLower) {
-        const hay = (q.q + " " + (q.src || "") + " " + (q.opts || []).join(" ")).toLowerCase();
-        if (!hay.includes(qLower)) return false;
+    const ranked = [];
+    all.forEach((q, origIdx) => {
+      if (qdirMode === "wrong" && !wrongSet.has(q.id)) return;
+      if (qdirMode === "fav" && !favSet.has(q.id)) return;
+      if (qdirScope === "mock_all" && !q.mockId) return;
+      if (qdirScope !== "all" && qdirScope !== "mock_all" && q.chId !== qdirScope) return;
+      if (qdirType !== "all" && getQuestionKind(q) !== qdirType) return;
+      if (qTrim) {
+        const scopeLabel = q.mockId ? (MOCK_EXAMS[q.mockId]?.title || "自测卷") : (CH_NAMES[q.chId] || q.chId || "");
+        const m = scoreTextMatch(qTrim, {
+          title: q.q || "",
+          meta: (q.src || "") + " " + scopeLabel,
+          brief: (q.opts || []).join(" "),
+          full: (q.q || "") + " " + (q.opts || []).join(" ") + " " + (q.exp || "")
+        });
+        if (m.score === 0) return;
+        ranked.push({ q, score: m.score, tier: m.tier, origIdx });
+      } else {
+        ranked.push({ q, score: 1, tier: "all", origIdx });
       }
-      return true;
     });
+    if (qTrim) ranked.sort((a, b) => (b.score - a.score) || (a.origIdx - b.origIdx));
+    const filtered = ranked.map((r) => r.q);
     if (cntEl) cntEl.textContent = filtered.length + " / " + all.length + " 题";
     updateWrongBadge();
     updateFavBadge();
@@ -2457,43 +2607,62 @@ JS_CONTENT = r"""
     renderQuizStage();
   }
 
-  /* ===== 3D Flip Flashcards Engine + Deck Nav Transitions & Mastery Overview (v2.6.0) ===== */
+  /* ===== 3D Flip Flashcards Engine + Dual-Layer Peel-Away Deck & Mastery Overview (v2.7.0) ===== */
   let fcList = [];
   let fcIdx = 0;
   let fcDragAnim = null;
   let fcNavAnim = null;
+  let fcGhostAnim = null;
   let fcNavToken = 0;
   let fcOvFilter = "all";
   let fcOvQuery = "";
   const FC_RING_CIRC = 150.8;
 
-  function buildFcNavKeyframes(dir, wasFlipped, enhanced) {
+  function buildFcDeckTransition(dir, enhanced) {
     if (!enhanced) {
+      const shift = dir >= 0 ? 10 : -10;
       return {
-        exitFrames: null,
-        enterFrames: [{ opacity: 0.45 }, { opacity: 1 }],
-        exitMs: 0,
-        enterMs: 140
+        useGhost: false,
+        ghostOnTop: false,
+        duration: 165,
+        ghostFrames: null,
+        cardFrames: [
+          { transform: "translate3d(" + shift + "px, 0px, 0px)", opacity: 0.48 },
+          { transform: "translate3d(0px, 0px, 0px)", opacity: 1 }
+        ]
       };
     }
-    const sign = dir >= 0 ? 1 : -1;
-    const flipTail = wasFlipped ? " rotateY(180deg)" : "";
-    const exitX = sign * -78;
-    const exitRot = sign * -4.5;
-    const enterX = sign * 62;
-    const enterRot = sign * 3;
-    // Keep translate3d/rotateZ BEFORE rotateY so screen-space throw direction is never inverted
+    if (dir >= 0) {
+      // Next: peel current top card off to left while next card rises underneath in parallel
+      return {
+        useGhost: true,
+        ghostOnTop: true,
+        duration: 360,
+        ghostFrames: [
+          { offset: 0, transform: "translate3d(0px, 0px, 0px) rotateZ(0deg) scale(1)", opacity: 1 },
+          { offset: 0.26, transform: "translate3d(-16%, -12px, 0px) rotateZ(-3.2deg) scale(1.015)", opacity: 1 },
+          { offset: 1, transform: "translate3d(-112%, 22px, 0px) rotateZ(-13deg) scale(0.95)", opacity: 0 }
+        ],
+        cardFrames: [
+          { offset: 0, transform: "translate3d(0px, 12px, 0px) scale(0.955)", opacity: 0.72 },
+          { offset: 1, transform: "translate3d(0px, 0px, 0px) scale(1)", opacity: 1 }
+        ]
+      };
+    }
+    // Prev: glide previous card back onto deck top from left while outgoing card sinks underneath
     return {
-      exitFrames: [
-        { transform: "translate3d(0px, 0px, 0px) rotateZ(0deg)" + flipTail + " scale(1)", opacity: 1 },
-        { transform: "translate3d(" + exitX + "px, 10px, -40px) rotateZ(" + exitRot + "deg)" + flipTail + " scale(0.93)", opacity: 0 }
+      useGhost: true,
+      ghostOnTop: false,
+      duration: 360,
+      ghostFrames: [
+        { offset: 0, transform: "translate3d(0px, 0px, 0px) scale(1)", opacity: 0.95 },
+        { offset: 1, transform: "translate3d(0px, 14px, 0px) scale(0.945)", opacity: 0 }
       ],
-      enterFrames: [
-        { transform: "translate3d(" + enterX + "px, 16px, -30px) rotateZ(" + enterRot + "deg) scale(0.94)", opacity: 0 },
-        { transform: "translate3d(0px, 0px, 0px) rotateZ(0deg) scale(1)", opacity: 1 }
-      ],
-      exitMs: 165,
-      enterMs: 300
+      cardFrames: [
+        { offset: 0, transform: "translate3d(-108%, 18px, 0px) rotateZ(-11deg) scale(0.96)", opacity: 0.15 },
+        { offset: 0.68, transform: "translate3d(-3%, -3px, 0px) rotateZ(-0.6deg) scale(1.006)", opacity: 1 },
+        { offset: 1, transform: "translate3d(0px, 0px, 0px) rotateZ(0deg) scale(1)", opacity: 1 }
+      ]
     };
   }
 
@@ -2517,9 +2686,19 @@ JS_CONTENT = r"""
       fcNavAnim = null;
       try { a.cancel(); } catch (e) {}
     }
+    if (fcGhostAnim) {
+      const g = fcGhostAnim;
+      fcGhostAnim = null;
+      try { g.cancel(); } catch (e) {}
+    }
+    const ghostLayer = document.getElementById("fc-ghost-layer");
+    if (ghostLayer) {
+      ghostLayer.classList.remove("is-under");
+      ghostLayer.innerHTML = "";
+    }
     const cardEl = document.getElementById("fc-card");
     if (cardEl) {
-      cardEl.classList.remove("is-settling");
+      cardEl.classList.remove("is-settling", "is-returning");
       cardEl.style.transform = "";
       cardEl.style.opacity = "";
     }
@@ -2545,6 +2724,9 @@ JS_CONTENT = r"""
     const targetIdx = ((nextIdx % fcList.length) + fcList.length) % fcList.length;
     const cardEl = document.getElementById("fc-card");
     const sceneEl = document.getElementById("fc-scene");
+    const ghostLayer = document.getElementById("fc-ghost-layer");
+    const frontEl = document.getElementById("fc-front");
+    const backEl = document.getElementById("fc-back");
     if (!cardEl || typeof cardEl.animate !== "function") {
       fcIdx = targetIdx;
       renderFlashcard();
@@ -2554,62 +2736,74 @@ JS_CONTENT = r"""
     cancelFcNavAnim();
     const token = fcNavToken;
     const wasFlipped = cardEl.classList.contains("is-flipped");
+    const ghostHtml = wasFlipped ? (backEl ? backEl.innerHTML : "") : (frontEl ? frontEl.innerHTML : "");
     const enhanced = isEnhancedMotion();
-    const kf = buildFcNavKeyframes(dir, wasFlipped, enhanced);
+    const cfg = buildFcDeckTransition(dir, enhanced);
 
-    const runEnter = () => {
+    let ghostEl = null;
+    if (cfg.useGhost && ghostLayer && ghostHtml) {
+      ghostEl = document.createElement("div");
+      ghostEl.className = "fc-ghost-card " + (wasFlipped ? "is-back-face" : "is-front-face");
+      ghostEl.innerHTML = ghostHtml;
+      ghostLayer.classList.toggle("is-under", !cfg.ghostOnTop);
+      ghostLayer.innerHTML = "";
+      ghostLayer.appendChild(ghostEl);
+    }
+
+    fcIdx = targetIdx;
+    cardEl.classList.add("is-settling");
+    if (cfg.useGhost && !cfg.ghostOnTop) cardEl.classList.add("is-returning");
+    renderFlashcard();
+    void cardEl.offsetWidth;
+
+    if (sceneEl && enhanced) {
+      sceneEl.classList.add("is-deck-shift");
+      setTimeout(() => sceneEl.classList.remove("is-deck-shift"), 320);
+    }
+
+    const cardAnim = cardEl.animate(cfg.cardFrames, {
+      duration: cfg.duration,
+      easing: enhanced ? "cubic-bezier(0.22, 1, 0.36, 1)" : "cubic-bezier(0.22, 1, 0.36, 1)",
+      fill: "forwards"
+    });
+    fcNavAnim = cardAnim;
+
+    const finishAll = () => {
       if (token !== fcNavToken) return;
-      fcIdx = targetIdx;
-      cardEl.classList.add("is-settling");
-      renderFlashcard();
-      void cardEl.offsetWidth;
-      cardEl.classList.remove("is-settling");
-      if (sceneEl && enhanced) {
-        sceneEl.classList.add("is-deck-shift");
-        setTimeout(() => sceneEl.classList.remove("is-deck-shift"), 260);
+      fcNavAnim = null;
+      fcGhostAnim = null;
+      try { cardAnim.cancel(); } catch (e) {}
+      if (ghostLayer) {
+        ghostLayer.classList.remove("is-under");
+        ghostLayer.innerHTML = "";
       }
-      const enterAnim = cardEl.animate(kf.enterFrames, {
-        duration: kf.enterMs,
-        easing: enhanced ? "cubic-bezier(0.22, 1.08, 0.36, 1)" : "cubic-bezier(0.22, 1, 0.36, 1)"
-      });
-      fcNavAnim = enterAnim;
-      const clean = () => {
-        if (fcNavAnim !== enterAnim) return;
-        fcNavAnim = null;
-        cardEl.style.transform = "";
-        cardEl.style.opacity = "";
-      };
-      enterAnim.onfinish = clean;
-      enterAnim.oncancel = clean;
+      cardEl.classList.remove("is-settling", "is-returning");
+      cardEl.style.transform = "";
+      cardEl.style.opacity = "";
     };
 
-    if (enhanced && kf.exitFrames) {
-      cardEl.classList.add("is-settling");
-      const exitAnim = cardEl.animate(kf.exitFrames, {
-        duration: kf.exitMs,
-        easing: "cubic-bezier(0.4, 0, 1, 1)",
+    if (ghostEl && typeof ghostEl.animate === "function") {
+      const gAnim = ghostEl.animate(cfg.ghostFrames, {
+        duration: cfg.duration,
+        easing: "cubic-bezier(0.22, 0.88, 0.34, 1)",
         fill: "forwards"
       });
-      fcNavAnim = exitAnim;
-      exitAnim.onfinish = () => {
-        if (fcNavAnim !== exitAnim || token !== fcNavToken) return;
+      fcGhostAnim = gAnim;
+      gAnim.onfinish = finishAll;
+      gAnim.oncancel = () => {
+        if (fcGhostAnim === gAnim) fcGhostAnim = null;
+      };
+    }
+
+    cardAnim.onfinish = finishAll;
+    cardAnim.oncancel = () => {
+      if (fcNavAnim === cardAnim) {
         fcNavAnim = null;
-        try { exitAnim.cancel(); } catch (e) {}
+        cardEl.classList.remove("is-settling", "is-returning");
         cardEl.style.transform = "";
         cardEl.style.opacity = "";
-        runEnter();
-      };
-      exitAnim.oncancel = () => {
-        if (fcNavAnim === exitAnim) {
-          fcNavAnim = null;
-          cardEl.classList.remove("is-settling");
-          cardEl.style.transform = "";
-          cardEl.style.opacity = "";
-        }
-      };
-    } else {
-      runEnter();
-    }
+      }
+    };
   }
 
   function renderFlashcardOverview() {
@@ -2619,14 +2813,12 @@ JS_CONTENT = r"""
     const stTotal = document.getElementById("fc-stat-total");
     const stDone = document.getElementById("fc-stat-done");
     const stLeft = document.getElementById("fc-stat-left");
-    const progFill = document.getElementById("fc-prog-fill");
     const nextUndoneBtn = document.getElementById("fc-next-undone-btn");
     if (ringFg) ringFg.style.strokeDashoffset = (FC_RING_CIRC * (1 - stats.pct / 100)).toFixed(2);
     if (ringPct) ringPct.textContent = stats.pct + "%";
     if (stTotal) stTotal.textContent = "本组 " + stats.total + " 张";
     if (stDone) stDone.textContent = "✅ 已标熟 " + stats.done;
     if (stLeft) stLeft.textContent = "⏳ 剩余 " + stats.left;
-    if (progFill) progFill.style.width = stats.pct + "%";
     if (nextUndoneBtn) nextUndoneBtn.disabled = stats.left === 0;
 
     const heat = document.getElementById("fc-heatmap");
@@ -2644,7 +2836,7 @@ JS_CONTENT = r"""
     const listEl = document.getElementById("fc-ov-list");
     const cntEl = document.getElementById("fc-ov-count");
     if (!listEl) return;
-    const qLower = fcOvQuery.trim().toLowerCase();
+    const qTrim = fcOvQuery.trim();
     const items = [];
     fcList.forEach((c, idx) => {
       const id = c.dataset.id;
@@ -2653,27 +2845,45 @@ JS_CONTENT = r"""
       if (fcOvFilter === "done" && !isDone) return;
       const chTitle = CH_NAMES[c.dataset.ch] || c.dataset.ch || "";
       const title = (c.querySelector('[data-field="title"]')?.textContent || "").trim();
-      if (qLower && !(title + " " + chTitle).toLowerCase().includes(qLower)) return;
-      items.push({ idx, id, chTitle, title, isDone, isCur: idx === fcIdx });
+      let score = 1;
+      let tier = "all";
+      if (qTrim) {
+        const m = scoreTextMatch(qTrim, {
+          title,
+          meta: chTitle + " " + (c.dataset.pages || ""),
+          brief: c.querySelector('[data-field="brief"]')?.textContent || "",
+          full: c.textContent || ""
+        });
+        if (m.score === 0) return;
+        score = m.score;
+        tier = m.tier;
+      }
+      items.push({ idx, id, chTitle, title, isDone, isCur: idx === fcIdx, score, tier });
     });
+    if (qTrim) items.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
     if (cntEl) cntEl.textContent = items.length + " / " + fcList.length;
     if (!items.length) {
       listEl.innerHTML = '<div class="qdir-empty" style="grid-column:1/-1;padding:18px 10px;">' + (fcOvFilter === "undone" && stats.left === 0 ? "🎉 本组闪卡已全部标熟！" : "当前筛选下暂无闪卡。") + '</div>';
       return;
     }
-    listEl.innerHTML = items.map((it) =>
-      '<div class="fc-ov-item' + (it.isDone ? ' done' : '') + (it.isCur ? ' current' : '') + '">' +
+    listEl.innerHTML = items.map((it) => {
+      const tierBadge = qTrim
+        ? '<span class="fc-ov-tier ' + (it.tier === "fuzzy" ? "is-fuzzy" : "is-direct") + '">' + (it.tier === "fuzzy" ? "相关" : "直接") + '</span>'
+        : "";
+      return '<div class="fc-ov-item' + (it.isDone ? ' done' : '') + (it.isCur ? ' current' : '') + '">' +
         '<button type="button" class="fc-ov-jump" data-fc-ov-jump="' + it.idx + '">' +
-          '<span class="fc-ov-meta"><span>#' + (it.idx + 1) + '</span><span>' + escapeHtml(it.chTitle) + '</span></span>' +
+          '<span class="fc-ov-meta"><span>#' + (it.idx + 1) + '</span><span>' + escapeHtml(it.chTitle) + '</span>' + tierBadge + '</span>' +
           '<span class="fc-ov-title">' + escapeHtml(it.title) + '</span>' +
         '</button>' +
         '<button type="button" class="fc-ov-toggle' + (it.isDone ? ' is-done' : '') + '" data-fc-ov-master="' + escapeHtml(it.id) + '">' + (it.isDone ? '✓ 已熟' : '标熟') + '</button>' +
-      '</div>'
-    ).join("");
+      '</div>';
+    }).join("");
   }
 
   function buildFlashcards(scope) {
-    const all = Array.from(document.querySelectorAll(".card")).filter((c) => c.dataset.userHidden !== "1");
+    const all = Array.from(document.querySelectorAll(".card"))
+      .filter((c) => c.dataset.userHidden !== "1")
+      .sort((a, b) => Number(a.dataset.origIdx || 99999) - Number(b.dataset.origIdx || 99999));
     if (scope === "all") fcList = all;
     else if (scope === "undone") fcList = all.filter((c) => !state.done[c.dataset.id]);
     else if (scope === "starred") fcList = all.filter((c) => !!state.starred[c.dataset.id]);
@@ -2715,9 +2925,11 @@ JS_CONTENT = r"""
       '<span class="fc-hint">' + (isEnhancedMotion() ? '点击或按住左右滑动翻面 · 按 Space 翻转' : '点击卡片任意位置或按 Space 翻面') + '</span>';
     back.innerHTML =
       '<span class="fc-corner">背面 · 速背要点</span>' +
-      '<div class="fc-meta" style="justify-content:flex-start;margin-top:10px;"><strong>' + escapeHtml(title) + '</strong></div>' +
-      '<div class="fc-back-body">' + brief + '</div>' +
-      (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
+      '<div class="fc-meta" style="justify-content:flex-start;margin-top:2px;"><strong>' + escapeHtml(title) + '</strong></div>' +
+      '<div class="fc-back-scroll">' +
+        '<div class="fc-back-body">' + brief + '</div>' +
+        (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
+      '</div>' +
       '<div class="fc-back-foot">' + (isEnhancedMotion() ? '再次点击或按住左右滑动翻回正面' : '再次点击卡片翻回正面') + '</div>';
     renderFlashcardOverview();
   }
@@ -2984,6 +3196,7 @@ JS_CONTENT = r"""
     sidebar?.querySelectorAll(".nav-link").forEach((a) => {
       a.addEventListener("click", () => {
         if (activeView !== "study") switchView("study");
+        if ((document.getElementById("search-input")?.value || "").trim()) setSearchQuery("");
         if (a.getAttribute("href") === "#memory-hub" && hubEl && hubEl.classList.contains("collapsed")) {
           hubEl.classList.remove("collapsed");
           if (hubTog) hubTog.textContent = "收起速查总舱 ▲";
@@ -4606,7 +4819,10 @@ JS_CONTENT = r"""
       e.target.value = "";
     });
     document.getElementById("export-html-btn")?.addEventListener("click", () => {
+      const hadRanked = rankedCards.length > 0;
+      if (hadRanked) restoreSearchOrder();
       const clone = document.documentElement.cloneNode(true);
+      if (hadRanked) applyFilters();
       const emb = clone.querySelector("#embedded-user-state");
       if (emb) emb.textContent = JSON.stringify(state);
       clone.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
