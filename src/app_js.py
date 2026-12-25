@@ -65,7 +65,9 @@ JS_CONTENT = r"""
     quizScores: {},
     wrongQs: [],
     favQs: [],
-    recentSearches: []
+    recentSearches: [],
+    briefReciteMode: "off",
+    fullPrefs: { summary: false, mindmap: false, openMindmapChs: [] }
   };
 
   let state = Object.assign({}, DEFAULT_STATE);
@@ -97,6 +99,16 @@ JS_CONTENT = r"""
       state.wrongQs = Array.isArray(state.wrongQs) ? state.wrongQs : [];
       state.favQs = Array.isArray(state.favQs) ? state.favQs : [];
       state.recentSearches = Array.isArray(state.recentSearches) ? state.recentSearches.filter((x) => typeof x === "string" && x.trim()).slice(0, 8) : [];
+      if (!["off", "mask", "blind"].includes(state.briefReciteMode)) state.briefReciteMode = "off";
+      if (!state.fullPrefs || typeof state.fullPrefs !== "object") {
+        state.fullPrefs = { summary: false, mindmap: false, openMindmapChs: [] };
+      } else {
+        state.fullPrefs = {
+          summary: !!state.fullPrefs.summary,
+          mindmap: !!state.fullPrefs.mindmap,
+          openMindmapChs: Array.isArray(state.fullPrefs.openMindmapChs) ? state.fullPrefs.openMindmapChs.filter((x) => typeof x === "string") : []
+        };
+      }
       state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
       if (!Array.isArray(state.hubPosRows)) state.hubPosRows = null;
       if (!Array.isArray(state.timelineItems)) state.timelineItems = null;
@@ -588,8 +600,181 @@ JS_CONTENT = r"""
     document.querySelectorAll(".card").forEach(syncCardPeekBtn);
   }
 
+  let currentReadingMode = "brief";
+  let currentReciteMode = "off";
+  let reciteBtnAnim = null;
+  let reciteTextAnim = null;
+  let syncGlobalMindmapBtn = () => {};
+
+  function nextReciteMode(mode) {
+    if (mode === "off") return "mask";
+    if (mode === "mask") return "blind";
+    return "off";
+  }
+
+  function resolveReadingModeTransition(fromMode, toMode, snap) {
+    const s = snap || {};
+    const curFull = s.fullPrefs || { summary: false, mindmap: false, openMindmapChs: [] };
+    const curBriefRecite = ["off", "mask", "blind"].includes(s.briefReciteMode) ? s.briefReciteMode : "off";
+    if (fromMode === toMode) {
+      return {
+        nextSummary: !!s.curSummary,
+        nextMindmapAll: !!s.curMindmapAll,
+        nextOpenMindmapChs: Array.isArray(s.curOpenMindmapChs) ? s.curOpenMindmapChs.slice() : [],
+        nextReciteMode: s.curReciteMode || "off",
+        updatedFullPrefs: { summary: !!curFull.summary, mindmap: !!curFull.mindmap, openMindmapChs: Array.isArray(curFull.openMindmapChs) ? curFull.openMindmapChs.slice() : [] },
+        updatedBriefReciteMode: curBriefRecite
+      };
+    }
+    if (toMode === "full") {
+      // brief -> full: save brief recite choice, clear overlay, restore fullPrefs
+      const savedBrief = ["off", "mask", "blind"].includes(s.curReciteMode) ? s.curReciteMode : curBriefRecite;
+      return {
+        nextSummary: !!curFull.summary,
+        nextMindmapAll: !!curFull.mindmap,
+        nextOpenMindmapChs: Array.isArray(curFull.openMindmapChs) ? curFull.openMindmapChs.slice() : [],
+        nextReciteMode: "off",
+        updatedFullPrefs: { summary: !!curFull.summary, mindmap: !!curFull.mindmap, openMindmapChs: Array.isArray(curFull.openMindmapChs) ? curFull.openMindmapChs.slice() : [] },
+        updatedBriefReciteMode: savedBrief
+      };
+    }
+    // full -> brief: snapshot full summary/mindmap, collapse them in brief, restore briefReciteMode
+    const nextFull = {
+      summary: !!s.curSummary,
+      mindmap: !!s.curMindmapAll,
+      openMindmapChs: Array.isArray(s.curOpenMindmapChs) ? s.curOpenMindmapChs.slice() : []
+    };
+    return {
+      nextSummary: false,
+      nextMindmapAll: false,
+      nextOpenMindmapChs: [],
+      nextReciteMode: curBriefRecite,
+      updatedFullPrefs: nextFull,
+      updatedBriefReciteMode: curBriefRecite
+    };
+  }
+
+  function applyGlobalSummary(on) {
+    const show = !!on;
+    document.body.classList.toggle("show-summaries", show);
+    const btn = document.getElementById("summary-toggle-btn");
+    if (btn) btn.classList.toggle("active", show);
+  }
+
+  function applyGlobalMindmaps(allOpen, openChIds) {
+    const openSet = new Set(Array.isArray(openChIds) ? openChIds : []);
+    document.querySelectorAll(".mindmap-box").forEach((box) => {
+      const chId = box.closest(".chapter")?.id || "";
+      const shouldOpen = !!allOpen || (chId && openSet.has(chId));
+      box.classList.toggle("collapsed", !shouldOpen);
+      const tb = box.querySelector(".mm-toggle-btn");
+      if (tb) tb.textContent = shouldOpen ? "收起导图 ▲" : "展开导图 ▼";
+    });
+    syncGlobalMindmapBtn();
+  }
+
+  function getOpenMindmapSnapshot() {
+    const boxes = Array.from(document.querySelectorAll(".mindmap-box"));
+    const openChs = [];
+    boxes.forEach((box) => {
+      if (!box.classList.contains("collapsed")) {
+        const chId = box.closest(".chapter")?.id || "";
+        if (chId) openChs.push(chId);
+      }
+    });
+    const allOpen = boxes.length > 0 && openChs.length === boxes.length;
+    return { allOpen, openChs };
+  }
+
+  function captureFullPrefsFromDOM() {
+    const mm = getOpenMindmapSnapshot();
+    state.fullPrefs = {
+      summary: document.body.classList.contains("show-summaries"),
+      mindmap: mm.allOpen,
+      openMindmapChs: mm.openChs
+    };
+  }
+
+  function applyReciteMode(mode, opts) {
+    const m = ["off", "mask", "blind"].includes(mode) ? mode : "off";
+    const changed = m !== currentReciteMode;
+    currentReciteMode = m;
+    const isMask = m === "mask";
+    const isBlind = m === "blind";
+
+    document.body.classList.toggle("mode-mask", isMask);
+    if (!isMask) document.querySelectorAll(".revealed").forEach((el) => el.classList.remove("revealed"));
+    if (isBlind !== globalBlind) {
+      globalBlind = isBlind;
+      document.querySelectorAll(".card").forEach((card) => applyInPlaceBlind(card, isBlind));
+    }
+
+    const btn = document.getElementById("recite-mode-btn");
+    const iconEl = document.getElementById("rc-icon");
+    const labelEl = document.getElementById("rc-label");
+    const meta = m === "mask"
+      ? { icon: "🙈", label: "挖空", aria: "背诵遮罩：挖空（点击切至盲背）", toast: "已切换至 🙈 挖空模式（点击遮块逐个揭晓）" }
+      : (m === "blind"
+        ? { icon: "👁", label: "盲背", aria: "背诵遮罩：盲背（点击关闭）", toast: "已切换至 👁 盲背模式（原位遮盖，点击条目逐条核对）" }
+        : { icon: "👀", label: "背诵：关", aria: "背诵遮罩：关闭（点击切换挖空/盲背）", toast: "已关闭背诵遮罩" });
+
+    if (btn) {
+      btn.dataset.recite = m;
+      btn.classList.toggle("active", m !== "off");
+      btn.setAttribute("aria-label", meta.aria);
+      btn.querySelectorAll(".rc-dot").forEach((d) => d.classList.toggle("active", d.dataset.dot === m));
+    }
+    if (iconEl) iconEl.textContent = meta.icon;
+    if (labelEl) labelEl.textContent = meta.label;
+
+    if (opts && opts.animate && changed && isEnhancedMotion() && btn && typeof btn.animate === "function") {
+      if (reciteBtnAnim) { try { reciteBtnAnim.cancel(); } catch (e) {} }
+      reciteBtnAnim = btn.animate(
+        [
+          { transform: "scale(0.92)" },
+          { transform: "scale(1.06)" },
+          { transform: "scale(1)" }
+        ],
+        { duration: 280, easing: "cubic-bezier(0.22, 1.15, 0.36, 1)" }
+      );
+      if (labelEl && typeof labelEl.animate === "function") {
+        if (reciteTextAnim) { try { reciteTextAnim.cancel(); } catch (e) {} }
+        reciteTextAnim = labelEl.animate(
+          [
+            { opacity: 0, transform: "translateY(5px)" },
+            { opacity: 1, transform: "translateY(0)" }
+          ],
+          { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+      }
+    }
+
+    if (opts && opts.persist && currentReadingMode === "brief") {
+      state.briefReciteMode = m;
+      safeSaveState();
+    }
+    if (opts && opts.toast && changed) {
+      showToast(meta.toast);
+    }
+  }
+
   function setGlobalReadingMode(mode) {
-    const isFull = mode === "full";
+    const nextMode = mode === "full" ? "full" : "brief";
+    if (nextMode === currentReadingMode) return;
+    const mm = getOpenMindmapSnapshot();
+    const trans = resolveReadingModeTransition(currentReadingMode, nextMode, {
+      curSummary: document.body.classList.contains("show-summaries"),
+      curMindmapAll: mm.allOpen,
+      curOpenMindmapChs: mm.openChs,
+      curReciteMode: currentReciteMode,
+      fullPrefs: state.fullPrefs,
+      briefReciteMode: state.briefReciteMode
+    });
+    state.fullPrefs = trans.updatedFullPrefs;
+    state.briefReciteMode = trans.updatedBriefReciteMode;
+    currentReadingMode = nextMode;
+
+    const isFull = nextMode === "full";
     document.body.classList.toggle("mode-full", isFull);
     document.body.classList.toggle("mode-brief", !isFull);
     const briefBtn = document.getElementById("mode-brief-btn");
@@ -599,8 +784,15 @@ JS_CONTENT = r"""
     document.querySelectorAll(".card").forEach((card) => {
       card.classList.remove("force-open", "force-close");
       syncCardPeekBtn(card);
-      if (card.classList.contains("is-blind")) applyInPlaceBlind(card, true);
     });
+
+    applyGlobalSummary(trans.nextSummary);
+    applyGlobalMindmaps(trans.nextMindmapAll, trans.nextOpenMindmapChs);
+    applyReciteMode(trans.nextReciteMode, { animate: true, persist: false, toast: false });
+    if (globalBlind) {
+      document.querySelectorAll(".card").forEach((card) => applyInPlaceBlind(card, true));
+    }
+    safeSaveState();
   }
 
   /* ===== In-Place Zero-Shift Blind Recall Engine (Issue #5) ===== */
@@ -3217,7 +3409,7 @@ JS_CONTENT = r"""
     const hubEl = document.getElementById("memory-hub");
     const hubTog = document.getElementById("hub-toggle");
     if (hubEl && hubTog) { hubEl.classList.add("collapsed"); hubTog.textContent = "展开速查总舱 ▼"; }
-    function syncGlobalMindmapBtn() {
+    syncGlobalMindmapBtn = function() {
       const btn = document.getElementById("mindmap-toggle-btn");
       if (!btn) return;
       const boxes = Array.from(document.querySelectorAll(".mindmap-box"));
@@ -3225,13 +3417,14 @@ JS_CONTENT = r"""
       btn.classList.toggle("active", allOpen);
       btn.textContent = allOpen ? "🧠 收起导图" : "🧠 展开导图";
       btn.title = allOpen ? "一键收起全部章节导图" : "一键展开全部章节导图";
-    }
+    };
     document.querySelectorAll(".mindmap-box").forEach((box) => {
       box.classList.add("collapsed");
       const b = box.querySelector(".mm-toggle-btn");
       if (b) b.textContent = "展开导图 ▼";
     });
     syncGlobalMindmapBtn();
+    applyReciteMode(state.briefReciteMode || "off", { animate: false, persist: false, toast: false });
 
     // Topbar compact toggle (with mobile GPU reflow fix per skill.md §6)
     const topbar = document.getElementById("topbar");
@@ -3511,23 +3704,19 @@ JS_CONTENT = r"""
     });
     document.querySelector(".sidebar-scroll")?.addEventListener("scroll", hideNavTooltip, { passive: true });
 
-    // Reading mode & study toolbar buttons
+    // Reading mode & study toolbar buttons (v2.9.0 merged 3-state recite + per-mode memory)
     document.getElementById("mode-brief-btn")?.addEventListener("click", () => setGlobalReadingMode("brief"));
     document.getElementById("mode-full-btn")?.addEventListener("click", () => setGlobalReadingMode("full"));
-    document.getElementById("mask-btn")?.addEventListener("click", (e) => {
-      const on = document.body.classList.toggle("mode-mask");
-      e.currentTarget.classList.toggle("active", on);
-      if (!on) document.querySelectorAll(".revealed").forEach((el) => el.classList.remove("revealed"));
+    document.getElementById("recite-mode-btn")?.addEventListener("click", () => {
+      applyReciteMode(nextReciteMode(currentReciteMode), { animate: true, persist: true, toast: true });
     });
-    document.getElementById("blind-btn")?.addEventListener("click", (e) => {
-      globalBlind = !globalBlind;
-      e.currentTarget.classList.toggle("active", globalBlind);
-      document.querySelectorAll(".card").forEach((card) => applyInPlaceBlind(card, globalBlind));
-      showToast(globalBlind ? "已开启全页原位盲背（点击任意条目逐条核对）" : "已退出全页盲背");
-    });
-    document.getElementById("summary-toggle-btn")?.addEventListener("click", (e) => {
-      const on = document.body.classList.toggle("show-summaries");
-      e.currentTarget.classList.toggle("active", on);
+    document.getElementById("summary-toggle-btn")?.addEventListener("click", () => {
+      const on = !document.body.classList.contains("show-summaries");
+      applyGlobalSummary(on);
+      if (currentReadingMode === "full") {
+        captureFullPrefsFromDOM();
+        safeSaveState();
+      }
     });
     // Hero collapsible guide + interactive micro-demos (v2.4.0)
     document.getElementById("hero-toggle-btn")?.addEventListener("click", () => {
@@ -3666,6 +3855,10 @@ JS_CONTENT = r"""
         if (b) b.textContent = anyCollapsed ? "收起导图 ▲" : "展开导图 ▼";
       });
       syncGlobalMindmapBtn();
+      if (currentReadingMode === "full") {
+        captureFullPrefsFromDOM();
+        safeSaveState();
+      }
     });
     let allCollapsed = false;
     document.getElementById("collapse-all-btn")?.addEventListener("click", (e) => {
@@ -4275,6 +4468,10 @@ JS_CONTENT = r"""
           mmTog.textContent = col ? "展开导图 ▼" : "收起导图 ▲";
         });
         syncGlobalMindmapBtn();
+        if (currentReadingMode === "full") {
+          captureFullPrefsFromDOM();
+          safeSaveState();
+        }
         return;
       }
       const mmExpAll = e.target.closest(".mm-expand-all-btn");
@@ -5289,6 +5486,14 @@ JS_CONTENT = r"""
       state.favQs = Array.from(new Set([].concat(state.favQs || [], parsed.favQs || [])));
       if (Array.isArray(parsed.recentSearches)) {
         state.recentSearches = Array.from(new Set([].concat(state.recentSearches || [], parsed.recentSearches))).filter((x) => typeof x === "string" && x.trim()).slice(0, 8);
+      }
+      if (["off", "mask", "blind"].includes(parsed.briefReciteMode)) state.briefReciteMode = parsed.briefReciteMode;
+      if (parsed.fullPrefs && typeof parsed.fullPrefs === "object") {
+        state.fullPrefs = {
+          summary: !!parsed.fullPrefs.summary,
+          mindmap: !!parsed.fullPrefs.mindmap,
+          openMindmapChs: Array.isArray(parsed.fullPrefs.openMindmapChs) ? parsed.fullPrefs.openMindmapChs.filter((x) => typeof x === "string") : []
+        };
       }
       const ids = new Set((state.customCards || []).map((c) => c.id));
       (parsed.customCards || []).forEach((c) => {

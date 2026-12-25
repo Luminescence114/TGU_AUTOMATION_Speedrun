@@ -1219,6 +1219,67 @@ html[data-mode="dark"] mark.search-hl.is-fuzzy {
   background: color-mix(in srgb, var(--warn) 22%, transparent);
   color: var(--warn);
 }
+/* 3-State Recite Cycle Button (关闭 → 挖空 → 盲背) (v2.9.0) */
+.recite-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 108px;
+  justify-content: center;
+}
+html[data-motion="enhanced"] .recite-cycle-btn {
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.2s ease, box-shadow 0.22s ease;
+}
+.recite-cycle-btn[data-recite="mask"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.recite-cycle-btn[data-recite="blind"] {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 16%, transparent);
+}
+.rc-icon {
+  display: inline-block;
+  line-height: 1;
+}
+.rc-label {
+  display: inline-block;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rc-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 1px;
+}
+.rc-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--border-strong);
+  opacity: 0.65;
+}
+html[data-motion="enhanced"] .rc-dot {
+  transition: width 0.24s cubic-bezier(0.22, 1.15, 0.36, 1), background-color 0.2s ease, opacity 0.2s ease;
+}
+.rc-dot.active {
+  width: 11px;
+  opacity: 1;
+  background: var(--muted);
+}
+.recite-cycle-btn[data-recite="mask"] .rc-dot.active { background: var(--accent); }
+.recite-cycle-btn[data-recite="blind"] .rc-dot.active { background: var(--warn); }
+html[data-motion="enhanced"] .kw,
+html[data-motion="enhanced"] .u-cloze,
+html[data-motion="enhanced"] .blind-unit {
+  transition: background-color 0.2s ease, color 0.18s ease, border-color 0.2s ease;
+}
 .pill {
   display: inline-flex;
   align-items: center;

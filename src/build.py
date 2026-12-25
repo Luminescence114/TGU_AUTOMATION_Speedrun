@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.8.4.
+"""Portable single-file builder for Xigai Review Guide v2.9.0.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.8.4（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.9.0（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -225,8 +225,15 @@ def build_html() -> str:
         <button class="seg-btn" id="mode-full-btn" type="button" title="默认展开全部原文（仍可单卡收起原文）">📖 原文</button>
       </div>
       <span class="tb-divider" aria-hidden="true"></span>
-      <button class="ctrl-btn" id="mask-btn" type="button" title="遮盖关键词与自定义挖空进行默背">🙈 挖空</button>
-      <button class="ctrl-btn" id="blind-btn" type="button" title="原位遮盖整行要点进行完整盲背（位置大小与原文 1:1 一致）">👁 盲背</button>
+      <button class="ctrl-btn recite-cycle-btn" id="recite-mode-btn" type="button" data-recite="off" aria-label="背诵遮罩：关闭（点击切换挖空/盲背）" title="点击循环切换背诵遮罩：关闭 → 挖空 → 盲背（速背模式自动记忆）">
+        <span class="rc-icon" id="rc-icon" aria-hidden="true">👀</span>
+        <span class="rc-label" id="rc-label">背诵：关</span>
+        <span class="rc-dots" aria-hidden="true">
+          <i class="rc-dot active" data-dot="off"></i>
+          <i class="rc-dot" data-dot="mask"></i>
+          <i class="rc-dot" data-dot="blind"></i>
+        </span>
+      </button>
       <button class="ctrl-btn" id="summary-toggle-btn" type="button" title="统一展开或收起底部助记与总结">💡 助记</button>
       <button class="ctrl-btn" id="mindmap-toggle-btn" type="button" title="一键展开全部章节思维导图">🧠 展开导图</button>
       <button class="ctrl-btn tb-star-btn" id="starred-filter-btn" type="button" aria-pressed="false" title="只显示已收藏的考点卡片">⭐ 收藏夹 <span class="pill-cnt" id="starred-filter-cnt">0</span></button>
@@ -352,7 +359,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.8.4</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.9.0</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -371,7 +378,7 @@ def build_html() -> str:
                   <strong>划词标注 &amp; 点击挖空</strong>
                   <button type="button" class="guide-mini-btn" id="demo-cloze-toggle">切换挖空演示</button>
                 </div>
-                <p class="guide-desc">在卡片正文或总舱定位表划选文字，可自由叠加荧光与波浪线或设挖空；开启「🙈 挖空」后点击遮块逐个揭晓。</p>
+                <p class="guide-desc">在卡片正文或总舱定位表划选文字，可自由叠加荧光与波浪线或设挖空；顶栏点击背诵按钮可在「关 → 挖空 → 盲背」间切换并自动记忆。</p>
                 <div class="guide-demo guide-demo-cloze" id="demo-cloze-box">
                   <span>“两个结合”是取得成功的</span>
                   <button type="button" class="demo-cloze-chip" title="点击揭晓/遮盖">最大法宝</button>
