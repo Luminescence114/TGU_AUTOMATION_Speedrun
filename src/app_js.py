@@ -1139,8 +1139,10 @@ JS_CONTENT = r"""
     tip.style.top = top + "px";
   }
 
-  /* ===== Inline Quiz Engine (110 Questions + Reset & Retry) ===== */
+  /* ===== Inline Quiz Engine (Merged Bank + 4 Mock Exams + Reset & Retry) ===== */
   let quizMode = "random10";
+  let quizTypeFilter = "all";
+  let quizSrcFilter = "all";
   let quizList = [];
   let quizIdx = 0;
   let quizCorrectCount = 0;
@@ -1148,30 +1150,106 @@ JS_CONTENT = r"""
   let quizAnswered = false;
   let quizSessionAnswers = {};
 
+  function normQuizStemKey(s) {
+    return String(s || "")
+      .toLowerCase()
+      .replace(/【多选】|\[多选\]/g, "")
+      .replace(/[（）()\[\]【】\s.,，。、；;：:？?！!"'“”‘’_—\-·…]+/g, "");
+  }
+
+  function getQuestionKind(q) {
+    if (q.kind) return q.kind;
+    return q.multi ? "multi" : "single";
+  }
+
   function getAllQuestionsFlat() {
     const all = [];
+    const seen = new Set();
     Object.keys(CHAPTER_QUIZZES).forEach((chId) => {
-      (CHAPTER_QUIZZES[chId] || []).forEach((q) => all.push(Object.assign({ chId }, q)));
+      (CHAPTER_QUIZZES[chId] || []).forEach((q) => {
+        const k = normQuizStemKey(q.q);
+        if (!seen.has(k)) {
+          seen.add(k);
+          all.push(Object.assign({ chId }, q));
+        }
+      });
     });
+    if (typeof MOCK_EXAMS === "object" && MOCK_EXAMS) {
+      Object.keys(MOCK_EXAMS).forEach((mid) => {
+        const ex = MOCK_EXAMS[mid];
+        (ex.questions || []).forEach((q) => {
+          const k = normQuizStemKey(q.q);
+          if (!seen.has(k)) {
+            seen.add(k);
+            all.push(Object.assign({ mockId: mid }, q));
+          }
+        });
+      });
+    }
     return all;
+  }
+
+  function applyQuizFiltersToPool(pool, ignoreSrc) {
+    return pool.filter((q) => {
+      if (quizTypeFilter !== "all" && getQuestionKind(q) !== quizTypeFilter) return false;
+      if (!ignoreSrc && quizSrcFilter !== "all" && (q.src || "教材精编") !== quizSrcFilter) return false;
+      return true;
+    });
+  }
+
+  function renderMockShortAnswers(mode) {
+    const box = document.getElementById("mock-short-box");
+    if (!box) return;
+    const isMock = typeof MOCK_EXAMS === "object" && MOCK_EXAMS && MOCK_EXAMS[mode];
+    if (!isMock) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    const items = MOCK_EXAMS[mode].shortAnswers || [];
+    if (!items.length) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="mock-short-head"><span>📋 本卷简答题自测（' + items.length + ' 题）</span><button type="button" class="mini-btn" id="mock-sa-toggle-all">👁 全部展开/收起</button></div>' +
+      items.map((it, idx) =>
+        '<div class="mock-sa-item">' +
+          '<div class="mock-sa-q">' + (idx + 1) + '. ' + escapeHtml(it.q) + '</div>' +
+          '<button type="button" class="mini-btn" data-sa-toggle="' + idx + '">👁 查看参考答案</button>' +
+          '<div class="mock-sa-ans">' + escapeHtml(it.a) + '</div>' +
+        '</div>'
+      ).join("");
   }
 
   function startQuiz(mode) {
     quizMode = mode;
     const sel = document.getElementById("quiz-ch-select");
     if (sel) sel.value = mode;
-    if (mode === "random10") {
-      const pool = getAllQuestionsFlat();
+    const isMock = typeof MOCK_EXAMS === "object" && MOCK_EXAMS && MOCK_EXAMS[mode];
+    const srcFilterWrap = document.getElementById("quiz-src-filter");
+    if (srcFilterWrap) srcFilterWrap.style.opacity = isMock ? "0.45" : "1";
+
+    if (mode === "random10" || mode === "random20" || mode === "random30") {
+      const limit = mode === "random30" ? 30 : mode === "random20" ? 20 : 10;
+      const pool = applyQuizFiltersToPool(getAllQuestionsFlat(), false);
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
       }
-      quizList = pool.slice(0, 10);
+      quizList = pool.slice(0, limit);
     } else if (mode === "wrong") {
       const wrongSet = new Set(state.wrongQs || []);
-      quizList = getAllQuestionsFlat().filter((q) => wrongSet.has(q.id));
+      const pool = getAllQuestionsFlat().filter((q) => wrongSet.has(q.id));
+      quizList = applyQuizFiltersToPool(pool, false);
+    } else if (isMock) {
+      const pool = (MOCK_EXAMS[mode].questions || []).map((q) => Object.assign({ mockId: mode }, q));
+      quizList = applyQuizFiltersToPool(pool, true);
     } else {
-      quizList = (CHAPTER_QUIZZES[mode] || []).map((q) => Object.assign({ chId: mode }, q));
+      const pool = (CHAPTER_QUIZZES[mode] || []).map((q) => Object.assign({ chId: mode }, q));
+      quizList = applyQuizFiltersToPool(pool, false);
     }
     quizIdx = 0;
     quizCorrectCount = 0;
@@ -1179,6 +1257,7 @@ JS_CONTENT = r"""
     quizSelected = new Set();
     quizAnswered = false;
     renderQuizStage();
+    renderMockShortAnswers(mode);
   }
 
   function loadQuizQuestionState(idx) {
@@ -1207,7 +1286,10 @@ JS_CONTENT = r"""
       prevBtn.style.display = "none";
       subBtn.style.display = "none";
       nextBtn.style.display = "none";
-      stage.innerHTML = '<div class="quiz-summary"><p style="color:var(--muted);">当前错题本为空，太棒了！可以切换具体章节或尝试全书随机抽测。</p></div>';
+      const msg = quizMode === "wrong" && !(state.wrongQs || []).length
+        ? "当前错题本为空，太棒了！可以切换具体章节、自测卷或尝试全书随机抽测。"
+        : "当前筛选条件下没有匹配的题目，请调整上方题型或来源筛选。";
+      stage.innerHTML = '<div class="quiz-summary"><p style="color:var(--muted);">' + msg + '</p></div>';
       return;
     }
 
@@ -1220,17 +1302,21 @@ JS_CONTENT = r"""
       subBtn.style.display = "none";
       nextBtn.style.display = "none";
       const pct = Math.round((correctNow / quizList.length) * 100);
-      if (CHAPTER_QUIZZES[quizMode]) {
+      const isMock = typeof MOCK_EXAMS === "object" && MOCK_EXAMS && MOCK_EXAMS[quizMode];
+      if ((CHAPTER_QUIZZES[quizMode] || isMock) && quizTypeFilter === "all" && (isMock || quizSrcFilter === "all")) {
         const prevBest = state.quizScores[quizMode] ? state.quizScores[quizMode].best : 0;
         state.quizScores[quizMode] = { best: Math.max(prevBest, correctNow), total: quizList.length };
         safeSaveState();
         syncQuizBadges();
       }
+      const modeTitle = isMock
+        ? MOCK_EXAMS[quizMode].title
+        : (CH_NAMES[quizMode] || (quizMode === "wrong" ? "错题本重刷" : "全书随机抽测"));
       stage.innerHTML =
         '<div class="quiz-summary">' +
-          '<div style="font-size:13px;color:var(--muted);">' + escapeHtml(CH_NAMES[quizMode] || (quizMode === "random10" ? "全书随机抽测" : "错题本重刷")) + '</div>' +
+          '<div style="font-size:13px;color:var(--muted);">' + escapeHtml(modeTitle) + '</div>' +
           '<div class="quiz-score-big">' + correctNow + " / " + quizList.length + "（" + pct + "%）</div>" +
-          '<p style="font-size:13px;color:var(--muted);margin:0 0 14px;">' + (pct === 100 ? "全部答对！这一章核心原文掌握非常扎实。" : "错题已自动收入“错题本重刷”，可随时针对薄弱点回看原文。") + '</p>' +
+          '<p style="font-size:13px;color:var(--muted);margin:0 0 14px;">' + (pct === 100 ? "全部答对！本组知识点掌握非常扎实。" : "错题已自动收入“错题本重刷”，可随时针对薄弱点回看。" + (isMock ? " 下方还有本卷简答题参考答案可供核对。" : "")) + '</p>' +
           '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
             '<button type="button" class="btn-primary" id="quiz-again-btn">🔄 再测一次</button>' +
             ((state.wrongQs || []).length ? '<button type="button" class="btn-secondary" id="quiz-go-wrong-btn">刷错题本 (' + state.wrongQs.length + ')</button>' : '') +
@@ -1240,10 +1326,13 @@ JS_CONTENT = r"""
     }
 
     const q = quizList[quizIdx];
-    const letters = ["A", "B", "C", "D", "E", "F"];
+    const kind = getQuestionKind(q);
+    const kindLabel = kind === "tf" ? "判断题" : kind === "multi" ? "多选题" : "单选题";
+    const srcLabel = q.src || "教材精编";
+    const letters = kind === "tf" ? ["✓", "✕"] : ["A", "B", "C", "D", "E", "F"];
     const answeredCount = Object.keys(quizSessionAnswers).length;
     const correctSoFar = Object.values(quizSessionAnswers).filter((x) => x.ok).length;
-    prog.textContent = "第 " + (quizIdx + 1) + " / " + quizList.length + " 题" + (q.multi ? " · 多选" : " · 单选") + "（已答 " + answeredCount + "）";
+    prog.textContent = "第 " + (quizIdx + 1) + " / " + quizList.length + " 题 · " + kindLabel + "（已答 " + answeredCount + "）";
     live.textContent = "答对：" + correctSoFar;
 
     const optsHtml = q.opts.map((opt, i) => {
@@ -1256,8 +1345,9 @@ JS_CONTENT = r"""
         if (isAns) cls += " correct";
         else if (isPicked && !isAns) cls += " wrong";
       }
+      const keyTxt = kind === "tf" ? letters[i] : (letters[i] + ".");
       return '<button type="button" class="' + cls + '" data-q-opt="' + i + '"' + (quizAnswered ? " disabled" : "") + '>' +
-        '<span class="quiz-opt-key">' + letters[i] + '.</span><span>' + escapeHtml(opt) + '</span></button>';
+        '<span class="quiz-opt-key">' + keyTxt + '</span><span>' + escapeHtml(opt) + '</span></button>';
     }).join("");
 
     let fbHtml = "";
@@ -1265,16 +1355,23 @@ JS_CONTENT = r"""
       const pickedArr = Array.from(quizSelected).sort((a, b) => a - b);
       const ansArr = q.ans.slice().sort((a, b) => a - b);
       const isOk = pickedArr.length === ansArr.length && pickedArr.every((v, idx) => v === ansArr[idx]);
+      const ansText = kind === "tf"
+        ? (ansArr[0] === 0 ? "正确（√）" : "错误（×）")
+        : ansArr.map((i) => letters[i]).join("、");
       fbHtml =
         '<div class="quiz-feedback ' + (isOk ? "ok" : "err") + '">' +
-          '<div><strong>' + (isOk ? "✅ 回答正确！" : "❌ 回答有误，正确答案：" + ansArr.map((i) => letters[i]).join("、")) + '</strong></div>' +
-          '<div style="margin-top:4px;">' + escapeHtml(q.exp) + '</div>' +
-          '<div style="margin-top:6px;"><button type="button" class="mini-btn" data-quiz-jump="' + q.card_id + '">🔗 查看对应原文卡片</button></div>' +
+          '<div><strong>' + (isOk ? "✅ 回答正确！" : "❌ 回答有误，正确答案：" + ansText) + '</strong></div>' +
+          (q.exp ? '<div style="margin-top:4px;">' + escapeHtml(q.exp) + '</div>' : '') +
+          (q.card_id ? '<div style="margin-top:6px;"><button type="button" class="mini-btn" data-quiz-jump="' + q.card_id + '">🔗 查看对应原文卡片</button></div>' : '') +
         '</div>';
     }
 
     stage.innerHTML =
       '<div class="quiz-q-card">' +
+        '<div class="q-badge-row">' +
+          '<span class="q-kind-badge q-kind-' + kind + '">' + kindLabel + '</span>' +
+          '<span class="q-src-badge">' + escapeHtml(srcLabel) + '</span>' +
+        '</div>' +
         '<div class="quiz-q-head">' +
           '<p class="quiz-q-text">' + escapeHtml(q.q) + '</p>' +
           (quizAnswered ? '<button type="button" class="mini-btn" id="quiz-retry-one-btn" title="清除本题作答并重新选择">↺ 重做此题</button>' : '') +
@@ -2124,6 +2221,37 @@ JS_CONTENT = r"""
 
     // Quiz bindings
     document.getElementById("quiz-ch-select")?.addEventListener("change", (e) => startQuiz(e.target.value));
+    document.getElementById("quiz-type-filter")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-qtype]");
+      if (!btn) return;
+      quizTypeFilter = btn.dataset.qtype;
+      document.querySelectorAll("#quiz-type-filter [data-qtype]").forEach((b) => b.classList.toggle("active", b === btn));
+      startQuiz(quizMode);
+    });
+    document.getElementById("quiz-src-filter")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-qsrc]");
+      if (!btn) return;
+      quizSrcFilter = btn.dataset.qsrc;
+      document.querySelectorAll("#quiz-src-filter [data-qsrc]").forEach((b) => b.classList.toggle("active", b === btn));
+      startQuiz(quizMode);
+    });
+    document.getElementById("mock-short-box")?.addEventListener("click", (e) => {
+      if (e.target.closest("#mock-sa-toggle-all")) {
+        const items = Array.from(document.querySelectorAll("#mock-short-box .mock-sa-item"));
+        const anyClosed = items.some((x) => !x.classList.contains("open"));
+        items.forEach((x) => {
+          x.classList.toggle("open", anyClosed);
+          const tb = x.querySelector("[data-sa-toggle]");
+          if (tb) tb.textContent = anyClosed ? "🙈 收起答案" : "👁 查看参考答案";
+        });
+        return;
+      }
+      const btn = e.target.closest("[data-sa-toggle]");
+      if (!btn) return;
+      const item = btn.closest(".mock-sa-item");
+      const open = item.classList.toggle("open");
+      btn.textContent = open ? "🙈 收起答案" : "👁 查看参考答案";
+    });
     document.getElementById("quiz-restart-btn")?.addEventListener("click", () => {
       startQuiz(quizMode);
       showToast("已清空本题组作答，重新开始");

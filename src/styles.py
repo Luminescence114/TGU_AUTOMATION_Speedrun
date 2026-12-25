@@ -1385,6 +1385,86 @@ body.show-summaries .summary-drawer,
 .quiz-summary { text-align: center; padding: 26px 12px; }
 .quiz-score-big { font-size: 36px; font-weight: 800; color: var(--accent); margin: 4px 0 8px; }
 
+/* Quiz Filter Bar, Badges & Mock Short-Answer Self-Check */
+.quiz-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+.quiz-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.q-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.q-kind-badge, .q-src-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1.5px 7px;
+  border-radius: 99px;
+}
+.q-kind-single { background: var(--choice-bg); color: var(--choice); }
+.q-kind-multi { background: var(--essay-bg); color: var(--essay); }
+.q-kind-tf { background: var(--short-bg); color: var(--short); }
+.q-src-badge { background: var(--bg-subtle); color: var(--text-2); border: 1px solid var(--border); font-weight: 600; }
+
+.mock-short-box {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1.5px dashed var(--border-strong);
+}
+.mock-short-box[hidden] { display: none !important; }
+.mock-short-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent-text);
+}
+.mock-sa-item {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 9px;
+}
+.mock-sa-q {
+  font-size: calc(14.5px * var(--font-scale));
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+  line-height: 1.6;
+}
+.mock-sa-ans {
+  display: none;
+  margin-top: 9px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--surface-solid);
+  border-left: 3px solid var(--accent);
+  font-size: calc(13.5px * var(--font-scale));
+  line-height: 1.75;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.mock-sa-item.open .mock-sa-ans { display: block; }
+
 .fc-scene { perspective: 1100px; margin: 10px 0 16px; }
 .fc-card {
   position: relative; width: 100%; min-height: 290px; transform-style: preserve-3d;

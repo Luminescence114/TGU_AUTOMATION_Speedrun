@@ -13,6 +13,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import sys
 
 SRC_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -58,17 +59,76 @@ def build_chapter_options(nav_data: list[dict], include_counts: bool = False) ->
     return "\n".join(opts)
 
 
+def compute_quiz_stats(quizzes_js: str) -> tuple[dict, dict, int, int, int]:
+    """Return (chapter_quizzes, mock_exams, ch_total, unique_total, mock_sa_total)."""
+    m_ch = re.search(r"const CHAPTER_QUIZZES = (\{.*\});", quizzes_js)
+    m_mk = re.search(r"const MOCK_EXAMS = (\{.*\});", quizzes_js)
+    ch_qz = json.loads(m_ch.group(1)) if m_ch else {}
+    mock_ex = json.loads(m_mk.group(1)) if m_mk else {}
+
+    def key(s: str) -> str:
+        s = re.sub(r"【多选】|\[多选\]", "", s.lower())
+        return re.sub(r"[（）()\[\]【】\s.,，。、；;：:？?！!\"'“”‘’_—\-·…]+", "", s)
+
+    seen = set()
+    ch_total = 0
+    for arr in ch_qz.values():
+        ch_total += len(arr)
+        for q in arr:
+            seen.add(key(q["q"]))
+    mock_sa = 0
+    for ex in mock_ex.values():
+        mock_sa += len(ex.get("shortAnswers", []))
+        for q in ex.get("questions", []):
+            seen.add(key(q["q"]))
+    return ch_qz, mock_ex, ch_total, len(seen), mock_sa
+
+
+def build_quiz_scope_options(nav_data: list[dict], ch_qz: dict, mock_ex: dict) -> str:
+    mock_opts = []
+    for mid, ex in mock_ex.items():
+        qn = len(ex.get("questions", []))
+        san = len(ex.get("shortAnswers", []))
+        mock_opts.append(
+            f'<option value="{html.escape(mid)}">📄 {html.escape(ex["title"])}（{qn}客观 + {san}简答）</option>'
+        )
+    ch_opts = []
+    for ch in nav_data:
+        cid = html.escape(ch["id"])
+        num = html.escape(ch["num"])
+        title = html.escape(ch["title"])
+        cnt = len(ch_qz.get(ch["id"], []))
+        ch_opts.append(f'<option value="{cid}">{num} · {title}（{cnt}题）</option>')
+    return (
+        '<optgroup label="随机抽测与错题本">\n'
+        '<option value="random10">🎲 全书随机抽测（10题）</option>\n'
+        '<option value="random20">🎲 全书随机抽测（20题）</option>\n'
+        '<option value="random30">🎲 全书随机抽测（30题）</option>\n'
+        '<option value="wrong">❌ 错题本重刷</option>\n'
+        '</optgroup>\n'
+        '<optgroup label="2023期末自测卷（含客观题 + 简答核对）">\n'
+        + "\n".join(mock_opts)
+        + '\n</optgroup>\n'
+        '<optgroup label="分章题库（导论—第十七章）">\n'
+        + "\n".join(ch_opts)
+        + "\n</optgroup>"
+    )
+
+
 def build_html() -> str:
     nav_data = json.loads(read_text("sidebar_nav.json"))
     hub_html = read_text("content_hub.html")
     chapters_html = read_text("content_chapters.html")
     quizzes_js = read_text("extracted_quizzes.js")
+    ch_qz, mock_ex, ch_total, unique_total, mock_sa = compute_quiz_stats(quizzes_js)
+    mock_count = len(mock_ex)
 
     # Replace legacy blind button text with concise label for consistency
     chapters_html = chapters_html.replace('>①② 盲背</button>', '>🙈 盲背</button>')
 
     sidebar_links = build_sidebar_links(nav_data)
     ch_options = build_chapter_options(nav_data)
+    quiz_scope_options = build_quiz_scope_options(nav_data, ch_qz, mock_ex)
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN" data-theme="crimson" data-mode="light" style="--font-scale: 1; --sidebar-w: 268px;">
@@ -98,7 +158,7 @@ def build_html() -> str:
         <div class="brand-badge" aria-hidden="true">习</div>
         <div class="brand-title-block">
           <div class="brand-title">习概全书总复习</div>
-          <div class="brand-sub-mini">2023版教材 · 18章119卡 · 110题</div>
+          <div class="brand-sub-mini">2023版教材 · 18章119卡 · {unique_total}题</div>
         </div>
       </div>
 
@@ -224,8 +284,8 @@ def build_html() -> str:
         </section>
 
         <section class="hero">
-          <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.0</h2>
-          <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 110 道章节测验 / 19 幅逻辑图解），支持原位无跳动盲背、多行安全标注、自定义字体颜色与 8 套日夜柔和主题。</p>
+          <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.1</h2>
+          <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解），支持原位无跳动盲背、多行安全标注、自定义字体颜色与 8 套日夜柔和主题。</p>
           <div class="hero-badges">
             <span class="h-badge">↔️ 侧边栏自由拖拽调宽</span>
             <span class="h-badge">👁 原位 1:1 盲背零跳动</span>
@@ -246,20 +306,34 @@ def build_html() -> str:
         </div>
       </section>
 
-      <!-- View 2: Inline Chapter Quiz -->
+      <!-- View 2: Inline Chapter Quiz & Mock Exams -->
       <section class="view-pane" id="view-quiz">
         <div class="panel-card">
           <div class="panel-head">
-            <h2>📝 章节小测与错题本</h2>
-            <span class="match-count">共 110 道原教材题</span>
+            <h2>📝 章节小测、自测卷与错题本</h2>
+            <span class="match-count" id="quiz-bank-badge">共 {unique_total} 道客观题 + {mock_count} 套自测卷</span>
           </div>
           <div class="quiz-controls">
             <select class="quiz-select" id="quiz-ch-select" aria-label="选择测试范围">
-              <option value="random10">🎲 全书随机抽测（10题）</option>
-              <option value="wrong">❌ 错题本重刷</option>
-              {ch_options}
+              {quiz_scope_options}
             </select>
             <button class="btn-secondary" id="quiz-restart-btn" type="button">🔄 清空重刷</button>
+          </div>
+          <div class="quiz-filter-bar" aria-label="题目筛选">
+            <div class="quiz-filter-group" id="quiz-type-filter">
+              <span class="filter-label">题型:</span>
+              <button class="pill active" type="button" data-qtype="all">全部</button>
+              <button class="pill" type="button" data-qtype="single">单选</button>
+              <button class="pill" type="button" data-qtype="multi">多选</button>
+              <button class="pill" type="button" data-qtype="tf">判断</button>
+            </div>
+            <div class="quiz-filter-group" id="quiz-src-filter">
+              <span class="filter-label">来源:</span>
+              <button class="pill active" type="button" data-qsrc="all">全部</button>
+              <button class="pill" type="button" data-qsrc="教材精编">教材精编</button>
+              <button class="pill" type="button" data-qsrc="分章练习题">分章练习题</button>
+              <button class="pill" type="button" data-qsrc="2023期末自测">期末自测</button>
+            </div>
           </div>
           <div class="quiz-status">
             <span id="quiz-progress-text">第 1 / 10 题</span>
@@ -271,6 +345,7 @@ def build_html() -> str:
             <button class="btn-primary" id="quiz-submit-btn" type="button">提交本题</button>
             <button class="btn-primary" id="quiz-next-btn" type="button" style="display:none;">下一题 →</button>
           </div>
+          <div class="mock-short-box" id="mock-short-box" hidden></div>
         </div>
       </section>
 
