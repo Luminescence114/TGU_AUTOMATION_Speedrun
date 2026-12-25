@@ -179,7 +179,7 @@ description: Build or update single-file offline interactive HTML exam review we
 - **双态阅读模式单按钮（`#read-mode-btn`）与独立状态记忆**：合并「速背 / 原文」为单按钮 **`⚡ 速背 ↔ 📖 原文`**（配两点胶囊指示器与增强模式弹性缩放/文字滑入）；卡片内「展开原文 / 收起原文」仍通过 `.force-open` / `.force-close` 双向覆盖全局模式；全局切换时各自记忆辅助状态——`📖 原文` 记住已打开的 `💡 助记` 与全章/单章 `🧠 思维导图`（`fullPrefs`），切回 `⚡ 速背` 默认收起并恢复记忆的背诵遮罩（`briefReciteMode`）；
 - **三态合一背诵按钮（`#recite-mode-btn`）**：合并「挖空」与「盲背」为单按钮循环 **`👀 关 → 🙈 挖空 → 👁 盲背`**（配三点胶囊指示器；增强动效模式下附加 WAAPI 弹性缩放、文字微滑与柔化遮罩过渡）；
 - **1:1 零位移原地盲背**：直接给原段落/列表项节点附加 `.blind-unit` 类实现遮罩与点击显露，**不要**用独立 `.blind-box` 替换原 DOM，确保字号、行高、位置与原文像素级对齐。
-- **自定义挖空与自带挖空解耦**：用户挖空使用 `.u-cloze`，内置高亮/关键词使用 `.kw` / `.diff-kw`；设置页支持单独开关 `html.builtin-cloze-off`。
+- **自定义挖空与自带挖空解耦（仅点击显现，禁止悬浮透题）**：用户挖空使用 `.u-cloze`，内置高亮/关键词使用 `.kw` / `.diff-kw`；设置页支持单独开关 `html.builtin-cloze-off`。挖空遮罩模式下 **禁止**用 `:hover` 提前显露答案（仅允许轻微边框/明度提示），必须点击切换 `.revealed`；且仅在开启 `mask-user-hl` 时拦截用户标注点击作为挖空。
 - **多行安全划词浮层工具条（绝不拖拽即染色）**：
   - 使用 `TreeWalker` 实现 `formatRangeByTextNodes`，逐个安全拆分文本节点，跨多行/跨 `<p>`/`<li>`/`①②③` 标注绝不破坏排版结构；
   - **荧光高亮与波浪线必须正交不冲突**：荧光底色使用 `mark.u-hl.hl-*`（替换分组 `mark.u-hl:not(.hl-line), mark:not(.hl-line)`），波浪线使用独立通道 `span.u-wave.hl-line`（分组 `span.u-wave, mark.hl-line` 兼容旧版存档）；`splitTextOutOfAncestors` 剥离目标外层祖先时**必须暂存并按原层级重包非匹配的中间内联包裹标签**；波浪线 CSS **禁止**写 `background: transparent !important`；点击已有标注同样走 `formatRangeByTextNodes`（再次点 `〰️ 波浪线` 执行 `clear-wave` 保留荧光底色）；
