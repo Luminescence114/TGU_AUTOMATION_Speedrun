@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+_courses/
+site/
+.DS_Store
+Thumbs.db
