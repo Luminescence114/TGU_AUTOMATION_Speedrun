@@ -28,7 +28,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | **考前速查总舱** | 默认折叠；含**定位词/易混对比表**（可编辑 + `{{挖空}}` + 遮罩自测；**操作列与管理控件默认隐藏**，点击 `⚙️ 编辑条目` 才显现）与**交互式时间轴/公式轴**（宽屏横轴滚轮拖拽、手机竖轴左轨、时代筛选、遮罩自测与节点增删改）。 |
 | **三标签刷题系统** | ① `✏️ 刷题练习`（分组范围、随机 10/20/30、收藏/错题/模拟卷/分章、**选项打乱**、手动收藏与错题、单题重做）；② `📄 组卷模考`（默认 10 题、答题卡跳转、未答二次确认提交、一次性判卷、计时、错题自动入错题本）；③ `📋 题库与错题本`（全题检索、收藏/错题筛选、手动增删、展开答案、一键去做此题）。 |
 | **3D 记忆闪卡** | **统一固定物理高度**（桌面 `clamp(390px, 50vh, 470px)` / 手机 `clamp(340px, 56dvh, 460px)`，长答案于卡内 `.fc-back-scroll` 滚动防跳动）；点击卡片或 `Space` 翻转（不放冗余翻转按钮）；仅在增强动效下开启**横向按住拖拽 3D 翻卡**与**双层并行「抽走顶卡」上下张切换**；掌握总览保留 SVG 环形进度、统计徽章、可点击热力条、`▶ 下张未熟` 与可折叠可搜索双列卡片总览抽屉（**不放冗余线性进度条**）。 |
-| **动效与滚轮** | 设置页提供 `增强 / 默认` 动效切换与**丝滑鼠标滚轮优化开关**（`smoothWheel: true`，短尾阻尼 `TAU = 46ms` 仅接管离散鼠标滚轮）；零依赖离线 WAAPI FLIP 引擎驱动展开/收起、滑动顶栏胶囊 `.nav-pill-ink` 与方向感知页面切换；批量操作自动绕过 FLIP 保持 60fps。 |
+| **动效与滚轮** | 设置页提供统一的 **`动效与性能模式`**（`enhanced` 增强灵动 / `default` 普通简约）：普通模式保持 100% 原生滚轮与零额外开销；增强模式启用 **真 60/120/144Hz 浮点平滑滚轮**（`TAU = 68ms`）、弹性展开、顶栏滑块与 3D 动效；Scroll-Spy 强制 `100ms` 节流 + `120ms` 尾部校准防滚动掉帧。 |
 | **理工图解扩展** | 含空间结构/原理图的课程额外启用零 CDN Canvas 3D 拓扑模型 + 宽图 SVG 手机横滑 + 全站点击图片全屏矢量缩放/横屏灯箱（见第五节 7）。 |
 
 > 极简开局提示词模板已放在文末 [第七节](#七极简开局提示词模板)，可直接复制使用。
@@ -245,7 +245,8 @@ description: Build or update single-file offline interactive HTML exam review we
 - 顶栏滑动胶囊 `.nav-pill-ink` 在 `document.fonts.ready` 与窗口尺寸变化后重新校准位置。
 - **全屏模式与短尾阻尼鼠标滚轮（`smoothWheel`）**：
   - 顶栏右上角提供 `#fullscreen-btn`（兼容标准及 `webkit` Fullscreen API，监听 `fullscreenchange` 同步 `body.is-fullscreen` 并拓宽阅读容器至 `1120px`，不支持时自动隐藏）；
-  - 针对鼠标滚轮一格格跳动但不能拖沓的问题，用 `TAU = 46ms` 指数衰减驱动 `rAF` 滚动（60Hz 首帧即达 ~30%、100ms > 85%）：仅接管离散鼠标滚轮（`deltaMode !== 0 || (|deltaY| >= 36 && |deltaX| < 1)`），自动放行高精度触控板、修饰键缩放、弹窗及内部可滚动容器；滚动期间给 `<html>` 加 `.is-wheel-scrolling { scroll-behavior: auto !important; }` 防卡顿，外部滚动/按键/点击跳转立即停下，并在 `⚙️ 设置` 提供开关。
+  - **收归「动效与性能模式」（仅 `enhanced` 启用，`default` 原生零开销）**：用 `TAU = 68ms` 帧率无关指数衰减驱动 `rAF` 滚动（60Hz 首帧 ~21.7%、120Hz 首帧 ~11.5%、150ms > 88%）：仅接管离散鼠标滚轮（`deltaMode !== 0 || (|deltaY| >= 36 && |deltaX| < 1)`），放行高精度触控板、修饰键缩放、弹窗及内部可滚动容器；内部维护浮点 `wheelCurY` 不做 `scrollTo` 后立即回读 `scrollY`，首帧 `wheelLastTime = 0` 规避 `rAF now < performance.now()` 死帧，外部滚动漂移阈值设 `16px` 兼容 DPI 缩放；
+  - **Scroll-Spy 节流防掉帧**：快路径 `onScrollUpdate()` 只读取 `scrollY` 与更新返回顶部进度环（缓存 `cachedMaxScroll`）；重型 `runScrollSpy()`（`getBoundingClientRect`）做 **`100ms` 节流 + `120ms` 尾部校准**，并用 `prevActiveNavLink` / `prevActiveSubBtn` 引用做 `O(1)` 高亮切换。
 - **考点卡片独立收藏夹筛选**：在顶栏第二行 `.toolbar-right` 放置 **`⭐ 收藏夹 (N)`**（`#starred-filter-btn`），阅读任意章节都能吸顶一键筛选 `state.starred`（开启时若页面已向下滚动则自动平滑回顶），同时作用于全书视图与排序搜索视图，并在空收藏夹时给出专属引导文案。
 - **开源动效参考致谢**：[formkit/auto-animate](https://github.com/formkit/auto-animate)、[okikio/spring-easing](https://github.com/okikio/spring-easing)、[nolimits4web/swiper](https://github.com/nolimits4web/swiper)（均提炼思想后以零依赖原生 WAAPI 实现）。
 
@@ -276,7 +277,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | **手机端搜索放大 / 按钮太矮难按** | `.search-input` 字号 `< 16px` 触发系统放大；筛选标签折多行；选项太矮 | 手机端 `.search-input` 固定 `16px`；`.filter-row` 单行横滑；`.quiz-opt` 保持 `min-height: 44px`；弹窗加 `max-height: 86vh; overflow-y: auto` |
 | **误触划词染色 / 编辑无法撤销** | 拖拽选中即染色易误染；直接覆盖文本无快照 | 坚持选区浮层触发 + `TreeWalker` 安全拆分文本节点；初始化保存纯净快照保障 `↺ 恢复原版` 与 `Ctrl+Z` |
 | **荧光高亮与波浪线互相覆盖/冲突** | 两者共用 `mark.u-hl` 替换分组、`splitTextOutOfAncestors` 丢弃中间非目标标签、`mark.hl-line` 含 `background: transparent !important`，以及点击已有标注粗暴覆盖 `className` | 将波浪线拆为正交 `span.u-wave.hl-line`（荧光分组排除 `.hl-line`）；`splitTextOutOfAncestors` 保留并重包非目标中间标签；点击已有标注统一走 `formatRangeByTextNodes` 并移除 `background: transparent !important` |
-| **自定义 rAF 平滑滚轮与全局 `scroll-behavior: smooth` 打架卡顿** | 每一帧 `window.scrollTo` 都被 CSS 平滑滚动重新启动过渡，导致滚动极慢或抖动 | 仅在接管滚轮期间挂 `html.is-wheel-scrolling { scroll-behavior: auto !important; }`，停止后立即移除；同时检测外部滚动漂移及时让出控制权 |
+| **平滑滚轮掉帧 (~30fps) / 首帧停顿 / 与 `scroll-behavior: smooth` 打架** | 每帧 `onScrollUpdate()` 读取 `scrollHeight`/`offsetHeight`/数十次 `getBoundingClientRect()` 触发布局抖动；`wheel` 内用 `performance.now()` 初始化导致首帧 `rAF now < wheelLastTime`；`scrollTo` 后回读 `scrollY` 量化取整；每帧被 CSS `scroll-behavior: smooth` 重启过渡 | 重型 `runScrollSpy()` 改 `100ms` 节流 + `120ms` 尾部校准与 `O(1)` 引用切换；浮点 `wheelCurY` + `wheelLastTime = 0` 首帧保护；滚轮期挂 `html.is-wheel-scrolling { scroll-behavior: auto !important; }`；仅在 `enhanced` 增强模式启用 |
 | **Windows 下 Git 代理 TLS 报错 / SHA-256 不一致** | 代理下 HTTP/2 易触发 `TLS connect error`；CRLF 换行与线上 LF 哈希不同 | Git 加 `-c http.proxy=... -c http.version=HTTP/1.1`；比对本地与线上 SHA-256 前先将 `\r\n` 归一化为 `\n` |
 
 ---
