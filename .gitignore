@@ -7,5 +7,10 @@ Desktop.ini
 .vscode/
 .idea/
 
+# Python & Build backups
+__pycache__/
+*.py[cod]
+*.prev
+
 # Local backup exports (optional)
 *.backup.json

@@ -1,0 +1,646 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Portable single-file builder for Xigai Review Guide v2.0.0.
+
+Pure Python 3 standard library. Uses paths relative to this script so it runs
+anywhere. Outputs both:
+  - ../index.html (GitHub Pages entry)
+  - ../dist/习概期末复习指南.html (offline standalone copy)
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import os
+import sys
+
+SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(SRC_DIR)
+DIST_DIR = os.path.join(ROOT_DIR, "dist")
+sys.path.insert(0, SRC_DIR)
+
+from styles import CSS_CONTENT  # noqa: E402
+from app_js import JS_CONTENT  # noqa: E402
+
+
+def read_text(name: str) -> str:
+    with open(os.path.join(SRC_DIR, name), "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def build_sidebar_links(nav_data: list[dict]) -> str:
+    items = [
+        '<li><a class="nav-link" href="#memory-hub" data-full-title="考前速查总舱 · 定位表 / 口诀 / 时间轴 / 笔记索引" title="考前速查总舱 · 定位表 / 口诀 / 时间轴 / 笔记索引">'
+        '<span class="nav-num">总舱</span><span class="nav-title">定位表·口诀·笔记索引</span></a></li>'
+    ]
+    for i, ch in enumerate(nav_data):
+        cid = html.escape(ch["id"])
+        num = html.escape(ch["num"])
+        title = html.escape(ch["title"])
+        full = f"{num} · {title}"
+        cls = "nav-link active" if i == 0 else "nav-link"
+        items.append(
+            f'<li><a class="{cls}" href="#{cid}" data-ch="{cid}" data-full-title="{full}" title="{full}（0/{ch["total"]}）">'
+            f'<span class="nav-num">{num}</span><span class="nav-title">{title}</span>'
+            f'<span class="nav-cnt" data-ch-cnt="{cid}">0/{ch["total"]}</span></a></li>'
+        )
+    return "\n".join(items)
+
+
+def build_chapter_options(nav_data: list[dict], include_counts: bool = False) -> str:
+    opts = []
+    for ch in nav_data:
+        cid = html.escape(ch["id"])
+        num = html.escape(ch["num"])
+        title = html.escape(ch["title"])
+        opts.append(f'<option value="{cid}">{num} · {title}</option>')
+    return "\n".join(opts)
+
+
+def build_html() -> str:
+    nav_data = json.loads(read_text("sidebar_nav.json"))
+    hub_html = read_text("content_hub.html")
+    chapters_html = read_text("content_chapters.html")
+    quizzes_js = read_text("extracted_quizzes.js")
+
+    # Replace legacy blind button text with concise label for consistency
+    chapters_html = chapters_html.replace('>①② 盲背</button>', '>🙈 盲背</button>')
+
+    sidebar_links = build_sidebar_links(nav_data)
+    ch_options = build_chapter_options(nav_data)
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN" data-theme="crimson" data-mode="light" style="--font-scale: 1; --sidebar-w: 268px;">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>习概全书总复习 · 互动背诵版 v2.0（导论—第十七章）</title>
+<style>
+{CSS_CONTENT}
+</style>
+</head>
+<body class="mode-brief hide-mindmaps">
+
+<!-- Double-layer Animated Ambient Gradient Background -->
+<div class="ambient-bg" aria-hidden="true">
+  <div class="ambient-orb ambient-orb-1"></div>
+  <div class="ambient-orb ambient-orb-2"></div>
+  <div class="ambient-orb ambient-orb-3"></div>
+</div>
+
+<!-- Sticky Unified Topbar (Desktop 3-col symmetric + Mobile 2-tier zero-overlap) -->
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-row-top">
+      <div class="topbar-brand-wrap">
+        <button class="icon-btn" id="sidebar-toggle-btn" type="button" title="展开/收起左侧全书结构目录" aria-label="展开或收起目录">☰</button>
+        <div class="brand-badge" aria-hidden="true">习</div>
+        <div class="brand-title-block">
+          <div class="brand-title">习概全书总复习</div>
+          <div class="brand-sub-mini">2023版教材 · 18章119卡 · 110题</div>
+        </div>
+      </div>
+
+      <nav class="nav-pills" role="tablist" aria-label="主功能切换">
+        <button class="nav-tab active" type="button" data-view="study">📚 考点复习</button>
+        <button class="nav-tab" type="button" data-view="quiz">📝 章节刷题</button>
+        <button class="nav-tab" type="button" data-view="flashcard">🃏 3D 闪卡</button>
+      </nav>
+
+      <div class="topbar-row-right">
+        <div class="live-clock" aria-hidden="true">
+          <div class="clk-time"><span id="clk-hm">--:--</span><span class="clk-sec" id="clk-sec">--</span></div>
+          <div class="clk-date" id="clk-date">--月--日</div>
+        </div>
+        <button class="icon-btn" id="theme-mode-btn" type="button" title="切换到深色主题" aria-label="日夜主题切换">🌙</button>
+        <button class="icon-btn" id="settings-btn" type="button" title="主题、字体与显示设置" aria-label="打开设置">⚙️</button>
+        <button class="icon-btn topbar-toggle-btn" id="topbar-collapse-btn" type="button" title="展开/收起学习工具栏" aria-label="折叠工具栏">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="toolbar-right" role="toolbar" aria-label="快捷学习工具">
+      <div class="seg" role="group" aria-label="阅读模式">
+        <button class="seg-btn active" id="mode-brief-btn" type="button" title="仅显示速背要点（可单卡展开原文）">⚡ 速背</button>
+        <button class="seg-btn" id="mode-full-btn" type="button" title="默认展开全部原文（仍可单卡收起原文）">📖 原文</button>
+      </div>
+      <span class="tb-divider" aria-hidden="true"></span>
+      <button class="ctrl-btn" id="mask-btn" type="button" title="遮盖关键词与自定义挖空进行默背">🙈 挖空</button>
+      <button class="ctrl-btn" id="blind-btn" type="button" title="原位遮盖整行要点进行完整盲背（位置大小与原文 1:1 一致）">👁 盲背</button>
+      <button class="ctrl-btn" id="summary-toggle-btn" type="button" title="统一展开或收起底部助记与总结">💡 助记</button>
+      <button class="ctrl-btn" id="mindmap-toggle-btn" type="button" title="统一展开或收起各章思维导图">🧠 导图</button>
+      <span class="tb-divider" aria-hidden="true"></span>
+      <button class="ctrl-btn" id="add-card-btn" type="button" title="新增自定义考点卡片">＋ 新增</button>
+      <button class="ctrl-btn" id="undo-btn" type="button" disabled title="暂无可撤回的标注或修改 (Ctrl+Z)">↩ 撤回</button>
+      <button class="ctrl-btn" id="backup-btn" type="button" title="导出 JSON / 独立 HTML 或无损合并导入">📦 备份</button>
+    </div>
+  </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<div class="shell">
+  <!-- Resizable Left Chapter Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="全书章节导航">
+    <div class="sidebar-scroll">
+      <div class="sidebar-head-row">
+        <div>
+          <div class="sidebar-head-title">全书整体结构图</div>
+          <div class="sidebar-head-sub">拖动右缘可调宽 · 悬停看全称</div>
+        </div>
+        <button class="sidebar-mini-btn" id="sidebar-hide-btn" type="button" title="收起侧边栏">« 收起</button>
+      </div>
+
+      <div class="prog-card">
+        <div class="prog-row">
+          <span>掌握进度</span>
+          <strong id="prog-text">0 / 119</strong>
+        </div>
+        <div class="prog-track"><div class="prog-bar" id="prog-bar"></div></div>
+        <div class="prog-foot">
+          <span id="prog-pct">0%</span>
+          <button class="text-btn" id="reset-prog-btn" type="button">重置进度</button>
+        </div>
+      </div>
+
+      <div class="legend-box">
+        <div class="legend-row"><span class="kw">中心词</span> 内置考点（可单独开关）</div>
+        <div class="legend-row"><span class="u-cloze">自挖空</span> 自定义独立挖空</div>
+        <div class="legend-row"><span class="tb-hl">教材划线</span> 原书重点标注</div>
+        <div class="legend-row"><mark class="u-hl hl-yellow">自划重点</mark> 划词多行安全标注</div>
+        <div class="legend-row"><span class="diff-hl">手写差异</span> 补充/差异要点</div>
+      </div>
+
+      <nav class="nav-section" aria-label="章节快速跳转">
+        <div class="nav-group-title">快速跳转</div>
+        <ul class="nav-list">
+          {sidebar_links}
+        </ul>
+      </nav>
+    </div>
+    <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical" tabindex="0" title="拖动调整侧边栏宽度（双击恢复默认）"></div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+
+      <!-- View 1: Study Cards & Hub -->
+      <section class="view-pane active" id="view-study">
+        <section class="control-deck" aria-label="搜索与筛选">
+          <div class="search-row">
+            <div class="search-wrap">
+              <input class="search-input" id="search-input" type="text" placeholder="智能模糊搜索：支持空格多词、中文跳字（如“共同富裕 原则”）、页码...">
+              <button class="search-clear" id="search-clear" type="button" aria-label="清空搜索">×</button>
+            </div>
+            <span class="match-count" id="match-count">显示 119 / 119 条</span>
+          </div>
+          <div class="search-status-bar" id="search-status-bar">
+            <span id="search-status-text"></span>
+            <button class="mini-btn" id="search-status-clear" type="button">清空搜索</button>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">题型:</span>
+            <div class="pill-group" id="type-pills">
+              <button class="pill active" data-type="all" type="button">全部</button>
+              <button class="pill" data-type="choice" type="button"><span class="pill-check">✓</span>选择</button>
+              <button class="pill" data-type="short" type="button"><span class="pill-check">✓</span>简答</button>
+              <button class="pill" data-type="essay" type="button"><span class="pill-check">✓</span>论述</button>
+            </div>
+            <span class="filter-label">来源:</span>
+            <div class="pill-group" id="source-pills">
+              <button class="pill active" data-source-filter="all" type="button">全部</button>
+              <button class="pill" data-source-filter="textbook" type="button">📘 教材版</button>
+              <button class="pill" data-source-filter="handwritten" type="button">✍️ 手写版</button>
+            </div>
+            <div class="pill-group" id="attr-pills">
+              <button class="pill" data-attr="note" type="button" title="只看教材划线/笔记重点">★ 笔记</button>
+              <button class="pill" data-attr="mine" type="button" title="只看我标注、挖空、收藏或批注的卡片">🖍️ 标记</button>
+            </div>
+            <span class="filter-spacer"></span>
+            <button class="ctrl-btn btn-sm" id="collapse-all-btn" type="button" title="一键折叠或展开全部卡片">▾ 收起全部</button>
+          </div>
+        </section>
+
+        <section class="hero">
+          <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.0</h2>
+          <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 110 道章节测验 / 19 幅逻辑图解），支持原位无跳动盲背、多行安全标注、自定义字体颜色与 8 套日夜柔和主题。</p>
+          <div class="hero-badges">
+            <span class="h-badge">↔️ 侧边栏自由拖拽调宽</span>
+            <span class="h-badge">👁 原位 1:1 盲背零跳动</span>
+            <span class="h-badge">Aa 开源中文字体 & 自适应配色</span>
+            <span class="h-badge">🔍 全书智能模糊搜索</span>
+          </div>
+        </section>
+
+        {hub_html}
+
+        <div id="chapters-root">
+          {chapters_html}
+        </div>
+
+        <div class="empty-state" id="empty-state">
+          <p style="margin:0 0 10px;">没有找到符合当前筛选或搜索条件的考点卡片。</p>
+          <button class="btn-secondary" id="empty-reset-btn" type="button">清空全部筛选与搜索</button>
+        </div>
+      </section>
+
+      <!-- View 2: Inline Chapter Quiz -->
+      <section class="view-pane" id="view-quiz">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>📝 章节小测与错题本</h2>
+            <span class="match-count">共 110 道原教材题</span>
+          </div>
+          <div class="quiz-controls">
+            <select class="quiz-select" id="quiz-ch-select" aria-label="选择测试范围">
+              <option value="random10">🎲 全书随机抽测（10题）</option>
+              <option value="wrong">❌ 错题本重刷</option>
+              {ch_options}
+            </select>
+            <button class="btn-secondary" id="quiz-restart-btn" type="button">🔄 清空重刷</button>
+          </div>
+          <div class="quiz-status">
+            <span id="quiz-progress-text">第 1 / 10 题</span>
+            <span id="quiz-score-live">答对：0</span>
+          </div>
+          <div id="quiz-stage"></div>
+          <div class="quiz-foot">
+            <button class="btn-secondary" id="quiz-prev-btn" type="button">← 上一题</button>
+            <button class="btn-primary" id="quiz-submit-btn" type="button">提交本题</button>
+            <button class="btn-primary" id="quiz-next-btn" type="button" style="display:none;">下一题 →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 3: Inline 3D Flip Flashcards -->
+      <section class="view-pane" id="view-flashcard">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>🃏 3D 记忆闪卡</h2>
+            <span class="match-count" id="fc-counter">0 / 0</span>
+          </div>
+          <div class="fc-controls-top">
+            <select class="quiz-select" id="fc-scope-select" aria-label="选择闪卡范围">
+              <option value="all">📚 全书全部考点</option>
+              <option value="undone">⏳ 仅看未掌握考点</option>
+              <option value="starred">⭐ 仅看已收藏考点</option>
+              {ch_options}
+            </select>
+            <button class="btn-secondary" id="fc-shuffle-btn" type="button">🔀 打乱顺序</button>
+          </div>
+          <div class="fc-scene">
+            <div class="fc-card" id="fc-card" tabindex="0" role="button" aria-label="点击翻转闪卡">
+              <div class="fc-face fc-face-front" id="fc-front"></div>
+              <div class="fc-face fc-face-back" id="fc-back"></div>
+            </div>
+          </div>
+          <div class="fc-nav-row">
+            <button class="btn-secondary" id="fc-prev-btn" type="button">← 上一张</button>
+            <button class="btn-secondary" id="fc-flip-btn" type="button">🔄 翻转 (Space)</button>
+            <button class="btn-secondary" id="fc-master-btn" type="button">☑ 标为已掌握</button>
+            <button class="btn-primary" id="fc-next-btn" type="button">下一张 →</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<!-- Sidebar Full-Title Hover Tooltip -->
+<div class="nav-tooltip" id="nav-tooltip" role="tooltip" hidden></div>
+
+<!-- Floating Selection Popover (Multi-Line Safe) -->
+<div class="sel-popover" id="sel-popover" role="toolbar" aria-label="划重点工具条">
+  <button class="sel-pop-btn" data-pop="hl-yellow" type="button">🟡 黄标</button>
+  <button class="sel-pop-btn" data-pop="hl-green" type="button">🟢 绿标</button>
+  <button class="sel-pop-btn" data-pop="hl-red" type="button">🩷 粉标</button>
+  <button class="sel-pop-btn" data-pop="hl-line" type="button">〰️ 波浪线</button>
+  <button class="sel-pop-btn" data-pop="kw" type="button">✨ 中心词</button>
+  <button class="sel-pop-btn" data-pop="u-cloze" type="button">🕳️ 挖空</button>
+  <button class="sel-pop-btn" data-pop="eraser" type="button">✕ 清除</button>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-head">
+      <h3 id="settings-modal-title">⚙️ 外观、字体与复习设置</h3>
+      <button class="modal-close" type="button" data-close-modal="settings-modal">×</button>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-group-title">主题与背景</div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">柔和极简配色（4 浅 + 4 深）</div>
+          <div class="setting-desc">与 ICN 复习指南同源，顶栏 🌙 / ☀️ 可一键切换日夜</div>
+        </div>
+        <select class="setting-select" id="theme-select" aria-label="选择配色主题">
+          <optgroup label="浅色柔和">
+            <option value="crimson">绯红纸墨（默认）</option>
+            <option value="flexoki-light">Flexoki 暖宣纸</option>
+            <option value="vitesse-light">Vitesse 极简青雾</option>
+            <option value="aurora-mist">极光晴岚</option>
+          </optgroup>
+          <optgroup label="深色柔和">
+            <option value="tokyo-night">Tokyo Night 东京夜色</option>
+            <option value="kanagawa">Kanagawa 浮世夜浪</option>
+            <option value="rosepine-moon">Rosé Pine 月夜玫瑰</option>
+            <option value="flexoki-dark">Flexoki 墨夜暖纸</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">启用柔和动态渐变背景</div>
+          <div class="setting-desc">双层流动光影氛围，关闭后回到纯色背景更省电</div>
+        </div>
+        <label class="switch"><input id="ambient-toggle" type="checkbox" checked><span class="switch-slider"></span></label>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-group-title">排版与 GitHub 开源字体</div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">全局阅读字体</div>
+          <div class="setting-desc">卡片编辑内还支持对任意选中文字单独设字体与颜色</div>
+        </div>
+        <select class="setting-select" id="global-font-select" aria-label="选择全局阅读字体">
+          <option value="default">默认黑体（霞鹜新晰黑 / 苹方 / 微软雅黑）</option>
+          <option value="wenkai">温润楷体（霞鹜文楷 LXGW WenKai）</option>
+          <option value="serif">典雅宋体（思源宋体 Noto Serif CJK）</option>
+          <option value="fangsong">古韵仿宋（京华老宋 / 仿宋）</option>
+          <option value="mono">等宽清爽（Maple Mono NF CN）</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">正文字号缩放</div>
+          <div class="setting-desc">点击百分比一键复位 100%</div>
+        </div>
+        <div class="font-group">
+          <button class="font-btn" id="font-dec-btn" type="button">A-</button>
+          <button class="font-pct" id="font-reset-btn" type="button">100%</button>
+          <button class="font-btn" id="font-inc-btn" type="button">A+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">联网加载 GitHub 开源字体分片</div>
+          <div class="setting-desc" id="online-font-status">默认开启，按需分片加载，离线自动无感回退到系统/本地字体。</div>
+        </div>
+        <label class="switch"><input id="online-font-toggle" type="checkbox" checked><span class="switch-slider"></span></label>
+      </div>
+      <div class="font-credits">
+        开源字体来源：
+        <a href="https://github.com/lxgw/LxgwWenKai" target="_blank" rel="noopener">LXGW WenKai</a> ·
+        <a href="https://github.com/adobe-fonts/source-han-serif" target="_blank" rel="noopener">Source Han Serif</a> ·
+        <a href="https://github.com/subframe7536/maple-font" target="_blank" rel="noopener">Maple Mono</a> ·
+        <a href="https://github.com/KonghaYao/chinese-free-web-font-storage" target="_blank" rel="noopener">中文网字计划</a>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-group-title">挖空与背诵偏好</div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">启用自带的挖空标注（中心词）</div>
+          <div class="setting-desc">关闭后仅保留你自己的「自挖空」标注，互不干扰</div>
+        </div>
+        <label class="switch"><input id="builtin-cloze-toggle" type="checkbox" checked><span class="switch-slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">挖空时同时遮盖我的自定义划重点</div>
+          <div class="setting-desc">开启「🙈 挖空」模式时一并隐藏黄/绿/粉标重点</div>
+        </div>
+        <label class="switch"><input id="mask-hl-toggle" type="checkbox"><span class="switch-slider"></span></label>
+      </div>
+    </div>
+
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button class="btn-secondary" id="settings-open-backup-btn" type="button">📦 导入/导出与恢复</button>
+      <button class="btn-primary" type="button" data-close-modal="settings-modal">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- Structured WYSIWYG Card Edit Modal (Multi-Line Safe + Font & Adaptive Color) -->
+<div class="modal-backdrop" id="edit-card-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-card-modal-title">
+    <div class="modal-head">
+      <h3 id="edit-card-modal-title">✏️ 编辑考点卡片</h3>
+      <button class="modal-close" type="button" data-close-modal="edit-card-modal">×</button>
+    </div>
+    <form id="edit-card-form">
+      <div class="ec-fmt-bar" id="ec-fmt-bar" role="toolbar" aria-label="文字格式工具栏">
+        <div class="ec-fmt-row">
+          <button class="ec-fmt-btn fmt-kw" type="button" data-ec-fmt="kw" title="标为核心中心词">✨ 中心词</button>
+          <button class="ec-fmt-btn fmt-cloze" type="button" data-ec-fmt="u-cloze" title="设为自定义独立挖空">🕳️ 自挖空</button>
+          <button class="ec-fmt-btn" type="button" data-ec-fmt="tbhl" title="教材划线">🖍 划线</button>
+          <button class="ec-fmt-btn" type="button" data-ec-fmt="bold" title="加粗"><strong>B</strong> 加粗</button>
+          <button class="ec-fmt-btn" type="button" data-ec-fmt="hl-yellow" title="黄色荧光标">🟡</button>
+          <button class="ec-fmt-btn" type="button" data-ec-fmt="hl-green" title="绿色荧光标">🟢</button>
+          <button class="ec-fmt-btn" type="button" data-ec-fmt="hl-red" title="粉色荧光标">🩷</button>
+          <button class="ec-fmt-btn" type="button" data-ec-fmt="hl-line" title="波浪下划线">〰️</button>
+          <button class="ec-fmt-btn fmt-clear" type="button" data-ec-fmt="clear" title="清除选中范围的格式、字体与颜色（保留多行结构）">🧹 清除格式</button>
+        </div>
+        <div class="ec-fmt-row">
+          <select class="ec-font-select" id="ec-font-select" aria-label="设置选中文字字体">
+            <option value="">Aa 字体...</option>
+            <option value="default">恢复默认字体</option>
+            <option value="wenkai">霞鹜文楷（温润）</option>
+            <option value="serif">思源宋体（典雅）</option>
+            <option value="fangsong">京华老宋（仿宋）</option>
+            <option value="mono">Maple 等宽</option>
+          </select>
+          <div class="ec-color-dots" aria-label="快捷语义文字颜色">
+            <button class="ec-color-dot" type="button" data-ec-color="red" style="background:#c4283b;" title="绯红（深色自动提亮）"></button>
+            <button class="ec-color-dot" type="button" data-ec-color="blue" style="background:#1d4ed8;" title="深海蓝（深色自动提亮）"></button>
+            <button class="ec-color-dot" type="button" data-ec-color="green" style="background:#157a4f;" title="松针绿（深色自动提亮）"></button>
+            <button class="ec-color-dot" type="button" data-ec-color="amber" style="background:#b45309;" title="琥珀棕（深色自动提亮）"></button>
+            <button class="ec-color-dot" type="button" data-ec-color="purple" style="background:#6d28d9;" title="紫罗兰（深色自动提亮）"></button>
+            <button class="ec-color-dot" type="button" data-ec-color="teal" style="background:#0f766e;" title="青碧（深色自动提亮）"></button>
+            <button class="ec-color-dot" type="button" data-ec-color="orange" style="background:#c2410c;" title="赤橙（深色自动提亮）"></button>
+            <button class="ec-color-dot" type="button" data-ec-color="gray" style="background:#64748b;" title="柔灰（深色自动提亮）"></button>
+          </div>
+          <input class="ec-color-picker" id="ec-color-picker" type="color" value="#b83b4a" title="自定义文字颜色">
+          <button class="ec-fmt-btn" type="button" data-ec-color="clear" title="恢复默认文字颜色">默认色</button>
+        </div>
+        <span class="ec-fmt-tip">💡 支持跨多行选中批量标注/清除，自动保留原有段落与 ①②③ 排版结构。</span>
+      </div>
+
+      <div class="form-row">
+        <label for="ec-title">题目标题</label>
+        <input id="ec-title" type="text" required>
+      </div>
+      <div class="form-row">
+        <label>要点引导句（选填）</label>
+        <div id="ec-lead" class="ec-rich-input" contenteditable="true" data-placeholder="选填，例如：三大重大时代课题："></div>
+      </div>
+      <div class="form-row">
+        <label>速背要点（支持增删与 ↑↓ 重排，保存自动重排 ①②③）</label>
+        <div class="ec-pt-list" id="ec-points-list"></div>
+        <button class="btn-secondary" id="ec-add-pt-btn" type="button" style="padding:4px 10px;font-size:12.5px;">＋ 新增一条要点</button>
+      </div>
+      <div class="form-row">
+        <label>💡 助记与总结（选填）</label>
+        <div id="ec-summary" class="ec-rich-input ec-rich-multi" contenteditable="true" data-placeholder="输入记忆口诀、定位词对比或个人总结..."></div>
+      </div>
+      <div class="form-row">
+        <label>📖 完整原文（支持跨多行选区标注字体、颜色与高亮）</label>
+        <div id="ec-detail" class="ec-rich-input ec-rich-tall" contenteditable="true" data-placeholder="输入完整教材原文或补充内容..."></div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button class="btn-secondary" id="ec-restore-btn" type="button">↺ 恢复原版</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" type="button" data-close-modal="edit-card-modal">取消</button>
+          <button class="btn-primary" type="submit">💾 保存修改</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Custom Card Modal -->
+<div class="modal-backdrop" id="add-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <div class="modal-head">
+      <h3 id="add-modal-title">＋ 新增自定义考点卡片</h3>
+      <button class="modal-close" type="button" data-close-modal="add-modal">×</button>
+    </div>
+    <form id="add-card-form">
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="new-ch">所属章节</label>
+          <select id="new-ch">{ch_options}</select>
+        </div>
+        <div class="form-row">
+          <label for="new-type">题型分类</label>
+          <select id="new-type">
+            <option value="choice">选择</option>
+            <option value="short" selected>简答</option>
+            <option value="essay">论述</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="new-title">考点标题 *</label>
+          <input id="new-title" type="text" required placeholder="例如：老师课堂补充的重点问题">
+        </div>
+        <div class="form-row">
+          <label for="new-pages">对应页码（可选）</label>
+          <input id="new-pages" type="text" placeholder="例如：P88 或 课堂补充">
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="new-brief">速背要点 *（支持用 {{{{关键词}}}} 自动生成独立挖空）</label>
+        <textarea id="new-brief" required placeholder="输入该考点的核心要点，可用 {{{{挖空词}}}} 快捷标记..."></textarea>
+      </div>
+      <div class="form-row">
+        <label for="new-detail">完整原文与详细展开（可选）</label>
+        <textarea id="new-detail" placeholder="输入完整教材段落、课堂笔记或答题要点..."></textarea>
+      </div>
+      <div class="form-row">
+        <label for="new-summary">助记口诀或总结（可选）</label>
+        <input id="new-summary" type="text" placeholder="例如：口诀或防混提示">
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" type="button" data-close-modal="add-modal">取消</button>
+        <button class="btn-primary" type="submit">添加到复习页</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Backup & Management Modal -->
+<div class="modal-backdrop" id="backup-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+    <div class="modal-head">
+      <h3 id="backup-modal-title">📦 备份、无损合并与数据管理</h3>
+      <button class="modal-close" type="button" data-close-modal="backup-modal">×</button>
+    </div>
+    <div class="backup-box">
+      <h4>1. 下载含我修改的独立单文件 HTML（推荐）</h4>
+      <p>将全部划重点、字体颜色标注、挖空、批注、自定义卡片、刷题记录与设置直接内嵌为单个离线 HTML。</p>
+      <div class="backup-actions">
+        <button class="btn-primary" id="export-html-btn" type="button">📥 下载定制版 HTML</button>
+      </div>
+    </div>
+    <div class="backup-box">
+      <h4>2. JSON 备份与跨版本无损导入</h4>
+      <p>支持导入旧版 v1.x 或新版导出的 <strong>.json / .html</strong> 文件，按字段自动合并，不覆盖已有笔记。</p>
+      <div class="backup-actions">
+        <button class="btn-secondary" id="export-json-btn" type="button">导出 JSON 备份</button>
+        <label class="btn-secondary" style="display:inline-flex;align-items:center;cursor:pointer;">
+          📂 导入 .html / .json
+          <input id="import-json-input" type="file" accept=".json,.html,application/json,text/html" style="display:none;">
+        </label>
+      </div>
+    </div>
+    <div class="backup-box">
+      <h4>3. 卡片管理与重置</h4>
+      <p id="hidden-cards-info">当前没有隐藏的内置卡片。</p>
+      <div class="backup-actions">
+        <button class="btn-secondary" id="restore-hidden-btn" type="button">恢复所有已隐藏卡片</button>
+        <button class="btn-danger" id="confirm-reset-all-btn" type="button">清空全部自定义修改</button>
+      </div>
+      <div id="reset-confirm-bar" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-strong);font-size:12.5px;">
+        <span style="color:var(--err);font-weight:700;">确定要清空全部标注、编辑、批注、小测记录和自定义卡片吗？</span>
+        <div style="margin-top:6px;display:flex;gap:8px;">
+          <button class="btn-danger" id="do-reset-all-btn" type="button">确认重置</button>
+          <button class="btn-secondary" id="cancel-reset-all-btn" type="button">取消</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-secondary" type="button" data-close-modal="backup-modal">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Back-to-Top with SVG Progress Ring -->
+<button class="back-to-top" id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部">
+  <svg class="btt-ring" viewBox="0 0 46 46" aria-hidden="true">
+    <circle class="btt-ring-bg" cx="23" cy="23" r="20"></circle>
+    <circle class="btt-ring-fg" id="btt-ring-fg" cx="23" cy="23" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"></circle>
+  </svg>
+  <span class="btt-arrow">↑</span>
+</button>
+
+<!-- Toast -->
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toast-msg"></span>
+  <button class="toast-undo" id="toast-undo" type="button" style="display:none;">撤销</button>
+</div>
+
+<script id="embedded-user-state" type="application/json">null</script>
+<script>
+{quizzes_js}
+{JS_CONTENT}
+</script>
+</body>
+</html>
+"""
+
+
+def main() -> int:
+    os.makedirs(DIST_DIR, exist_ok=True)
+    html_out = build_html()
+    index_path = os.path.join(ROOT_DIR, "index.html")
+    dist_path = os.path.join(DIST_DIR, "习概期末复习指南.html")
+    for p in (index_path, dist_path):
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(html_out)
+    print(f"Built {index_path} ({len(html_out.encode('utf-8'))} bytes)")
+    print(f"Built {dist_path} ({len(html_out.encode('utf-8'))} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
