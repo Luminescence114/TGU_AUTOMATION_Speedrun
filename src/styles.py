@@ -1084,23 +1084,30 @@ html[data-motion="enhanced"] .nav-exp-btn {
   color: var(--muted);
 }
 mark.search-hl {
-  background: rgba(250, 204, 21, 0.36);
-  color: inherit;
-  padding: 0 2px;
-  border-radius: 3px;
-  box-shadow: inset 0 -1.5px 0 rgba(180, 83, 9, 0.55);
+  background: rgba(14, 165, 233, 0.22);
+  color: #0369a1;
+  padding: 0 3px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(2, 132, 199, 0.72);
+  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.16);
 }
 mark.search-hl.is-fuzzy {
-  background: color-mix(in srgb, var(--accent-soft) 90%, transparent);
-  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--accent) 52%, transparent);
+  background: rgba(99, 102, 241, 0.13);
+  color: #4338ca;
+  border: 1px dashed rgba(99, 102, 241, 0.65);
+  box-shadow: none;
 }
 html[data-mode="dark"] mark.search-hl {
-  background: rgba(250, 204, 21, 0.24);
-  box-shadow: inset 0 -1.5px 0 rgba(250, 204, 21, 0.65);
+  background: rgba(56, 189, 248, 0.24);
+  color: #e0f2fe;
+  border: 1.5px solid rgba(56, 189, 248, 0.80);
+  box-shadow: 0 1px 5px rgba(56, 189, 248, 0.20);
 }
 html[data-mode="dark"] mark.search-hl.is-fuzzy {
-  background: color-mix(in srgb, var(--accent-soft) 80%, transparent);
-  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--accent) 62%, transparent);
+  background: rgba(129, 140, 248, 0.20);
+  color: #e0e7ff;
+  border: 1px dashed rgba(165, 180, 252, 0.72);
+  box-shadow: none;
 }
 
 .filter-row {

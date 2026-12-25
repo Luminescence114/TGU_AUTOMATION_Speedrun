@@ -4,6 +4,12 @@
 
 ---
 
+## [v2.8.3.1] - 2026-12-25
+### 样式微调：搜索高亮配色与用户标注彻底区分
+- 将 `mark.search-hl`（直接匹配）由琥珀黄改为带实线描边的天青蓝（浅色 `#0369a1` / 深色 `#e0f2fe`），`mark.search-hl.is-fuzzy`（跳字匹配）改为靛紫虚线框，避免与黄/绿/粉荧光标注混色。
+
+---
+
 ## [v2.8.3] - 2026-12-25
 ### 搜索关键词无损高亮
 - 新增 `findSearchHighlightRanges` / `highlightMatchHtml` / `applySearchHighlights` / `stripSearchHighlights`，在主复习页搜索、闪卡总览搜索与题库目录搜索中自动高亮直接匹配词（琥珀底纹）与中文跳字匹配（主题色底纹）。

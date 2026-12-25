@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.8.3.
+"""Portable single-file builder for Xigai Review Guide v2.8.3.1.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.8.3（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.8.3.1（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -352,7 +352,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.8.3</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.8.3.1</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
