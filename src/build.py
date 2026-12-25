@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.7.1.
+"""Portable single-file builder for Xigai Review Guide v2.7.2.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.7.1（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.7.2（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -347,7 +347,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.7.1</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.7.2</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -366,12 +366,12 @@ def build_html() -> str:
                   <strong>划词标注 &amp; 点击挖空</strong>
                   <button type="button" class="guide-mini-btn" id="demo-cloze-toggle">切换挖空演示</button>
                 </div>
-                <p class="guide-desc">在卡片正文或总舱定位表划选文字即可标高亮/挖空；开启「🙈 挖空」后点击遮块逐个揭晓。</p>
+                <p class="guide-desc">在卡片正文或总舱定位表划选文字，可自由叠加荧光与波浪线或设挖空；开启「🙈 挖空」后点击遮块逐个揭晓。</p>
                 <div class="guide-demo guide-demo-cloze" id="demo-cloze-box">
                   <span>“两个结合”是取得成功的</span>
                   <button type="button" class="demo-cloze-chip" title="点击揭晓/遮盖">最大法宝</button>
                   <span>，</span>
-                  <span class="demo-hl-sweep">高质量发展</span>
+                  <span class="demo-hl-sweep demo-wave-sample">高质量发展</span>
                   <span>是首要任务。</span>
                 </div>
               </div>
@@ -456,6 +456,43 @@ def build_html() -> str:
                     <button type="button" class="demo-tl-dot" data-demo-tl="2035：基本实现社会主义现代化">2035</button>
                   </div>
                   <div class="demo-tl-caption" id="demo-tl-caption">2012.11：首次提出“中国梦”</div>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">7</span>
+                  <strong>智能搜索（直接匹配优先 + 跳字）</strong>
+                  <button type="button" class="guide-mini-btn" id="demo-search-try">填入真搜索 ↗</button>
+                </div>
+                <p class="guide-desc">按 <code>/</code> 快捷展开搜索；完整词直接命中优先置顶，也支持空格多词、中文跳字与页码检索。</p>
+                <div class="guide-demo guide-demo-search" id="demo-search-box">
+                  <div class="demo-search-chips">
+                    <button type="button" class="demo-q-chip active" data-demo-q="共同富裕">共同富裕</button>
+                    <button type="button" class="demo-q-chip" data-demo-q="两个结合 原则">两个结合 原则</button>
+                    <button type="button" class="demo-q-chip" data-demo-q="共富">共富（跳字）</button>
+                  </div>
+                  <div class="demo-search-preview" id="demo-search-preview">
+                    <div class="demo-s-row"><span class="demo-s-tag is-direct">直接匹配</span><span>扎实推动共同富裕</span></div>
+                    <div class="demo-s-row"><span class="demo-s-tag is-fuzzy">模糊相关</span><span>共建共享同心圆…</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">8</span>
+                  <strong>组卷模考（10 题整卷判分）</strong>
+                  <button type="button" class="guide-mini-btn" id="demo-paper-grade">模拟交卷</button>
+                </div>
+                <p class="guide-desc">切到「章节刷题 → 组卷模考」默认抽 10 题，支持答题卡跳题、整卷一次判分与错题自动入本。</p>
+                <div class="guide-demo guide-demo-paper" id="demo-paper-box">
+                  <div class="demo-sheet-row" role="group" aria-label="迷你答题卡示例">
+                    <button type="button" class="demo-sheet-cell is-ans" data-demo-qnum="1">1</button>
+                    <button type="button" class="demo-sheet-cell is-ans" data-demo-qnum="2">2</button>
+                    <button type="button" class="demo-sheet-cell is-ans" data-demo-qnum="3">3</button>
+                    <button type="button" class="demo-sheet-cell" data-demo-qnum="4">4</button>
+                    <button type="button" class="demo-sheet-cell is-ans" data-demo-qnum="5">5</button>
+                  </div>
+                  <div class="demo-paper-status" id="demo-paper-status">已答 4/5 · 点题号切换，点「模拟交卷」看判分</div>
                 </div>
               </div>
             </div>

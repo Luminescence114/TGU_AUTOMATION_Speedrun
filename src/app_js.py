@@ -3284,6 +3284,86 @@ JS_CONTENT = r"""
       e.currentTarget.classList.toggle("flipped");
     });
 
+    // Hero micro-demo 7: Direct-first & fuzzy search preview (v2.7.2)
+    const DEMO_SEARCH_MAP = {
+      "共同富裕": [
+        { direct: true, text: "扎实推动共同富裕" },
+        { direct: false, text: "共建共享同心圆…" }
+      ],
+      "两个结合 原则": [
+        { direct: true, text: "三大重大时代课题与“两个结合”" },
+        { direct: false, text: "坚持守正创新基本原则…" }
+      ],
+      "共富": [
+        { direct: false, text: "扎实推动共同富裕（跳字命中）" },
+        { direct: false, text: "促进全体人民共同富裕" }
+      ]
+    };
+    let activeDemoQ = "共同富裕";
+    document.getElementById("demo-search-box")?.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-demo-q]");
+      if (!chip) return;
+      activeDemoQ = chip.dataset.demoQ || "共同富裕";
+      document.querySelectorAll("#demo-search-box .demo-q-chip").forEach((c) => c.classList.toggle("active", c === chip));
+      const pv = document.getElementById("demo-search-preview");
+      const rows = DEMO_SEARCH_MAP[activeDemoQ] || [];
+      if (pv) {
+        pv.innerHTML = rows.map((r) =>
+          '<div class="demo-s-row"><span class="demo-s-tag ' + (r.direct ? "is-direct" : "is-fuzzy") + '">' +
+          (r.direct ? "直接匹配" : "模糊相关") + '</span><span>' + escapeHtml(r.text) + '</span></div>'
+        ).join("");
+      }
+    });
+    document.getElementById("demo-search-try")?.addEventListener("click", () => {
+      setSearchQuery(activeDemoQ);
+      document.getElementById("search-status-bar")?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+    });
+
+    // Hero micro-demo 8: Batch exam answer-sheet preview (v2.7.2)
+    let demoPaperGraded = false;
+    const demoPaperBtn = document.getElementById("demo-paper-grade");
+    const demoPaperStatus = document.getElementById("demo-paper-status");
+    function updateDemoPaperCount() {
+      const cells = Array.from(document.querySelectorAll("#demo-paper-box .demo-sheet-cell"));
+      const ansCnt = cells.filter((c) => c.classList.contains("is-ans")).length;
+      if (demoPaperStatus) demoPaperStatus.textContent = "已答 " + ansCnt + "/5 · 点题号切换，点「模拟交卷」看判分";
+    }
+    document.getElementById("demo-paper-box")?.addEventListener("click", (e) => {
+      const cell = e.target.closest(".demo-sheet-cell");
+      if (!cell) return;
+      if (demoPaperGraded) {
+        demoPaperGraded = false;
+        document.querySelectorAll("#demo-paper-box .demo-sheet-cell").forEach((c) => c.classList.remove("is-ok", "is-bad"));
+        if (demoPaperBtn) demoPaperBtn.textContent = "模拟交卷";
+      }
+      cell.classList.toggle("is-ans");
+      updateDemoPaperCount();
+    });
+    demoPaperBtn?.addEventListener("click", () => {
+      const cells = Array.from(document.querySelectorAll("#demo-paper-box .demo-sheet-cell"));
+      if (demoPaperGraded) {
+        demoPaperGraded = false;
+        cells.forEach((c) => {
+          c.classList.remove("is-ok", "is-bad");
+          c.classList.toggle("is-ans", c.dataset.demoQnum !== "4");
+        });
+        demoPaperBtn.textContent = "模拟交卷";
+        updateDemoPaperCount();
+        return;
+      }
+      demoPaperGraded = true;
+      let okCnt = 0;
+      cells.forEach((c) => {
+        const isAns = c.classList.contains("is-ans");
+        const isSampleOk = isAns && c.dataset.demoQnum !== "3";
+        c.classList.toggle("is-ok", isSampleOk);
+        c.classList.toggle("is-bad", !isSampleOk);
+        if (isSampleOk) okCnt++;
+      });
+      demoPaperBtn.textContent = "重置示例";
+      if (demoPaperStatus) demoPaperStatus.textContent = "模拟判分：" + okCnt + "/5 · 错题自动入错题本";
+    });
+
     // Mindmap controls global toggle
     document.getElementById("mindmap-toggle-btn")?.addEventListener("click", () => {
       const boxes = Array.from(document.querySelectorAll(".mindmap-box"));
