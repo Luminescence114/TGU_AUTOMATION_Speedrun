@@ -3,11 +3,11 @@ name: interactive-study-web-guide
 description: Build or update single-file offline interactive HTML exam review web apps from textbooks, PPTs, syllabi, or notes (including flashcards, 3-tab quiz & batch exam paper, memory hub, mindmaps, multi-branch GitHub Pages publishing, and incremental source merging). Use whenever the user asks to create, revise, or merge study materials into an interactive review webpage, exam prep guide, flashcards/quiz HTML app, or mentions 复习网页, 互动复习, 考前总复习, 刷题闪卡, 组卷模考, or updating an existing review HTML file.
 ---
 
-# 互动考前复习网页制作指南与 Skill 规范（v2.2）
+# 互动考前复习网页制作指南与 Skill 规范（v2.3）
 
 > 适用于将课程教材、PPT、考纲、题库文档（`.doc`/`.docx`）与手写笔记，整理为**单文件离线可用、桌面与手机双端自适应、支持多分支 GitHub Pages 聚合发布**的交互式期末复习网页（HTML）。
 >
-> 本规范整合了理工图解型课程（如 `icn` v1.4.0）与记忆背诵型课程（如 `xigai` v2.0.0–v2.8.0）的全部实战成果。新开对话只需加载本 Skill 并提供课程资料，即可**零返工直接交付成熟形态**。
+> 本规范整合了理工图解型课程（如 `icn` v1.4.0）与记忆背诵型课程（如 `xigai` v2.0.0–v2.10.0）的全部实战成果。新开对话只需加载本 Skill 并提供课程资料，即可**零返工直接交付成熟形态**。
 
 ---
 
@@ -283,6 +283,8 @@ description: Build or update single-file offline interactive HTML exam review we
 | **平滑滚轮掉帧 (~30fps) / 首帧停顿 / 与 `scroll-behavior: smooth` 打架** | 每帧 `onScrollUpdate()` 读取 `scrollHeight`/`offsetHeight`/数十次 `getBoundingClientRect()` 触发布局抖动；`wheel` 内用 `performance.now()` 初始化导致首帧 `rAF now < wheelLastTime`；`scrollTo` 后回读 `scrollY` 量化取整；每帧被 CSS `scroll-behavior: smooth` 重启过渡 | 重型 `runScrollSpy()` 改 `100ms` 节流 + `120ms` 尾部校准与 `O(1)` 引用切换；浮点 `wheelCurY` + `wheelLastTime = 0` 首帧保护；滚轮期挂 `html.is-wheel-scrolling { scroll-behavior: auto !important; }`；仅在 `enhanced` 增强模式启用 |
 | **搜索胶囊下拉被裁剪 / 关闭搜索回不到原位置** | `#tb-search-box` 设了 `overflow: hidden` 会截断子级历史下拉；`content-visibility: auto` 在恢复 `scrollY` 时出现高度估算漂移 | `#search-recent-pop` 挂载在 `<body>` 用 `position: fixed` 定位；关闭搜索还原 `savedY` 后再在 `rAF` 里按锚点卡片 `top` 差值执行 `window.scrollBy` 校准 |
 | **浅底色激活态按钮鼠标悬浮变成白字看不清** | 全局 `.ctrl-btn.active:hover { color: #fff }` 权重覆盖了浅色柔底激活态按钮（如挖空/盲背/收藏夹/速背原文） | 对使用柔和浅底的激活态按钮显式编写更高权重 `:hover`（如 `.ctrl-btn.recite-cycle-btn.active[data-recite="blind"]:hover`），加深底色并保留高对比深色文字与 `filter: none` |
+| **搜索排序结果容器与聚焦高亮** | 搜索重排若把卡片移出 `#chapters-root`，委托监听会失效；`display: flex` 标题插入 `<mark>` 会变竖排；父级 `opacity` 会一起冲淡高亮；散字跳字与 UI 工具栏易产生假命中 | 将 `#search-results-list` 与 `#chapters-root` 包进公共委托容器 **`#study-cards-stage`**，先处理 `[data-search-toggle]` / `[data-action]` 再处理「点击卡片任意非交互区原地退出搜索」；`.card-title` 改用 **`display: block` + 绝对定位箭头**；`mark.search-hl` 写 `display: inline; box-decoration-break: clone`；按**语义字段分层（标题 > 速背 > 原文 > 助记/图解/批注 > 章节/页码）**排除 `.edit-toolbar` 并用同句紧窗子序列（章号/页码查询禁用模糊）；命中段用纯文字色暗化（禁父级 `opacity`）突出高亮，标题命中默认收起，附单卡与全局展开切换 |
+| **速背/原文全局切换硬切丢位置** | `mode-brief` / `mode-full` 瞬间改变所有卡片高度，导致阅读位置飞走，且 `content-visibility: auto` 造成高度估算漂移 | 切换前调用 `captureViewportAnchor` 锁定当前视口可见卡片（`full -> brief` 时将负 `rectTop` 钳制至吸顶栏下沿防飞出），切换后以 `scrollBehavior = "auto"` + **双帧 `rAF` 校准**锁回原位，并在增强模式下对当前视口卡片播放轻柔淡入/滑入与 `.mode-anchor-pulse` 定位脉冲 |
 | **Windows 下 Git 代理 TLS 报错 / SHA-256 不一致** | 代理下 HTTP/2 易触发 `TLS connect error`；CRLF 换行与线上 LF 哈希不同 | Git 加 `-c http.proxy=... -c http.version=HTTP/1.1`；比对本地与线上 SHA-256 前先将 `\r\n` 归一化为 `\n` |
 
 ---
@@ -294,7 +296,7 @@ description: Build or update single-file offline interactive HTML exam review we
 ### 模板 A：新建一门课程复习网页
 
 ```text
-请按 interactive-study-web-guide（v2.2）默认基线，把上传的《<课程名>》资料做成单文件离线互动复习网页。
+请按 interactive-study-web-guide（v2.3）默认基线，把上传的《<课程名>》资料做成单文件离线互动复习网页。
 仓库分支：<course-slug>（本地存储键名：<course-slug>_review_state），保留原有全部考点与题库不编造。
 特殊要求：<可选：例如“含电路/拓扑图需加 Canvas 3D 与全屏灯箱”，或写“无”>
 ```
@@ -302,7 +304,7 @@ description: Build or update single-file offline interactive HTML exam review we
 ### 模板 B：合并新资料或迭代现有复习网页
 
 ```text
-请按 interactive-study-web-guide（v2.2），将新上传的<笔记/题库文件>增量合并到现有《<课程名>》网页并升级版本号。
+请按 interactive-study-web-guide（v2.3），将新上传的<笔记/题库文件>增量合并到现有《<课程名>》网页并升级版本号。
 请先完成去重清洗、零泄题检查与 Node 语法/单测校验，通过后推送对应分支并同步更新 main 聚合页。
 本次额外改动：<可选，或写“无”>
 ```
