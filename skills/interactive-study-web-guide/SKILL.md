@@ -3,11 +3,11 @@ name: interactive-study-web-guide
 description: Build or update single-file offline interactive HTML exam review web apps from textbooks, PPTs, syllabi, or notes (including flashcards, 3-tab quiz & batch exam paper, memory hub, mindmaps, multi-branch GitHub Pages publishing, and incremental source merging). Use whenever the user asks to create, revise, or merge study materials into an interactive review webpage, exam prep guide, flashcards/quiz HTML app, or mentions 复习网页, 互动复习, 考前总复习, 刷题闪卡, 组卷模考, or updating an existing review HTML file.
 ---
 
-# 互动考前复习网页制作指南与 Skill 规范（v2.1）
+# 互动考前复习网页制作指南与 Skill 规范（v2.2）
 
 > 适用于将课程教材、PPT、考纲、题库文档（`.doc`/`.docx`）与手写笔记，整理为**单文件离线可用、桌面与手机双端自适应、支持多分支 GitHub Pages 聚合发布**的交互式期末复习网页（HTML）。
 >
-> 本规范整合了理工图解型课程（如 `icn` v1.4.0）与记忆背诵型课程（如 `xigai` v2.0.0–v2.7.0）的全部实战成果。新开对话只需加载本 Skill 并提供课程资料，即可**零返工直接交付成熟形态**。
+> 本规范整合了理工图解型课程（如 `icn` v1.4.0）与记忆背诵型课程（如 `xigai` v2.0.0–v2.8.0）的全部实战成果。新开对话只需加载本 Skill 并提供课程资料，即可**零返工直接交付成熟形态**。
 
 ---
 
@@ -20,7 +20,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | 模块 | 默认交付标准 |
 | :--- | :--- |
 | **工程与离线** | 模块化 `src/` + 纯 Python 3 标准库一键构建，同步输出 `index.html` 与 `dist/<课程名>.html`；按课程隔离 `localStorage` 键名；零 `alert`/`confirm`/`prompt`；默认零外部依赖离线可用（开源字体支持联网增强 + 静默离线回退）。 |
-| **顶栏与搜索** | 桌面三列对称（左品牌、中三主标签、右日期实时时钟与折叠箭头），非考点视图自动收起第二行；宽屏（`>= 1200px`）第二栏直接集成**字体选择 + 字号缩放 + 可展开搜索小横条**（`112px -> 256px`），并隐藏下方重复搜索栏；全站搜索（主复习页、闪卡总览、题库目录）统一遵循**直接匹配优先并按匹配度降序排**；手机端（`<= 900px`）采用实底双层不重叠顶栏。 |
+| **顶栏与搜索** | 桌面三列对称（左品牌、中三主标签、右日期实时时钟、**全屏切换 `#fullscreen-btn`**、日夜、设置与折叠箭头），非考点视图自动收起第二行；宽屏（`>= 1200px`）第二栏直接集成**字体选择 + 字号缩放 + 可展开搜索小横条**（`112px -> 256px`），并隐藏下方重复搜索栏；筛选栏提供独立 **`⭐ 收藏夹 (N)`** 筛选胶囊；全站搜索（主复习页、闪卡总览、题库目录）统一遵循**直接匹配优先并按匹配度降序排**；手机端（`<= 900px`）采用实底双层不重叠顶栏。 |
 | **侧边栏目录** | 右边缘拖拽调宽（`190–460px`，双击复位）；宽屏左侧透明渐变羽化融合背景；支持展开每章**具体考点/题目树**（`▸` 逐章展开 + 一键展开/收起题目）；悬停显示完整标题气泡；底部/顶部实时定位胶囊 + 滚动跟随（`1.4s` 手动冷却不抢滚动）；切到刷题/闪卡时自动收回，回到考点自动恢复原状。 |
 | **Hero 引导框** | 支持折叠并持久化；**收起态仅保留第一行标题与按钮**（隐藏副标题小字）；展开态内置 **8 张柔和交互/动效微示例卡**（挖空与荧光/波浪线叠加、原地盲背、侧栏树/调宽、3D 拖拽翻卡与快捷键、收藏与错题、迷你时间轴与设置提示、直接匹配优先+跳字模糊搜索演示与一键填入、组卷模考迷你答题卡判分演示）。 |
 | **章节与导图** | 强章节边界（加大章间距、顶分割线、渐变强调色左条 `.ch-head` 与大号章标题）；每章思维导图**独立展开/收起**（禁止全局锁死），顶栏按钮仅作批量全开/全收；导图折叠态隐藏 `.mm-expand-all-btn`。 |
@@ -28,7 +28,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | **考前速查总舱** | 默认折叠；含**定位词/易混对比表**（可编辑 + `{{挖空}}` + 遮罩自测；**操作列与管理控件默认隐藏**，点击 `⚙️ 编辑条目` 才显现）与**交互式时间轴/公式轴**（宽屏横轴滚轮拖拽、手机竖轴左轨、时代筛选、遮罩自测与节点增删改）。 |
 | **三标签刷题系统** | ① `✏️ 刷题练习`（分组范围、随机 10/20/30、收藏/错题/模拟卷/分章、**选项打乱**、手动收藏与错题、单题重做）；② `📄 组卷模考`（默认 10 题、答题卡跳转、未答二次确认提交、一次性判卷、计时、错题自动入错题本）；③ `📋 题库与错题本`（全题检索、收藏/错题筛选、手动增删、展开答案、一键去做此题）。 |
 | **3D 记忆闪卡** | **统一固定物理高度**（桌面 `clamp(390px, 50vh, 470px)` / 手机 `clamp(340px, 56dvh, 460px)`，长答案于卡内 `.fc-back-scroll` 滚动防跳动）；点击卡片或 `Space` 翻转（不放冗余翻转按钮）；仅在增强动效下开启**横向按住拖拽 3D 翻卡**与**双层并行「抽走顶卡」上下张切换**；掌握总览保留 SVG 环形进度、统计徽章、可点击热力条、`▶ 下张未熟` 与可折叠可搜索双列卡片总览抽屉（**不放冗余线性进度条**）。 |
-| **动效引擎** | 设置页提供 `增强 / 默认` 动效切换；零依赖离线 WAAPI FLIP 引擎驱动展开/收起、滑动顶栏胶囊 `.nav-pill-ink` 与方向感知页面切换；批量操作自动绕过 FLIP 保持 60fps。 |
+| **动效与滚轮** | 设置页提供 `增强 / 默认` 动效切换与**丝滑鼠标滚轮优化开关**（`smoothWheel: true`，短尾阻尼 `TAU = 46ms` 仅接管离散鼠标滚轮）；零依赖离线 WAAPI FLIP 引擎驱动展开/收起、滑动顶栏胶囊 `.nav-pill-ink` 与方向感知页面切换；批量操作自动绕过 FLIP 保持 60fps。 |
 | **理工图解扩展** | 含空间结构/原理图的课程额外启用零 CDN Canvas 3D 拓扑模型 + 宽图 SVG 手机横滑 + 全站点击图片全屏矢量缩放/横屏灯箱（见第五节 7）。 |
 
 > 极简开局提示词模板已放在文末 [第七节](#七极简开局提示词模板)，可直接复制使用。
@@ -63,7 +63,7 @@ description: Build or update single-file offline interactive HTML exam review we
 推荐采用「**一分支一课程**」仓库布局：
 - `main` 分支：总说明 `README.md`、`courses.json`、聚合构建脚本 `scripts/build_portal.py`、`.github/workflows/deploy-pages.yml` 与本 `skills/` 目录。
 - `<course-branch>` 分支：独立维护该课程源码、成品 `index.html` 与完整 `git log`。
-- **版本标签加课程前缀**（如 `icn-v1.4.0`、`xigai-v2.7.0`），避免多课程标签冲突。
+- **版本标签加课程前缀**（如 `icn-v1.4.0`、`xigai-v2.8.0`），避免多课程标签冲突。
 - 课程更新后推送课程分支并同步更新 `main` 的 `courses.json` 版本号（或手动触发 **Actions → Deploy Pages**），确保聚合首页与子路径 `/<slug>/` 一致。
 
 ### 3. 发布前自动化验证流水线
@@ -243,6 +243,10 @@ description: Build or update single-file offline interactive HTML exam review we
   - **仅在 `onfinish` 中设置 `el.hidden = true`**，绝不在 `oncancel` 中误隐藏；
   - 批量操作（如「展开全部要点 / 全部导图」）主动绕过 FLIP 以保持 60fps。
 - 顶栏滑动胶囊 `.nav-pill-ink` 在 `document.fonts.ready` 与窗口尺寸变化后重新校准位置。
+- **全屏模式与短尾阻尼鼠标滚轮（`smoothWheel`）**：
+  - 顶栏右上角提供 `#fullscreen-btn`（兼容标准及 `webkit` Fullscreen API，监听 `fullscreenchange` 同步 `body.is-fullscreen` 并拓宽阅读容器至 `1120px`，不支持时自动隐藏）；
+  - 针对鼠标滚轮一格格跳动但不能拖沓的问题，用 `TAU = 46ms` 指数衰减驱动 `rAF` 滚动（60Hz 首帧即达 ~30%、100ms > 85%）：仅接管离散鼠标滚轮（`deltaMode !== 0 || (|deltaY| >= 36 && |deltaX| < 1)`），自动放行高精度触控板、修饰键缩放、弹窗及内部可滚动容器；滚动期间给 `<html>` 加 `.is-wheel-scrolling { scroll-behavior: auto !important; }` 防卡顿，外部滚动/按键/点击跳转立即停下，并在 `⚙️ 设置` 提供开关。
+- **考点卡片独立收藏夹筛选**：在 `#attr-pills` 置顶 **`⭐ 收藏夹 (N)`**（`data-attr="starred"`），与 `state.starred` 实时同步计数，同时作用于全书视图与排序搜索视图，并在空收藏夹时给出专属引导文案。
 - **开源动效参考致谢**：[formkit/auto-animate](https://github.com/formkit/auto-animate)、[okikio/spring-easing](https://github.com/okikio/spring-easing)、[nolimits4web/swiper](https://github.com/nolimits4web/swiper)（均提炼思想后以零依赖原生 WAAPI 实现）。
 
 ### 7. 理工图解扩展（Canvas 3D + 全站矢量灯箱）与无损备份
@@ -272,6 +276,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | **手机端搜索放大 / 按钮太矮难按** | `.search-input` 字号 `< 16px` 触发系统放大；筛选标签折多行；选项太矮 | 手机端 `.search-input` 固定 `16px`；`.filter-row` 单行横滑；`.quiz-opt` 保持 `min-height: 44px`；弹窗加 `max-height: 86vh; overflow-y: auto` |
 | **误触划词染色 / 编辑无法撤销** | 拖拽选中即染色易误染；直接覆盖文本无快照 | 坚持选区浮层触发 + `TreeWalker` 安全拆分文本节点；初始化保存纯净快照保障 `↺ 恢复原版` 与 `Ctrl+Z` |
 | **荧光高亮与波浪线互相覆盖/冲突** | 两者共用 `mark.u-hl` 替换分组、`splitTextOutOfAncestors` 丢弃中间非目标标签、`mark.hl-line` 含 `background: transparent !important`，以及点击已有标注粗暴覆盖 `className` | 将波浪线拆为正交 `span.u-wave.hl-line`（荧光分组排除 `.hl-line`）；`splitTextOutOfAncestors` 保留并重包非目标中间标签；点击已有标注统一走 `formatRangeByTextNodes` 并移除 `background: transparent !important` |
+| **自定义 rAF 平滑滚轮与全局 `scroll-behavior: smooth` 打架卡顿** | 每一帧 `window.scrollTo` 都被 CSS 平滑滚动重新启动过渡，导致滚动极慢或抖动 | 仅在接管滚轮期间挂 `html.is-wheel-scrolling { scroll-behavior: auto !important; }`，停止后立即移除；同时检测外部滚动漂移及时让出控制权 |
 | **Windows 下 Git 代理 TLS 报错 / SHA-256 不一致** | 代理下 HTTP/2 易触发 `TLS connect error`；CRLF 换行与线上 LF 哈希不同 | Git 加 `-c http.proxy=... -c http.version=HTTP/1.1`；比对本地与线上 SHA-256 前先将 `\r\n` 归一化为 `\n` |
 
 ---
@@ -283,7 +288,7 @@ description: Build or update single-file offline interactive HTML exam review we
 ### 模板 A：新建一门课程复习网页
 
 ```text
-请按 interactive-study-web-guide（v2.1）默认基线，把上传的《<课程名>》资料做成单文件离线互动复习网页。
+请按 interactive-study-web-guide（v2.2）默认基线，把上传的《<课程名>》资料做成单文件离线互动复习网页。
 仓库分支：<course-slug>（本地存储键名：<course-slug>_review_state），保留原有全部考点与题库不编造。
 特殊要求：<可选：例如“含电路/拓扑图需加 Canvas 3D 与全屏灯箱”，或写“无”>
 ```
@@ -291,7 +296,7 @@ description: Build or update single-file offline interactive HTML exam review we
 ### 模板 B：合并新资料或迭代现有复习网页
 
 ```text
-请按 interactive-study-web-guide（v2.1），将新上传的<笔记/题库文件>增量合并到现有《<课程名>》网页并升级版本号。
+请按 interactive-study-web-guide（v2.2），将新上传的<笔记/题库文件>增量合并到现有《<课程名>》网页并升级版本号。
 请先完成去重清洗、零泄题检查与 Node 语法/单测校验，通过后推送对应分支并同步更新 main 聚合页。
 本次额外改动：<可选，或写“无”>
 ```
