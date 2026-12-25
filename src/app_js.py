@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Interactive application engine for Xigai Review Guide v2.0.0."""
+"""Interactive application engine for Xigai Review Guide v2.3.0."""
 
 JS_CONTENT = r"""
 (function () {
@@ -55,8 +55,12 @@ JS_CONTENT = r"""
     builtinClozeOff: false,
     maskUserHl: false,
     sidebarWidth: 268,
-    sidebarWrap: false,
+    expandedNavChapters: [],
     compactTopbar: false,
+    heroCollapsed: false,
+    hubPosRows: null,
+    timelineItems: null,
+    timelineLayout: "auto",
     quizScores: {},
     wrongQs: []
   };
@@ -88,6 +92,11 @@ JS_CONTENT = r"""
       state.customCards = Array.isArray(state.customCards) ? state.customCards : [];
       state.quizScores = state.quizScores || {};
       state.wrongQs = Array.isArray(state.wrongQs) ? state.wrongQs : [];
+      state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
+      if (!Array.isArray(state.hubPosRows)) state.hubPosRows = null;
+      if (!Array.isArray(state.timelineItems)) state.timelineItems = null;
+      if (!["auto", "horizontal", "vertical"].includes(state.timelineLayout)) state.timelineLayout = "auto";
+      state.heroCollapsed = !!state.heroCollapsed;
       if (typeof state.onlineFonts !== "boolean") state.onlineFonts = true;
     }
   }
@@ -173,16 +182,70 @@ JS_CONTENT = r"""
     }
   }
 
-  function applySidebarWrap(wrapped) {
-    state.sidebarWrap = !!wrapped;
-    const sb = document.getElementById("sidebar");
-    const btn = document.getElementById("sidebar-wrap-btn");
-    if (sb) sb.classList.toggle("is-wrapped", state.sidebarWrap);
-    if (btn) {
-      btn.textContent = state.sidebarWrap ? "单行省略" : "展开全称";
-      btn.title = state.sidebarWrap ? "切换为紧凑单行省略显示" : "展开显示完整章节全称";
+  /* ===== Sidebar Expandable Chapter Question Trees (v2.3.0) ===== */
+  const SUB_TYPE_LABELS = { choice: "选", short: "简", essay: "论" };
+  let activeSubCardId = "";
+
+  function syncSidebarExpandState() {
+    const expSet = new Set(Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : []);
+    const allItems = Array.from(document.querySelectorAll(".nav-ch-item[data-nav-ch]"));
+    allItems.forEach((li) => {
+      const cid = li.dataset.navCh;
+      const open = expSet.has(cid);
+      const btn = li.querySelector(".nav-exp-btn");
+      const sub = li.querySelector(".nav-sub-list");
+      if (btn) {
+        btn.classList.toggle("open", open);
+        btn.setAttribute("aria-expanded", String(open));
+        btn.title = open ? "收起本章题目列表" : "展开本章具体题目";
+      }
+      if (sub) sub.hidden = !open;
+    });
+    const expAllBtn = document.getElementById("sidebar-expand-cards-btn");
+    if (expAllBtn) {
+      const allOpen = allItems.length > 0 && allItems.every((li) => expSet.has(li.dataset.navCh));
+      expAllBtn.textContent = allOpen ? "收起题目" : "展开题目";
+      expAllBtn.title = allOpen ? "一键收起各章具体题目目录" : "一键展开各章具体题目目录";
     }
-    if (state.sidebarWrap) hideNavTooltip();
+  }
+
+  function renderSidebarCardTrees() {
+    document.querySelectorAll(".nav-sub-list[data-nav-sub]").forEach((ul) => {
+      const cid = ul.dataset.navSub;
+      const cards = Array.from(document.querySelectorAll('#chapters-root .card[data-ch="' + cid + '"]'))
+        .filter((c) => c.dataset.userHidden !== "1");
+      if (!cards.length) {
+        ul.innerHTML = '<li style="font-size:11px;color:var(--muted);padding:3px 6px;">暂无显示题目</li>';
+        return;
+      }
+      ul.innerHTML = cards.map((c) => {
+        const id = c.dataset.id;
+        const isHw = c.dataset.source === "handwritten";
+        const typeKey = isHw ? "hw" : (c.dataset.type || "short");
+        const typeTxt = isHw ? "手" : (SUB_TYPE_LABELS[c.dataset.type] || "题");
+        const title = (c.querySelector('[data-field="title"]')?.textContent || "").trim();
+        const isDone = !!(state.done && state.done[id]);
+        const isAct = activeSubCardId === id;
+        const cls = "nav-sub-btn" + (isDone ? " done" : "") + (isAct ? " active" : "");
+        return '<li><button type="button" class="' + cls + '" data-nav-card="' + escapeHtml(id) + '" data-full-title="' + escapeHtml(title) + '" title="' + escapeHtml(title) + '">' +
+          '<span class="nav-sub-dot" aria-hidden="true"></span>' +
+          '<span class="nav-sub-type t-' + typeKey + '">' + typeTxt + '</span>' +
+          '<span class="nav-sub-title">' + escapeHtml(title) + '</span>' +
+        '</button></li>';
+      }).join("");
+    });
+    syncSidebarExpandState();
+  }
+
+  function applyHeroCollapsed(collapsed) {
+    state.heroCollapsed = !!collapsed;
+    const hero = document.getElementById("hero-guide");
+    const btn = document.getElementById("hero-toggle-btn");
+    if (hero) hero.classList.toggle("is-collapsed", state.heroCollapsed);
+    if (btn) {
+      btn.textContent = state.heroCollapsed ? "展开指南 ▼" : "收起指南 ▲";
+      btn.setAttribute("aria-expanded", String(!state.heroCollapsed));
+    }
   }
 
   function syncOnlineFonts(enabled) {
@@ -857,6 +920,11 @@ JS_CONTENT = r"""
     document.querySelectorAll(".mm-node[data-mm-id]").forEach((n) => {
       n.classList.toggle("mm-done", !!(state.done && state.done[n.dataset.mmId]));
     });
+
+    // Sidebar nested card done dots
+    document.querySelectorAll(".nav-sub-btn[data-nav-card]").forEach((b) => {
+      b.classList.toggle("done", !!(state.done && state.done[b.dataset.navCard]));
+    });
   }
 
   function syncQuizBadges() {
@@ -947,10 +1015,15 @@ JS_CONTENT = r"""
     if (activeView !== "study") switchView("study");
     const card = document.getElementById("card-" + cid);
     if (!card) return;
+    activeSubCardId = cid;
+    document.querySelectorAll(".nav-sub-btn[data-nav-card]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.navCard === cid);
+    });
     if (card.dataset.userHidden === "1") {
       state.hidden = (state.hidden || []).filter((x) => x !== cid);
       delete card.dataset.userHidden;
       safeSaveState();
+      renderSidebarCardTrees();
     }
     if (card.style.display === "none") clearAllFilters();
     card.classList.remove("is-collapsed", "force-close");
@@ -1015,7 +1088,7 @@ JS_CONTENT = r"""
     applyBuiltinCloze(!state.builtinClozeOff);
     applyMaskUserHl(!!state.maskUserHl);
     applySidebarWidth(state.sidebarWidth || 268);
-    applySidebarWrap(!!state.sidebarWrap);
+    applyHeroCollapsed(!!state.heroCollapsed);
 
     // Mount custom cards
     document.querySelectorAll('.card[data-custom="1"]').forEach((c) => c.remove());
@@ -1070,15 +1143,20 @@ JS_CONTENT = r"""
       syncCardPeekBtn(card);
     });
 
+    renderSidebarCardTrees();
     updateProgress();
+    updateWrongBadge();
     syncQuizBadges();
     applyFilters();
+    renderHubPosTable();
+    renderHubTimeline();
+    if (quizSubView === "directory") renderQuizDirectory();
   }
 
-  /* ===== Selection Popover (Card Reading Mode) ===== */
+  /* ===== Selection Popover (Card Reading Mode + Hub Positioning Table / Timeline Spotlight) ===== */
   function getHighlightContainer(node) {
     const el = node && node.nodeType === 3 ? node.parentElement : node;
-    return el ? el.closest(".brief-body, .detail-content, .summary-text, .tb-note-text") : null;
+    return el ? el.closest(".brief-body, .detail-content, .summary-text, .tb-note-text, #pane-pos td.pos-editable, #pane-time .tl-spot-desc") : null;
   }
 
   function hideSelPopover() {
@@ -1101,8 +1179,59 @@ JS_CONTENT = r"""
     pop.style.left = left + "px";
   }
 
+  function persistHubInlineEdit(container) {
+    if (!container) return false;
+    const posTd = container.closest && container.closest("#pane-pos td.pos-editable");
+    if (posTd) {
+      const tr = posTd.closest("tr[data-pos-idx]");
+      const idx = tr ? Number(tr.dataset.posIdx) : -1;
+      const rows = getCurrentPosRows();
+      if (idx >= 0 && rows[idx]) {
+        const field = posTd.dataset.posField;
+        rows[idx][field] = field === "descHtml" ? cleanRichHtml(posTd) : posTd.textContent.trim();
+        state.hubPosRows = rows;
+        safeSaveState();
+        return true;
+      }
+    }
+    const spotDesc = container.closest && container.closest("#pane-time .tl-spot-desc");
+    if (spotDesc) {
+      const id = spotDesc.dataset.tlId;
+      const items = getCurrentTimelineItems();
+      const target = items.find((x) => x.id === id);
+      if (target) {
+        target.descHtml = cleanRichHtml(spotDesc);
+        state.timelineItems = items;
+        safeSaveState();
+        renderHubTimeline();
+        return true;
+      }
+    }
+    return false;
+  }
+
   function applyHighlightAction(action) {
     if (activeMarkTarget && document.body.contains(activeMarkTarget)) {
+      const hubBox = activeMarkTarget.closest("#pane-pos td.pos-editable, #pane-time .tl-spot-desc");
+      if (hubBox) {
+        if (action === "eraser" || action === "clear") {
+          const p = activeMarkTarget.parentNode;
+          while (activeMarkTarget.firstChild) p.insertBefore(activeMarkTarget.firstChild, activeMarkTarget);
+          p.removeChild(activeMarkTarget);
+          p.normalize();
+        } else if (action === "kw" || action === "u-cloze") {
+          const span = document.createElement("span");
+          span.className = action;
+          while (activeMarkTarget.firstChild) span.appendChild(activeMarkTarget.firstChild);
+          activeMarkTarget.replaceWith(span);
+        } else {
+          activeMarkTarget.className = "u-hl " + action;
+        }
+        activeMarkTarget = null;
+        persistHubInlineEdit(hubBox);
+        showToast("已更新总舱标注");
+        return true;
+      }
       const card = activeMarkTarget.closest(".card");
       if (!card) { activeMarkTarget = null; return false; }
       pushUndoSnapshot(card);
@@ -1136,11 +1265,18 @@ JS_CONTENT = r"""
     const startBox = getHighlightContainer(range.startContainer);
     const endBox = getHighlightContainer(range.endContainer);
     if (!startBox || !endBox || startBox !== endBox) {
-      showToast("请在同一个卡片正文或原文区域内划选文字");
+      showToast("请在同一个正文、定位表单元格或时间节点详情内划选文字");
       return false;
     }
     const card = startBox.closest(".card");
-    if (!card) return false;
+    if (!card) {
+      const changed = formatRangeByTextNodes(range, startBox, action);
+      if (!changed) { showToast("未选中可处理的文字"); return false; }
+      sel.removeAllRanges();
+      persistHubInlineEdit(startBox);
+      showToast(action === "eraser" ? "已清除总舱标注" : "已保存总舱自定义标注/挖空");
+      return true;
+    }
 
     pushUndoSnapshot(card);
     const changed = formatRangeByTextNodes(range, startBox, action);
@@ -1166,7 +1302,7 @@ JS_CONTENT = r"""
   function showNavTooltip(link) {
     if (window.innerWidth <= 900) return;
     const sb = document.getElementById("sidebar");
-    if (!sb || sb.classList.contains("is-wrapped")) return;
+    if (!sb) return;
     const tip = document.getElementById("nav-tooltip");
     if (!tip || !link) return;
     const fullTitle = link.dataset.fullTitle || link.getAttribute("title") || "";
@@ -1183,7 +1319,267 @@ JS_CONTENT = r"""
     tip.style.top = top + "px";
   }
 
-  /* ===== Inline Quiz Engine (Merged Bank + 4 Mock Exams + Reset & Retry) ===== */
+  /* ===== Memory Hub: Editable Positioning Table & Interactive Timeline Axis (v2.3.0) ===== */
+  let DEFAULT_POS_ROWS = [];
+  let DEFAULT_TIMELINE_ITEMS = [];
+  let posMaskOn = false;
+  let posEditingIdx = null;
+  let tlEraFilter = "all";
+  let tlMaskOn = false;
+  let tlActiveId = "";
+  let tlEditingId = null;
+
+  function classifyTimelineEra(yearText) {
+    const s = String(yearText || "");
+    if (s.includes("中叶") || s.includes("未来")) return "future";
+    const m = s.match(/\d{4}/);
+    if (!m) return "newera";
+    const y = Number(m[0]);
+    if (y <= 2008) return "foundation";
+    if (y >= 2025) return "future";
+    return "newera";
+  }
+
+  function eraLabel(era) {
+    if (era === "foundation") return "奠基阶段 (1984–2008)";
+    if (era === "future") return "远景目标 (2025–2060)";
+    return "新时代 (2012–2023)";
+  }
+
+  function captureHubDefaults() {
+    const posTbody = document.querySelector("#pane-pos tbody");
+    if (posTbody && !DEFAULT_POS_ROWS.length) {
+      DEFAULT_POS_ROWS = Array.from(posTbody.querySelectorAll("tr")).map((tr) => {
+        const tds = tr.querySelectorAll("td");
+        return {
+          ch: tds[0] ? tds[0].textContent.trim() : "",
+          term: tds[1] ? tds[1].textContent.trim() : "",
+          descHtml: tds[2] ? tds[2].innerHTML.trim() : ""
+        };
+      });
+    }
+    const tlList = document.querySelector("#pane-time .tl-list");
+    if (tlList && !DEFAULT_TIMELINE_ITEMS.length) {
+      DEFAULT_TIMELINE_ITEMS = Array.from(tlList.querySelectorAll(".tl-item")).map((it, idx) => {
+        const yr = it.querySelector(".tl-year")?.textContent.trim() || "";
+        const descHtml = it.querySelector(".tl-desc")?.innerHTML.trim() || "";
+        return { id: "tl-def-" + idx, year: yr, era: classifyTimelineEra(yr), descHtml };
+      });
+    }
+  }
+
+  function getCurrentPosRows() {
+    if (Array.isArray(state.hubPosRows)) return state.hubPosRows.map((r) => Object.assign({}, r));
+    return DEFAULT_POS_ROWS.map((r) => Object.assign({}, r));
+  }
+
+  function getCurrentTimelineItems() {
+    if (Array.isArray(state.timelineItems)) return state.timelineItems.map((it) => Object.assign({}, it));
+    return DEFAULT_TIMELINE_ITEMS.map((it) => Object.assign({}, it));
+  }
+
+  function ensureHubPosChrome() {
+    const pane = document.getElementById("pane-pos");
+    if (!pane || pane.querySelector(".hub-tool-bar")) return;
+    const tblWrap = pane.querySelector(".tbl-wrap");
+    if (!tblWrap) return;
+    const headTr = tblWrap.querySelector("thead tr");
+    if (headTr && headTr.children.length === 3) {
+      const th = document.createElement("th");
+      th.className = "hub-pos-acts";
+      th.textContent = "操作";
+      headTr.appendChild(th);
+    }
+    const bar = document.createElement("div");
+    bar.className = "hub-tool-bar";
+    bar.innerHTML =
+      '<div class="hub-tool-group">' +
+        '<button type="button" class="ctrl-btn btn-sm" id="pos-mask-btn">🙈 挖空自测</button>' +
+        '<button type="button" class="ctrl-btn btn-sm" id="pos-add-btn">＋ 新增定位词</button>' +
+        '<button type="button" class="ctrl-btn btn-sm" id="pos-reset-btn">↺ 恢复默认表</button>' +
+      '</div>' +
+      '<span style="font-size:11.5px;color:var(--muted);">💡 直接划选单元格文字可加高亮/挖空，编辑框支持 {{挖空}}</span>';
+    const form = document.createElement("form");
+    form.className = "hub-inline-form";
+    form.id = "pos-edit-form";
+    form.hidden = true;
+    form.innerHTML =
+      '<div class="hub-form-grid">' +
+        '<input type="text" id="pos-in-ch" placeholder="章节（如 第一章）" required>' +
+        '<input type="text" id="pos-in-term" placeholder="高频考点" required>' +
+        '<input type="text" id="pos-in-desc" placeholder="精准定位（可用 {{关键词}} 生成挖空）" required>' +
+      '</div>' +
+      '<div class="hub-form-actions">' +
+        '<button type="button" class="mini-btn" id="pos-wrap-cloze-btn">🕳️ 选中加 {{挖空}}</button>' +
+        '<span style="flex:1;"></span>' +
+        '<button type="button" class="btn-secondary btn-sm" id="pos-cancel-btn">取消</button>' +
+        '<button type="submit" class="btn-primary btn-sm">保存条目</button>' +
+      '</div>';
+    pane.insertBefore(bar, tblWrap);
+    pane.insertBefore(form, tblWrap);
+  }
+
+  function renderHubPosTable() {
+    ensureHubPosChrome();
+    const pane = document.getElementById("pane-pos");
+    const tbody = pane?.querySelector("tbody");
+    if (!tbody) return;
+    pane.classList.toggle("pos-mask-on", posMaskOn);
+    const maskBtn = document.getElementById("pos-mask-btn");
+    if (maskBtn) {
+      maskBtn.classList.toggle("active", posMaskOn);
+      maskBtn.textContent = posMaskOn ? "👁 显示全部" : "🙈 挖空自测";
+    }
+    const rows = getCurrentPosRows();
+    const tabBtn = document.querySelector('.hub-tab[data-pane="pos"]');
+    if (tabBtn) tabBtn.textContent = "⚖️ 全书定位词防混表 (" + rows.length + ")";
+    tbody.innerHTML = rows.map((r, idx) =>
+      '<tr data-pos-idx="' + idx + '">' +
+        '<td class="col-ch">' + escapeHtml(r.ch) + '</td>' +
+        '<td class="col-term pos-editable" data-pos-field="term">' + escapeHtml(r.term) + '</td>' +
+        '<td class="pos-editable" data-pos-field="descHtml">' + (r.descHtml || "") + '</td>' +
+        '<td class="hub-pos-acts">' +
+          '<button type="button" class="hub-row-btn" data-pos-edit="' + idx + '" title="编辑本行">✏️</button>' +
+          '<button type="button" class="hub-row-btn del" data-pos-del="' + idx + '" title="删除本行">×</button>' +
+        '</td>' +
+      '</tr>'
+    ).join("");
+  }
+
+  function ensureHubTimelineChrome() {
+    const pane = document.getElementById("pane-time");
+    if (!pane || pane.querySelector(".tl-shell")) return;
+    const shell = document.createElement("div");
+    shell.className = "tl-shell";
+    shell.innerHTML =
+      '<div class="hub-tool-bar">' +
+        '<div class="tl-era-pills" id="tl-era-pills">' +
+          '<button type="button" class="tl-era-pill active" data-era="all">全部</button>' +
+          '<button type="button" class="tl-era-pill" data-era="foundation">奠基 1984–2008</button>' +
+          '<button type="button" class="tl-era-pill" data-era="newera">新时代 2012–2023</button>' +
+          '<button type="button" class="tl-era-pill" data-era="future">远景 2025–2060</button>' +
+        '</div>' +
+        '<div class="hub-tool-group">' +
+          '<button type="button" class="ctrl-btn btn-sm" id="tl-layout-btn">↔ 自动横/竖轴</button>' +
+          '<button type="button" class="ctrl-btn btn-sm" id="tl-mask-btn">🙈 遮盖事件</button>' +
+          '<button type="button" class="ctrl-btn btn-sm" id="tl-add-btn">＋ 新增节点</button>' +
+          '<button type="button" class="ctrl-btn btn-sm" id="tl-reset-btn">↺ 恢复默认</button>' +
+        '</div>' +
+      '</div>' +
+      '<form class="hub-inline-form" id="tl-edit-form" hidden>' +
+        '<div class="hub-form-grid">' +
+          '<input type="text" id="tl-in-year" placeholder="年份/阶段（如 2024.7）" required>' +
+          '<select id="tl-in-era">' +
+            '<option value="foundation">奠基阶段</option>' +
+            '<option value="newera" selected>新时代</option>' +
+            '<option value="future">远景目标</option>' +
+          '</select>' +
+          '<input type="text" id="tl-in-desc" placeholder="关键事件与考点（支持 {{挖空}}）" required>' +
+        '</div>' +
+        '<div class="hub-form-actions">' +
+          '<button type="button" class="mini-btn" id="tl-wrap-cloze-btn">🕳️ 选中加 {{挖空}}</button>' +
+          '<span style="flex:1;"></span>' +
+          '<button type="button" class="btn-secondary btn-sm" id="tl-cancel-btn">取消</button>' +
+          '<button type="submit" class="btn-primary btn-sm">保存节点</button>' +
+        '</div>' +
+      '</form>' +
+      '<div class="tl-axis-wrap" id="tl-axis-wrap">' +
+        '<button type="button" class="tl-scroll-btn tl-scroll-prev" id="tl-scroll-prev" aria-label="向左滚动">‹</button>' +
+        '<button type="button" class="tl-scroll-btn tl-scroll-next" id="tl-scroll-next" aria-label="向右滚动">›</button>' +
+        '<div class="tl-axis-viewport" id="tl-axis-viewport">' +
+          '<div class="tl-axis-track" id="tl-axis-track"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="tl-spotlight" id="tl-spotlight"></div>';
+    pane.appendChild(shell);
+  }
+
+  function isTimelineVertical() {
+    if (state.timelineLayout === "vertical") return true;
+    if (state.timelineLayout === "horizontal") return false;
+    return window.innerWidth <= 900;
+  }
+
+  function renderHubTimeline() {
+    ensureHubTimelineChrome();
+    const allItems = getCurrentTimelineItems();
+    const tabBtn = document.querySelector('.hub-tab[data-pane="time"]');
+    if (tabBtn) tabBtn.textContent = "📅 时间与数字轴 (" + allItems.length + ")";
+
+    const filtered = tlEraFilter === "all" ? allItems : allItems.filter((it) => it.era === tlEraFilter);
+    const wrap = document.getElementById("tl-axis-wrap");
+    const track = document.getElementById("tl-axis-track");
+    const spot = document.getElementById("tl-spotlight");
+    const layoutBtn = document.getElementById("tl-layout-btn");
+    const maskBtn = document.getElementById("tl-mask-btn");
+    if (!wrap || !track || !spot) return;
+
+    const vert = isTimelineVertical();
+    wrap.classList.toggle("is-vertical", vert);
+    wrap.classList.toggle("is-masked", tlMaskOn);
+    spot.classList.toggle("is-masked", tlMaskOn);
+    if (layoutBtn) {
+      layoutBtn.textContent = state.timelineLayout === "horizontal" ? "↔ 强制横轴" : state.timelineLayout === "vertical" ? "↕ 强制竖轴" : "↔ 自动横/竖轴";
+    }
+    if (maskBtn) {
+      maskBtn.classList.toggle("active", tlMaskOn);
+      maskBtn.textContent = tlMaskOn ? "👁 显示事件" : "🙈 遮盖事件";
+    }
+    document.querySelectorAll("#tl-era-pills .tl-era-pill").forEach((p) => {
+      p.classList.toggle("active", p.dataset.era === tlEraFilter);
+    });
+
+    if (!filtered.length) {
+      track.innerHTML = '<div style="padding:18px;color:var(--muted);font-size:13px;">当前筛选下暂无时间节点。</div>';
+      spot.innerHTML = '<div style="color:var(--muted);font-size:13px;">请切换时代分组或点击「＋ 新增节点」。</div>';
+      return;
+    }
+
+    let activeIdx = filtered.findIndex((it) => it.id === tlActiveId);
+    if (activeIdx < 0) { activeIdx = 0; tlActiveId = filtered[0].id; }
+    const active = filtered[activeIdx];
+
+    track.innerHTML = '<div class="tl-spine-line" aria-hidden="true"></div>' +
+      filtered.map((it, idx) => {
+        const posCls = idx % 2 === 0 ? "is-top" : "is-bot";
+        const actCls = it.id === active.id ? " active" : "";
+        return '<div class="tl-node ' + posCls + actCls + '" data-tl-pick="' + escapeHtml(it.id) + '" data-era="' + escapeHtml(it.era) + '" role="button" tabindex="0">' +
+          '<div class="tl-node-card">' +
+            '<div class="tl-node-yr">' + escapeHtml(it.year) + '</div>' +
+            '<div class="tl-node-brief">' + (it.descHtml || "") + '</div>' +
+          '</div>' +
+          '<div class="tl-node-stem" aria-hidden="true"></div>' +
+          '<div class="tl-node-dot" aria-hidden="true"></div>' +
+        '</div>';
+      }).join("");
+
+    spot.innerHTML =
+      '<div class="tl-spot-head">' +
+        '<div class="tl-spot-title">' +
+          '<span class="tl-spot-yr">' + escapeHtml(active.year) + '</span>' +
+          '<span class="tl-era-tag era-' + escapeHtml(active.era) + '">' + eraLabel(active.era) + '</span>' +
+        '</div>' +
+        '<div class="hub-tool-group">' +
+          '<button type="button" class="hub-row-btn" data-tl-edit="' + escapeHtml(active.id) + '">✏️ 编辑</button>' +
+          '<button type="button" class="hub-row-btn del" data-tl-del="' + escapeHtml(active.id) + '">× 删除</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="tl-spot-desc" data-tl-id="' + escapeHtml(active.id) + '" title="' + (tlMaskOn ? '点击揭晓事件' : '划选文字可加高亮或挖空') + '">' + (active.descHtml || "") + '</div>' +
+      '<div class="tl-spot-foot">' +
+        '<span style="font-size:11.5px;color:var(--muted);">节点 ' + (activeIdx + 1) + ' / ' + filtered.length + (tlMaskOn ? ' · 点击上方内容揭晓' : ' · 支持滚轮/拖拽滚动时间轴') + '</span>' +
+        '<div class="hub-tool-group">' +
+          '<button type="button" class="mini-btn" id="tl-prev-node"' + (activeIdx === 0 ? ' disabled' : '') + '>← 上一节点</button>' +
+          '<button type="button" class="mini-btn" id="tl-next-node"' + (activeIdx >= filtered.length - 1 ? ' disabled' : '') + '>下一节点 →</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ===== Inline Quiz Engine (Merged Bank + 4 Mock Exams + Directory & Manual Wrong-Book) ===== */
+  let quizSubView = "practice";
+  let qdirMode = "all";
+  let qdirScope = "all";
+  let qdirType = "all";
+  let qdirQuery = "";
   let quizMode = "random10";
   let quizTypeFilter = "all";
   let quizSrcFilter = "all";
@@ -1283,6 +1679,119 @@ JS_CONTENT = r"""
       const tmp = movable[i]; movable[i] = movable[j]; movable[j] = tmp;
     }
     return movable.concat(fixedTail);
+  }
+
+  function updateWrongBadge() {
+    const n = (state.wrongQs || []).length;
+    const badge = document.getElementById("qdir-wrong-badge");
+    if (badge) badge.textContent = String(n);
+    const startBtn = document.getElementById("qdir-start-wrong-btn");
+    if (startBtn) startBtn.disabled = n === 0;
+  }
+
+  function toggleWrongQuestion(qid, silent) {
+    if (!qid) return false;
+    state.wrongQs = Array.isArray(state.wrongQs) ? state.wrongQs : [];
+    const idx = state.wrongQs.indexOf(qid);
+    let added = false;
+    if (idx >= 0) state.wrongQs.splice(idx, 1);
+    else { state.wrongQs.push(qid); added = true; }
+    safeSaveState();
+    updateWrongBadge();
+    if (!silent) showToast(added ? "已加入错题本" : "已从错题本移除");
+    return added;
+  }
+
+  function switchQuizSubView(view) {
+    quizSubView = view === "directory" ? "directory" : "practice";
+    document.querySelectorAll(".quiz-subtab[data-qview]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.qview === quizSubView);
+    });
+    const pPane = document.getElementById("quiz-practice-pane");
+    const dPane = document.getElementById("quiz-dir-pane");
+    if (pPane) pPane.hidden = quizSubView !== "practice";
+    if (dPane) dPane.hidden = quizSubView !== "directory";
+    if (quizSubView === "directory") renderQuizDirectory();
+  }
+
+  function startQuizAtQuestion(targetQ) {
+    if (!targetQ) return;
+    switchQuizSubView("practice");
+    const scope = targetQ.mockId || targetQ.chId || "random10";
+    quizMode = scope;
+    quizTypeFilter = "all";
+    quizSrcFilter = "all";
+    document.querySelectorAll("#quiz-type-filter [data-qtype]").forEach((b) => b.classList.toggle("active", b.dataset.qtype === "all"));
+    document.querySelectorAll("#quiz-src-filter [data-qsrc]").forEach((b) => b.classList.toggle("active", b.dataset.qsrc === "all"));
+    const sel = document.getElementById("quiz-ch-select");
+    if (sel) sel.value = scope;
+    const isMock = typeof MOCK_EXAMS === "object" && MOCK_EXAMS && MOCK_EXAMS[scope];
+    const pool = isMock
+      ? (MOCK_EXAMS[scope].questions || []).map((q) => Object.assign({ mockId: scope }, q))
+      : (CHAPTER_QUIZZES[scope] || []).map((q) => Object.assign({ chId: scope }, q));
+    quizList = pool.map((q) => Object.assign({}, q, { _optOrder: buildOptionOrder(q) }));
+    const foundIdx = quizList.findIndex((q) => q.id === targetQ.id);
+    quizIdx = foundIdx >= 0 ? foundIdx : 0;
+    quizSessionAnswers = {};
+    quizSelected = new Set();
+    quizAnswered = false;
+    renderQuizStage();
+    renderMockShortAnswers(scope);
+  }
+
+  function renderQuizDirectory() {
+    const listEl = document.getElementById("qdir-list");
+    const cntEl = document.getElementById("qdir-count");
+    if (!listEl) return;
+    const wrongSet = new Set(state.wrongQs || []);
+    const qLower = qdirQuery.trim().toLowerCase();
+    const all = getAllQuestionsFlat();
+    const filtered = all.filter((q) => {
+      if (qdirMode === "wrong" && !wrongSet.has(q.id)) return false;
+      if (qdirScope === "mock_all" && !q.mockId) return false;
+      if (qdirScope !== "all" && qdirScope !== "mock_all" && q.chId !== qdirScope) return false;
+      if (qdirType !== "all" && getQuestionKind(q) !== qdirType) return false;
+      if (qLower) {
+        const hay = (q.q + " " + (q.src || "") + " " + (q.opts || []).join(" ")).toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
+    if (cntEl) cntEl.textContent = filtered.length + " / " + all.length + " 题";
+    updateWrongBadge();
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="qdir-empty">' + (qdirMode === "wrong" ? "错题本暂无符合筛选的题目，可以在「全部题目」或刷题界面手动添加。" : "没有找到匹配的题目，请调整筛选条件。") + '</div>';
+      return;
+    }
+    const letters = ["A", "B", "C", "D", "E", "F"];
+    listEl.innerHTML = filtered.map((q, idx) => {
+      const kind = getQuestionKind(q);
+      const kindLabel = kind === "tf" ? "判断" : kind === "multi" ? "多选" : "单选";
+      const scopeLabel = q.mockId ? (MOCK_EXAMS[q.mockId]?.title || "自测卷") : (CH_NAMES[q.chId] || q.chId || "");
+      const inWrong = wrongSet.has(q.id);
+      const optsHtml = (q.opts || []).map((o, oi) => {
+        const isOk = (q.ans || []).includes(oi);
+        const keyTxt = kind === "tf" ? (oi === 0 ? "✓" : "✕") : (letters[oi] + ".");
+        return '<div class="qdir-opt-row' + (isOk ? ' is-correct' : '') + '">' + keyTxt + ' ' + escapeHtml(o) + (isOk ? ' ✓' : '') + '</div>';
+      }).join("");
+      return '<div class="qdir-item' + (inWrong ? ' is-wrong' : '') + '" data-qdir-id="' + escapeHtml(q.id) + '">' +
+        '<div class="qdir-item-head">' +
+          '<div class="qdir-badges">' +
+            '<span class="qdir-idx">#' + (idx + 1) + '</span>' +
+            '<span class="q-kind-badge q-kind-' + kind + '">' + kindLabel + '</span>' +
+            '<span class="q-src-badge">' + escapeHtml(q.src || "教材精编") + '</span>' +
+            (scopeLabel ? '<span class="q-src-badge">' + escapeHtml(scopeLabel) + '</span>' : '') +
+          '</div>' +
+          '<div class="qdir-item-acts">' +
+            '<button type="button" class="qdir-wrong-btn' + (inWrong ? ' in-wrong' : '') + '" data-qdir-wrong="' + escapeHtml(q.id) + '">' + (inWrong ? '✓ 移出错题本' : '＋ 加入错题本') + '</button>' +
+            '<button type="button" class="mini-btn" data-qdir-ans="' + escapeHtml(q.id) + '">看答案</button>' +
+            '<button type="button" class="mini-btn" data-qdir-go="' + escapeHtml(q.id) + '">去做此题</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="qdir-stem">' + escapeHtml(q.q) + '</div>' +
+        '<div class="qdir-ans-box" hidden>' + optsHtml + (q.exp ? '<div class="qdir-exp">解析：' + escapeHtml(q.exp) + '</div>' : '') + '</div>' +
+      '</div>';
+    }).join("");
   }
 
   function startQuiz(mode) {
@@ -1431,6 +1940,7 @@ JS_CONTENT = r"""
         '</div>';
     }
 
+    const inWrong = Array.isArray(state.wrongQs) && state.wrongQs.includes(q.id);
     stage.innerHTML =
       '<div class="quiz-q-card">' +
         '<div class="q-badge-row">' +
@@ -1439,7 +1949,10 @@ JS_CONTENT = r"""
         '</div>' +
         '<div class="quiz-q-head">' +
           '<p class="quiz-q-text">' + escapeHtml(q.q) + '</p>' +
-          (quizAnswered ? '<button type="button" class="mini-btn" id="quiz-retry-one-btn" title="清除本题作答并重新选择">↺ 重做此题</button>' : '') +
+          '<div style="display:flex;gap:5px;flex-wrap:wrap;flex-shrink:0;">' +
+            '<button type="button" class="qdir-wrong-btn' + (inWrong ? ' in-wrong' : '') + '" data-toggle-wrong="' + escapeHtml(q.id) + '">' + (inWrong ? '✓ 已在错题本' : '＋ 加入错题本') + '</button>' +
+            (quizAnswered ? '<button type="button" class="mini-btn" id="quiz-retry-one-btn" title="清除本题作答并重新选择">↺ 重做此题</button>' : '') +
+          '</div>' +
         '</div>' +
         '<div class="quiz-opts">' + optsHtml + '</div>' +
         fbHtml +
@@ -1467,6 +1980,7 @@ JS_CONTENT = r"""
       if (!state.wrongQs.includes(q.id)) state.wrongQs.push(q.id);
     }
     safeSaveState();
+    updateWrongBadge();
     renderQuizStage();
   }
 
@@ -1540,6 +2054,7 @@ JS_CONTENT = r"""
   function init() {
     loadInitialState();
     captureOriginalCards();
+    captureHubDefaults();
     applyStateToDOM();
     tickClock();
     setInterval(tickClock, 1000);
@@ -1662,9 +2177,43 @@ JS_CONTENT = r"""
       }
       hideNavTooltip();
     });
-    document.getElementById("sidebar-wrap-btn")?.addEventListener("click", () => {
-      applySidebarWrap(!state.sidebarWrap);
+    document.getElementById("sidebar-expand-cards-btn")?.addEventListener("click", () => {
+      const allIds = Array.from(document.querySelectorAll(".nav-ch-item[data-nav-ch]")).map((li) => li.dataset.navCh);
+      const expSet = new Set(Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : []);
+      const allOpen = allIds.length > 0 && allIds.every((id) => expSet.has(id));
+      state.expandedNavChapters = allOpen ? [] : allIds;
+      syncSidebarExpandState();
       safeSaveState();
+    });
+    sidebar?.addEventListener("click", (e) => {
+      const expBtn = e.target.closest(".nav-exp-btn[data-nav-exp]");
+      if (expBtn) {
+        const cid = expBtn.dataset.navExp;
+        state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
+        const idx = state.expandedNavChapters.indexOf(cid);
+        if (idx >= 0) state.expandedNavChapters.splice(idx, 1);
+        else state.expandedNavChapters.push(cid);
+        syncSidebarExpandState();
+        safeSaveState();
+        hideNavTooltip();
+        return;
+      }
+      const subBtn = e.target.closest(".nav-sub-btn[data-nav-card]");
+      if (subBtn) {
+        jumpToCard(subBtn.dataset.navCard);
+        closeMobileSidebar();
+        hideNavTooltip();
+      }
+    });
+    sidebar?.addEventListener("mouseover", (e) => {
+      const subBtn = e.target.closest(".nav-sub-btn[data-nav-card]");
+      if (subBtn) {
+        clearTimeout(tooltipTimer);
+        tooltipTimer = setTimeout(() => showNavTooltip(subBtn), 110);
+      }
+    });
+    sidebar?.addEventListener("mouseout", (e) => {
+      if (e.target.closest(".nav-sub-btn[data-nav-card]")) hideNavTooltip();
     });
     document.getElementById("sidebar-hide-btn")?.addEventListener("click", () => {
       if (window.innerWidth <= 900) closeMobileSidebar();
@@ -1753,6 +2302,32 @@ JS_CONTENT = r"""
       const on = document.body.classList.toggle("show-summaries");
       e.currentTarget.classList.toggle("active", on);
     });
+    // Hero collapsible guide + interactive micro-demos (v2.3.0)
+    document.getElementById("hero-toggle-btn")?.addEventListener("click", () => {
+      applyHeroCollapsed(!state.heroCollapsed);
+      safeSaveState();
+    });
+    document.getElementById("demo-cloze-box")?.addEventListener("click", (e) => {
+      const chip = e.target.closest(".demo-cloze-chip");
+      if (chip) chip.classList.toggle("masked");
+    });
+    document.getElementById("demo-cloze-toggle")?.addEventListener("click", () => {
+      document.querySelectorAll("#demo-cloze-box .demo-cloze-chip").forEach((c) => c.classList.toggle("masked"));
+    });
+    document.getElementById("demo-blind-box")?.addEventListener("click", (e) => {
+      const line = e.target.closest(".demo-blind-line");
+      if (!line) return;
+      line.classList.toggle("revealed");
+      const all = Array.from(document.querySelectorAll("#demo-blind-box .demo-blind-line"));
+      const rev = all.filter((x) => x.classList.contains("revealed")).length;
+      const st = document.getElementById("demo-blind-status");
+      if (st) st.textContent = rev + " / " + all.length;
+    });
+    document.getElementById("demo-mini-fc")?.addEventListener("click", (e) => {
+      e.currentTarget.classList.toggle("flipped");
+    });
+
+    // Mindmap controls global toggle
     document.getElementById("mindmap-toggle-btn")?.addEventListener("click", () => {
       const boxes = Array.from(document.querySelectorAll(".mindmap-box"));
       const anyCollapsed = boxes.some((b) => b.classList.contains("collapsed"));
@@ -1850,7 +2425,313 @@ JS_CONTENT = r"""
     });
     hubEl?.addEventListener("click", (e) => {
       const jl = e.target.closest(".jump-card-link[data-jump]");
-      if (jl) { e.preventDefault(); jumpToCard(jl.dataset.jump); }
+      if (jl) { e.preventDefault(); jumpToCard(jl.dataset.jump); return; }
+
+      // Positioning table controls
+      if (e.target.closest("#pos-mask-btn")) {
+        posMaskOn = !posMaskOn;
+        renderHubPosTable();
+        return;
+      }
+      if (posMaskOn) {
+        const kw = e.target.closest("#pane-pos .kw, #pane-pos .u-cloze");
+        if (kw) { kw.classList.toggle("revealed"); return; }
+      }
+      if (e.target.closest("#pos-add-btn")) {
+        posEditingIdx = null;
+        const form = document.getElementById("pos-edit-form");
+        if (form) {
+          form.hidden = false;
+          document.getElementById("pos-in-ch").value = "";
+          document.getElementById("pos-in-term").value = "";
+          document.getElementById("pos-in-desc").value = "";
+          document.getElementById("pos-in-ch").focus();
+        }
+        return;
+      }
+      if (e.target.closest("#pos-cancel-btn")) {
+        posEditingIdx = null;
+        const form = document.getElementById("pos-edit-form");
+        if (form) form.hidden = true;
+        return;
+      }
+      if (e.target.closest("#pos-wrap-cloze-btn")) {
+        const inp = document.getElementById("pos-in-desc");
+        if (inp) {
+          const s = inp.selectionStart || 0, t = inp.selectionEnd || 0;
+          const v = inp.value;
+          if (t > s) inp.value = v.slice(0, s) + "{{" + v.slice(s, t) + "}}" + v.slice(t);
+          else inp.value = v + "{{挖空词}}";
+          inp.focus();
+        }
+        return;
+      }
+      const posEditBtn = e.target.closest("[data-pos-edit]");
+      if (posEditBtn) {
+        const idx = Number(posEditBtn.dataset.posEdit);
+        const rows = getCurrentPosRows();
+        const r = rows[idx];
+        if (r) {
+          posEditingIdx = idx;
+          const form = document.getElementById("pos-edit-form");
+          const tmp = document.createElement("div");
+          tmp.innerHTML = r.descHtml || "";
+          tmp.querySelectorAll(".kw, .u-cloze").forEach((sp) => {
+            sp.replaceWith(document.createTextNode("{{" + sp.textContent + "}}"));
+          });
+          if (form) {
+            form.hidden = false;
+            document.getElementById("pos-in-ch").value = r.ch;
+            document.getElementById("pos-in-term").value = r.term;
+            document.getElementById("pos-in-desc").value = tmp.textContent;
+            document.getElementById("pos-in-desc").focus();
+          }
+        }
+        return;
+      }
+      const posDelBtn = e.target.closest("[data-pos-del]");
+      if (posDelBtn) {
+        const idx = Number(posDelBtn.dataset.posDel);
+        const rows = getCurrentPosRows();
+        rows.splice(idx, 1);
+        state.hubPosRows = rows;
+        safeSaveState();
+        renderHubPosTable();
+        showToast("已删除该定位词条目");
+        return;
+      }
+      const posResetBtn = e.target.closest("#pos-reset-btn");
+      if (posResetBtn) {
+        if (posResetBtn.dataset.confirm !== "1") {
+          posResetBtn.dataset.confirm = "1";
+          posResetBtn.textContent = "确认恢复?";
+          setTimeout(() => { posResetBtn.dataset.confirm = ""; posResetBtn.textContent = "↺ 恢复默认表"; }, 3000);
+          return;
+        }
+        posResetBtn.dataset.confirm = "";
+        posResetBtn.textContent = "↺ 恢复默认表";
+        state.hubPosRows = null;
+        safeSaveState();
+        renderHubPosTable();
+        showToast("定位词防混表已恢复默认");
+        return;
+      }
+
+      // Timeline controls
+      const eraBtn = e.target.closest("#tl-era-pills .tl-era-pill");
+      if (eraBtn) {
+        tlEraFilter = eraBtn.dataset.era;
+        renderHubTimeline();
+        return;
+      }
+      if (e.target.closest("#tl-layout-btn")) {
+        const order = ["auto", "horizontal", "vertical"];
+        const next = order[(order.indexOf(state.timelineLayout || "auto") + 1) % order.length];
+        state.timelineLayout = next;
+        safeSaveState();
+        renderHubTimeline();
+        return;
+      }
+      if (e.target.closest("#tl-mask-btn")) {
+        tlMaskOn = !tlMaskOn;
+        renderHubTimeline();
+        return;
+      }
+      if (tlMaskOn && e.target.closest("#tl-spotlight .tl-spot-desc")) {
+        e.target.closest("#tl-spotlight .tl-spot-desc").classList.toggle("revealed");
+        return;
+      }
+      if (e.target.closest("#tl-scroll-prev")) {
+        document.getElementById("tl-axis-viewport")?.scrollBy({ left: -320, behavior: "smooth" });
+        return;
+      }
+      if (e.target.closest("#tl-scroll-next")) {
+        document.getElementById("tl-axis-viewport")?.scrollBy({ left: 320, behavior: "smooth" });
+        return;
+      }
+      const tlPick = e.target.closest("[data-tl-pick]");
+      if (tlPick) {
+        tlActiveId = tlPick.dataset.tlPick;
+        renderHubTimeline();
+        return;
+      }
+      if (e.target.closest("#tl-prev-node") || e.target.closest("#tl-next-node")) {
+        const allItems = getCurrentTimelineItems();
+        const filtered = tlEraFilter === "all" ? allItems : allItems.filter((it) => it.era === tlEraFilter);
+        const cur = filtered.findIndex((it) => it.id === tlActiveId);
+        const delta = e.target.closest("#tl-prev-node") ? -1 : 1;
+        const nxt = filtered[cur + delta];
+        if (nxt) {
+          tlActiveId = nxt.id;
+          renderHubTimeline();
+          const nodeEl = document.querySelector('.tl-node[data-tl-pick="' + nxt.id + '"]');
+          nodeEl?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+        return;
+      }
+      if (e.target.closest("#tl-add-btn")) {
+        tlEditingId = null;
+        const form = document.getElementById("tl-edit-form");
+        if (form) {
+          form.hidden = false;
+          document.getElementById("tl-in-year").value = "";
+          document.getElementById("tl-in-era").value = "newera";
+          document.getElementById("tl-in-desc").value = "";
+          document.getElementById("tl-in-year").focus();
+        }
+        return;
+      }
+      if (e.target.closest("#tl-cancel-btn")) {
+        tlEditingId = null;
+        const form = document.getElementById("tl-edit-form");
+        if (form) form.hidden = true;
+        return;
+      }
+      if (e.target.closest("#tl-wrap-cloze-btn")) {
+        const inp = document.getElementById("tl-in-desc");
+        if (inp) {
+          const s = inp.selectionStart || 0, t = inp.selectionEnd || 0;
+          const v = inp.value;
+          if (t > s) inp.value = v.slice(0, s) + "{{" + v.slice(s, t) + "}}" + v.slice(t);
+          else inp.value = v + "{{关键事件}}";
+          inp.focus();
+        }
+        return;
+      }
+      const tlEditBtn = e.target.closest("[data-tl-edit]");
+      if (tlEditBtn) {
+        const id = tlEditBtn.dataset.tlEdit;
+        const it = getCurrentTimelineItems().find((x) => x.id === id);
+        if (it) {
+          tlEditingId = id;
+          const tmp = document.createElement("div");
+          tmp.innerHTML = it.descHtml || "";
+          tmp.querySelectorAll(".kw, .u-cloze").forEach((sp) => {
+            sp.replaceWith(document.createTextNode("{{" + sp.textContent + "}}"));
+          });
+          const form = document.getElementById("tl-edit-form");
+          if (form) {
+            form.hidden = false;
+            document.getElementById("tl-in-year").value = it.year;
+            document.getElementById("tl-in-era").value = it.era;
+            document.getElementById("tl-in-desc").value = tmp.textContent;
+            document.getElementById("tl-in-desc").focus();
+          }
+        }
+        return;
+      }
+      const tlDelBtn = e.target.closest("[data-tl-del]");
+      if (tlDelBtn) {
+        const id = tlDelBtn.dataset.tlDel;
+        state.timelineItems = getCurrentTimelineItems().filter((x) => x.id !== id);
+        if (tlActiveId === id) tlActiveId = "";
+        safeSaveState();
+        renderHubTimeline();
+        showToast("已删除该时间节点");
+        return;
+      }
+      const tlResetBtn = e.target.closest("#tl-reset-btn");
+      if (tlResetBtn) {
+        if (tlResetBtn.dataset.confirm !== "1") {
+          tlResetBtn.dataset.confirm = "1";
+          tlResetBtn.textContent = "确认恢复?";
+          setTimeout(() => { tlResetBtn.dataset.confirm = ""; tlResetBtn.textContent = "↺ 恢复默认"; }, 3000);
+          return;
+        }
+        tlResetBtn.dataset.confirm = "";
+        tlResetBtn.textContent = "↺ 恢复默认";
+        state.timelineItems = null;
+        tlActiveId = "";
+        safeSaveState();
+        renderHubTimeline();
+        showToast("时间轴已恢复默认");
+        return;
+      }
+    });
+
+    hubEl?.addEventListener("submit", (e) => {
+      if (e.target.id === "pos-edit-form") {
+        e.preventDefault();
+        const ch = document.getElementById("pos-in-ch").value.trim();
+        const term = document.getElementById("pos-in-term").value.trim();
+        const descRaw = document.getElementById("pos-in-desc").value.trim();
+        if (!ch || !term || !descRaw) return;
+        const rows = getCurrentPosRows();
+        const rowObj = { ch, term, descHtml: formatInlineShorthand(descRaw) };
+        if (posEditingIdx !== null && rows[posEditingIdx]) rows[posEditingIdx] = rowObj;
+        else rows.push(rowObj);
+        state.hubPosRows = rows;
+        posEditingIdx = null;
+        e.target.hidden = true;
+        safeSaveState();
+        renderHubPosTable();
+        showToast("已保存定位词条目");
+      } else if (e.target.id === "tl-edit-form") {
+        e.preventDefault();
+        const year = document.getElementById("tl-in-year").value.trim();
+        const era = document.getElementById("tl-in-era").value || classifyTimelineEra(year);
+        const descRaw = document.getElementById("tl-in-desc").value.trim();
+        if (!year || !descRaw) return;
+        const items = getCurrentTimelineItems();
+        if (tlEditingId) {
+          const it = items.find((x) => x.id === tlEditingId);
+          if (it) { it.year = year; it.era = era; it.descHtml = formatInlineShorthand(descRaw); }
+          tlActiveId = tlEditingId;
+        } else {
+          const newId = "tl-u-" + Date.now();
+          items.push({ id: newId, year, era, descHtml: formatInlineShorthand(descRaw) });
+          tlActiveId = newId;
+        }
+        state.timelineItems = items;
+        tlEditingId = null;
+        e.target.hidden = true;
+        safeSaveState();
+        renderHubTimeline();
+        showToast("已保存时间节点");
+      }
+    });
+
+    // Hub selection popover + Timeline wheel/drag pan
+    hubEl?.addEventListener("mouseup", () => {
+      setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+        const range = sel.getRangeAt(0);
+        const box = getHighlightContainer(range.startContainer);
+        if (!box) return;
+        activeMarkTarget = null;
+        positionSelPopover(range);
+      }, 16);
+    });
+    hubEl?.addEventListener("wheel", (e) => {
+      const vp = e.target.closest("#tl-axis-viewport");
+      if (!vp || isTimelineVertical()) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        vp.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+    let tlDragging = false, tlStartX = 0, tlStartScroll = 0;
+    hubEl?.addEventListener("mousedown", (e) => {
+      const vp = e.target.closest("#tl-axis-viewport");
+      if (!vp || isTimelineVertical() || e.target.closest("button")) return;
+      tlDragging = true;
+      tlStartX = e.clientX;
+      tlStartScroll = vp.scrollLeft;
+      vp.classList.add("dragging");
+    });
+    document.addEventListener("mousemove", (e) => {
+      if (!tlDragging) return;
+      const vp = document.getElementById("tl-axis-viewport");
+      if (vp) vp.scrollLeft = tlStartScroll - (e.clientX - tlStartX);
+    });
+    document.addEventListener("mouseup", () => {
+      if (!tlDragging) return;
+      tlDragging = false;
+      document.getElementById("tl-axis-viewport")?.classList.remove("dragging");
+    });
+    window.addEventListener("resize", () => {
+      if (state.timelineLayout === "auto") renderHubTimeline();
     });
 
     // Chapters delegated clicks
@@ -1887,14 +2768,28 @@ JS_CONTENT = r"""
       const mmExpAll = e.target.closest(".mm-expand-all-btn");
       if (mmExpAll) {
         const box = mmExpAll.closest(".mindmap-box");
+        if (box.classList.contains("collapsed")) {
+          box.classList.remove("collapsed");
+          const tb = box.querySelector(".mm-toggle-btn");
+          if (tb) tb.textContent = "收起导图 ▲";
+          syncGlobalMindmapBtn();
+        }
         const items = Array.from(box.querySelectorAll(".mm-item"));
         const anyClosed = items.some((i) => !i.classList.contains("expanded"));
         items.forEach((i) => i.classList.toggle("expanded", anyClosed));
+        mmExpAll.textContent = anyClosed ? "收起全部要点" : "展开全部要点";
         return;
       }
       const mmNode = e.target.closest(".mm-node");
       if (mmNode) {
-        mmNode.closest(".mm-item")?.classList.toggle("expanded");
+        const item = mmNode.closest(".mm-item");
+        item?.classList.toggle("expanded");
+        const box = mmNode.closest(".mindmap-box");
+        const expAllBtn = box?.querySelector(".mm-expand-all-btn");
+        if (expAllBtn && box) {
+          const items = Array.from(box.querySelectorAll(".mm-item"));
+          expAllBtn.textContent = items.length > 0 && items.every((i) => i.classList.contains("expanded")) ? "收起全部要点" : "展开全部要点";
+        }
         return;
       }
       const mmJump = e.target.closest(".mm-go-btn[data-jump], .mm-chip[data-jump]");
@@ -2006,6 +2901,7 @@ JS_CONTENT = r"""
           state.customCards = (state.customCards || []).filter((x) => x.id !== id);
           card.remove();
           safeSaveState();
+          renderSidebarCardTrees();
           updateProgress();
           applyFilters();
           showToast("已删除自定义卡片", () => {
@@ -2015,6 +2911,7 @@ JS_CONTENT = r"""
           if (!state.hidden.includes(id)) state.hidden.push(id);
           card.dataset.userHidden = "1";
           safeSaveState();
+          renderSidebarCardTrees();
           updateProgress();
           applyFilters();
           updateHiddenInfo();
@@ -2022,6 +2919,7 @@ JS_CONTENT = r"""
             state.hidden = state.hidden.filter((x) => x !== id);
             delete card.dataset.userHidden;
             safeSaveState();
+            renderSidebarCardTrees();
             updateProgress();
             applyFilters();
             updateHiddenInfo();
@@ -2291,6 +3189,7 @@ JS_CONTENT = r"""
       if (d) d.innerHTML = cleanRichHtml(ecDetailEl);
       setCardSummaryHtml(editingCardRef, cleanRichHtml(ecSummaryEl));
       saveCardEdits(editingCardRef);
+      renderSidebarCardTrees();
       if (editingCardRef.classList.contains("is-blind")) applyInPlaceBlind(editingCardRef, true);
       closeModal("edit-card-modal");
       editingCardRef = null;
@@ -2309,13 +3208,71 @@ JS_CONTENT = r"""
       setCardSummaryHtml(editingCardRef, orig.summary);
       delete state.edits[editingCardRef.dataset.id];
       safeSaveState();
+      renderSidebarCardTrees();
       if (editingCardRef.classList.contains("is-blind")) applyInPlaceBlind(editingCardRef, true);
       closeModal("edit-card-modal");
       editingCardRef = null;
       showToast("已恢复该卡片原版内容（Ctrl+Z 可撤回）");
     });
 
-    // Quiz bindings
+    // Quiz bindings (practice + directory/wrong-book)
+    document.querySelectorAll(".quiz-subtab[data-qview]").forEach((btn) => {
+      btn.addEventListener("click", () => switchQuizSubView(btn.dataset.qview));
+    });
+    document.getElementById("qdir-mode-pills")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-qdir-mode]");
+      if (!btn) return;
+      qdirMode = btn.dataset.qdirMode;
+      document.querySelectorAll("#qdir-mode-pills [data-qdir-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderQuizDirectory();
+    });
+    document.getElementById("qdir-scope-select")?.addEventListener("change", (e) => { qdirScope = e.target.value; renderQuizDirectory(); });
+    document.getElementById("qdir-type-select")?.addEventListener("change", (e) => { qdirType = e.target.value; renderQuizDirectory(); });
+    document.getElementById("qdir-search")?.addEventListener("input", (e) => { qdirQuery = e.target.value; renderQuizDirectory(); });
+    document.getElementById("qdir-start-wrong-btn")?.addEventListener("click", () => {
+      switchQuizSubView("practice");
+      startQuiz("wrong");
+    });
+    document.getElementById("qdir-clear-wrong-btn")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      if (!(state.wrongQs || []).length) { showToast("错题本已经是空的"); return; }
+      if (btn.dataset.confirm !== "1") {
+        btn.dataset.confirm = "1";
+        btn.textContent = "确认清空?";
+        setTimeout(() => { btn.dataset.confirm = ""; btn.textContent = "清空错题本"; }, 3000);
+        return;
+      }
+      btn.dataset.confirm = "";
+      btn.textContent = "清空错题本";
+      state.wrongQs = [];
+      safeSaveState();
+      updateWrongBadge();
+      renderQuizDirectory();
+      showToast("已清空错题本");
+    });
+    document.getElementById("qdir-list")?.addEventListener("click", (e) => {
+      const wBtn = e.target.closest("[data-qdir-wrong]");
+      if (wBtn) {
+        toggleWrongQuestion(wBtn.dataset.qdirWrong);
+        renderQuizDirectory();
+        return;
+      }
+      const aBtn = e.target.closest("[data-qdir-ans]");
+      if (aBtn) {
+        const box = aBtn.closest(".qdir-item")?.querySelector(".qdir-ans-box");
+        if (box) {
+          box.hidden = !box.hidden;
+          aBtn.textContent = box.hidden ? "看答案" : "收起答案";
+        }
+        return;
+      }
+      const gBtn = e.target.closest("[data-qdir-go]");
+      if (gBtn) {
+        const target = getAllQuestionsFlat().find((x) => x.id === gBtn.dataset.qdirGo);
+        if (target) startQuizAtQuestion(target);
+      }
+    });
+
     document.getElementById("quiz-ch-select")?.addEventListener("change", (e) => startQuiz(e.target.value));
     document.getElementById("quiz-type-filter")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-qtype]");
@@ -2371,6 +3328,12 @@ JS_CONTENT = r"""
         if (quizList[quizIdx]) quizList[quizIdx]._optOrder = buildOptionOrder(quizList[quizIdx]);
         quizSelected = new Set();
         quizAnswered = false;
+        renderQuizStage();
+        return;
+      }
+      const toggleWrongBtn = e.target.closest("[data-toggle-wrong]");
+      if (toggleWrongBtn) {
+        toggleWrongQuestion(toggleWrongBtn.dataset.toggleWrong);
         renderQuizStage();
         return;
       }
@@ -2476,7 +3439,11 @@ JS_CONTENT = r"""
       if (parsed.fontFamily) state.fontFamily = parsed.fontFamily;
       if (typeof parsed.onlineFonts === "boolean") state.onlineFonts = parsed.onlineFonts;
       if (parsed.sidebarWidth) state.sidebarWidth = parsed.sidebarWidth;
-      if (typeof parsed.sidebarWrap === "boolean") state.sidebarWrap = parsed.sidebarWrap;
+      if (Array.isArray(parsed.expandedNavChapters)) state.expandedNavChapters = parsed.expandedNavChapters;
+      if (typeof parsed.heroCollapsed === "boolean") state.heroCollapsed = parsed.heroCollapsed;
+      if (Array.isArray(parsed.hubPosRows)) state.hubPosRows = parsed.hubPosRows;
+      if (Array.isArray(parsed.timelineItems)) state.timelineItems = parsed.timelineItems;
+      if (["auto", "horizontal", "vertical"].includes(parsed.timelineLayout)) state.timelineLayout = parsed.timelineLayout;
       safeSaveState();
       applyStateToDOM();
       return true;
@@ -2559,7 +3526,13 @@ JS_CONTENT = r"""
         setCardSummaryHtml(card, orig.summary);
         card.classList.remove("force-open", "force-close", "is-blind");
       });
-      state = Object.assign({}, DEFAULT_STATE);
+      state = Object.assign({}, DEFAULT_STATE, {
+        done: {}, starred: {}, edits: {}, memos: {}, quizScores: {},
+        expandedNavChapters: [], hidden: [], customCards: [], wrongQs: []
+      });
+      posMaskOn = false;
+      tlMaskOn = false;
+      tlActiveId = "";
       safeSaveState();
       applyStateToDOM();
       closeModal("backup-modal");

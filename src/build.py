@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.0.0.
+"""Portable single-file builder for Xigai Review Guide v2.3.0.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -32,8 +32,8 @@ def read_text(name: str) -> str:
 
 def build_sidebar_links(nav_data: list[dict]) -> str:
     items = [
-        '<li><a class="nav-link" href="#memory-hub" data-full-title="考前速查总舱 · 定位表 / 口诀 / 时间轴 / 笔记索引" title="考前速查总舱 · 定位表 / 口诀 / 时间轴 / 笔记索引">'
-        '<span class="nav-num">总舱</span><span class="nav-title">定位表·口诀·笔记索引</span></a></li>'
+        '<li class="nav-hub-item"><a class="nav-link" href="#memory-hub" data-full-title="考前速查总舱 · 定位表 / 口诀 / 时间轴 / 笔记索引" title="考前速查总舱 · 定位表 / 口诀 / 时间轴 / 笔记索引">'
+        '<span class="nav-num">总舱</span><span class="nav-title">定位表·口诀·时间轴</span></a></li>'
     ]
     for i, ch in enumerate(nav_data):
         cid = html.escape(ch["id"])
@@ -42,9 +42,15 @@ def build_sidebar_links(nav_data: list[dict]) -> str:
         full = f"{num} · {title}"
         cls = "nav-link active" if i == 0 else "nav-link"
         items.append(
-            f'<li><a class="{cls}" href="#{cid}" data-ch="{cid}" data-full-title="{full}" title="{full}（0/{ch["total"]}）">'
+            f'<li class="nav-ch-item" data-nav-ch="{cid}">'
+            f'<div class="nav-ch-row">'
+            f'<button type="button" class="nav-exp-btn" data-nav-exp="{cid}" aria-expanded="false" aria-label="展开或收起本章题目列表" title="展开本章具体题目">▸</button>'
+            f'<a class="{cls}" href="#{cid}" data-ch="{cid}" data-full-title="{full}" title="{full}（0/{ch["total"]}）">'
             f'<span class="nav-num">{num}</span><span class="nav-title">{title}</span>'
-            f'<span class="nav-cnt" data-ch-cnt="{cid}">0/{ch["total"]}</span></a></li>'
+            f'<span class="nav-cnt" data-ch-cnt="{cid}">0/{ch["total"]}</span></a>'
+            f'</div>'
+            f'<ul class="nav-sub-list" data-nav-sub="{cid}" hidden></ul>'
+            f'</li>'
         )
     return "\n".join(items)
 
@@ -135,7 +141,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.0（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.3（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -221,10 +227,10 @@ def build_html() -> str:
       <div class="sidebar-head-row">
         <div>
           <div class="sidebar-head-title">全书整体结构图</div>
-          <div class="sidebar-head-sub">拖动右缘可调宽 · 悬停看全称</div>
+          <div class="sidebar-head-sub">拖动调宽 · 点 ▸ 看本章题目</div>
         </div>
         <div class="sidebar-head-actions">
-          <button class="sidebar-mini-btn" id="sidebar-wrap-btn" type="button" title="切换显示完整章节全称或单行省略">展开全称</button>
+          <button class="sidebar-mini-btn" id="sidebar-expand-cards-btn" type="button" title="一键展开或收起各章具体题目目录">展开题目</button>
           <button class="sidebar-mini-btn" id="sidebar-hide-btn" type="button" title="收起侧边栏">« 收起</button>
         </div>
       </div>
@@ -299,14 +305,93 @@ def build_html() -> str:
           </div>
         </section>
 
-        <section class="hero">
-          <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.2</h2>
-          <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解），支持独立导图、乱序刷题、拟真自适应 3D 闪卡与极速字体切换。</p>
-          <div class="hero-badges">
-            <span class="h-badge">↔️ 侧边栏自由拖拽调宽</span>
-            <span class="h-badge">👁 原位 1:1 盲背零跳动</span>
-            <span class="h-badge">Aa 开源中文字体 & 自适应配色</span>
-            <span class="h-badge">🔍 全书智能模糊搜索</span>
+        <section class="hero" id="hero-guide">
+          <div class="hero-head">
+            <div class="hero-head-main">
+              <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.3</h2>
+              <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
+            </div>
+            <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
+          </div>
+          <div class="hero-body" id="hero-body">
+            <div class="hero-badges">
+              <span class="h-badge">↔️ 侧栏调宽 &amp; 展开具体题目</span>
+              <span class="h-badge">📋 题库总览 &amp; 手动错题本</span>
+              <span class="h-badge">📅 总舱自定义挖空 &amp; 交互时间轴</span>
+              <span class="h-badge">Aa 开源中文字体 &amp; 8 套主题</span>
+            </div>
+            <div class="guide-grid" aria-label="交互式操作指南与动画演示">
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">1</span>
+                  <strong>划词标注 &amp; 点击挖空</strong>
+                  <button type="button" class="guide-mini-btn" id="demo-cloze-toggle">切换挖空演示</button>
+                </div>
+                <p class="guide-desc">在卡片正文或总舱定位表划选文字即可标高亮/挖空；开启「🙈 挖空」后点击遮块逐个揭晓。</p>
+                <div class="guide-demo guide-demo-cloze" id="demo-cloze-box">
+                  <span>“两个结合”是取得成功的</span>
+                  <button type="button" class="demo-cloze-chip" title="点击揭晓/遮盖">最大法宝</button>
+                  <span>，</span>
+                  <span class="demo-hl-sweep">高质量发展</span>
+                  <span>是首要任务。</span>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">2</span>
+                  <strong>原位 1:1 盲背（零跳动）</strong>
+                  <span class="guide-demo-count" id="demo-blind-status">0 / 2</span>
+                </div>
+                <p class="guide-desc">整行遮盖位置与原文完全一致，点一行核对一行，不会打乱排版。</p>
+                <div class="guide-demo guide-demo-blind" id="demo-blind-box">
+                  <button type="button" class="demo-blind-line" title="点击原位核对/遮盖">① 人民性是马克思主义的本质属性</button>
+                  <button type="button" class="demo-blind-line" title="点击原位核对/遮盖">② 群众路线是党的生命线和根本工作路线</button>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">3</span>
+                  <strong>左侧目录树 &amp; 拖拽调宽</strong>
+                </div>
+                <p class="guide-desc">点章节前的 <code>▸</code> 展开本章具体题目清单；电脑端拖动侧栏右缘可自由调宽，双击复原。</p>
+                <div class="guide-demo guide-demo-sb" aria-hidden="true">
+                  <div class="demo-sb-panel">
+                    <div class="demo-sb-ch"><span class="demo-sb-caret">▸</span><span>导论 · 概论</span></div>
+                    <div class="demo-sb-subs">
+                      <div class="demo-sb-item"><span class="demo-dot done"></span><span>两个结合</span></div>
+                      <div class="demo-sb-item"><span class="demo-dot"></span><span>科学体系</span></div>
+                    </div>
+                    <div class="demo-sb-handle"></div>
+                  </div>
+                  <div class="demo-sb-canvas">
+                    <span class="demo-bar w-80"></span>
+                    <span class="demo-bar w-60"></span>
+                    <span class="demo-bar w-72"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">4</span>
+                  <strong>3D 闪卡 &amp; 常用快捷键</strong>
+                </div>
+                <p class="guide-desc">直接点击卡片即可翻转，内容自动撑开高度；顶栏「备份」可导出带修改的离线单文件。</p>
+                <div class="guide-demo guide-demo-fc-row">
+                  <button type="button" class="demo-mini-fc" id="demo-mini-fc" aria-label="点击体验 3D 闪卡翻转">
+                    <span class="demo-fc-inner">
+                      <span class="demo-fc-face demo-fc-front">正 · 点我翻转</span>
+                      <span class="demo-fc-face demo-fc-back">背 · 随时再翻</span>
+                    </span>
+                  </button>
+                  <div class="guide-kbd-list">
+                    <span><kbd>Space</kbd> 翻面</span>
+                    <span><kbd>←</kbd> <kbd>→</kbd> 切卡</span>
+                    <span><kbd>Ctrl+Z</kbd> 撤回</span>
+                    <span><kbd>Esc</kbd> 关闭弹窗</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -322,46 +407,80 @@ def build_html() -> str:
         </div>
       </section>
 
-      <!-- View 2: Inline Chapter Quiz & Mock Exams -->
+      <!-- View 2: Inline Chapter Quiz, Mock Exams & Directory / Wrong-Book Manager -->
       <section class="view-pane" id="view-quiz">
         <div class="panel-card">
           <div class="panel-head">
             <h2>📝 章节小测、自测卷与错题本</h2>
             <span class="match-count" id="quiz-bank-badge">共 {unique_total} 道客观题 + {mock_count} 套自测卷</span>
           </div>
-          <div class="quiz-controls">
-            <select class="quiz-select" id="quiz-ch-select" aria-label="选择测试范围">
-              {quiz_scope_options}
-            </select>
-            <button class="btn-secondary" id="quiz-restart-btn" type="button">🔄 清空重刷</button>
+          <div class="quiz-subtabs" role="tablist" aria-label="刷题视图切换">
+            <button class="quiz-subtab active" type="button" data-qview="practice">✏️ 刷题练习</button>
+            <button class="quiz-subtab" type="button" data-qview="directory">📋 题库与错题本 <span class="qdir-wrong-badge" id="qdir-wrong-badge">0</span></button>
           </div>
-          <div class="quiz-filter-bar" aria-label="题目筛选">
-            <div class="quiz-filter-group" id="quiz-type-filter">
-              <span class="filter-label">题型:</span>
-              <button class="pill active" type="button" data-qtype="all">全部</button>
-              <button class="pill" type="button" data-qtype="single">单选</button>
-              <button class="pill" type="button" data-qtype="multi">多选</button>
-              <button class="pill" type="button" data-qtype="tf">判断</button>
+          <div id="quiz-practice-pane">
+            <div class="quiz-controls">
+              <select class="quiz-select" id="quiz-ch-select" aria-label="选择测试范围">
+                {quiz_scope_options}
+              </select>
+              <button class="btn-secondary" id="quiz-restart-btn" type="button">🔄 清空重刷</button>
             </div>
-            <div class="quiz-filter-group" id="quiz-src-filter">
-              <span class="filter-label">来源:</span>
-              <button class="pill active" type="button" data-qsrc="all">全部</button>
-              <button class="pill" type="button" data-qsrc="教材精编">教材精编</button>
-              <button class="pill" type="button" data-qsrc="分章练习题">分章练习题</button>
-              <button class="pill" type="button" data-qsrc="2023期末自测">期末自测</button>
+            <div class="quiz-filter-bar" aria-label="题目筛选">
+              <div class="quiz-filter-group" id="quiz-type-filter">
+                <span class="filter-label">题型:</span>
+                <button class="pill active" type="button" data-qtype="all">全部</button>
+                <button class="pill" type="button" data-qtype="single">单选</button>
+                <button class="pill" type="button" data-qtype="multi">多选</button>
+                <button class="pill" type="button" data-qtype="tf">判断</button>
+              </div>
+              <div class="quiz-filter-group" id="quiz-src-filter">
+                <span class="filter-label">来源:</span>
+                <button class="pill active" type="button" data-qsrc="all">全部</button>
+                <button class="pill" type="button" data-qsrc="教材精编">教材精编</button>
+                <button class="pill" type="button" data-qsrc="分章练习题">分章练习题</button>
+                <button class="pill" type="button" data-qsrc="2023期末自测">期末自测</button>
+              </div>
             </div>
+            <div class="quiz-status">
+              <span id="quiz-progress-text">第 1 / 10 题</span>
+              <span id="quiz-score-live">答对：0</span>
+            </div>
+            <div id="quiz-stage"></div>
+            <div class="quiz-foot">
+              <button class="btn-secondary" id="quiz-prev-btn" type="button">← 上一题</button>
+              <button class="btn-primary" id="quiz-submit-btn" type="button">提交本题</button>
+              <button class="btn-primary" id="quiz-next-btn" type="button" style="display:none;">下一题 →</button>
+            </div>
+            <div class="mock-short-box" id="mock-short-box" hidden></div>
           </div>
-          <div class="quiz-status">
-            <span id="quiz-progress-text">第 1 / 10 题</span>
-            <span id="quiz-score-live">答对：0</span>
+          <div id="quiz-dir-pane" hidden>
+            <div class="qdir-toolbar">
+              <div class="qdir-row">
+                <div class="pill-group" id="qdir-mode-pills">
+                  <button class="pill active" type="button" data-qdir-mode="all">📚 全部题目</button>
+                  <button class="pill" type="button" data-qdir-mode="wrong">❌ 仅看错题本</button>
+                </div>
+                <select class="quiz-select qdir-sel" id="qdir-scope-select" aria-label="按章节或自测卷筛选">
+                  <option value="all">全部章节与自测卷</option>
+                  {ch_options}
+                  <option value="mock_all">📄 2023期末自测卷（全部）</option>
+                </select>
+                <select class="quiz-select qdir-sel-sm" id="qdir-type-select" aria-label="按题型筛选">
+                  <option value="all">全部题型</option>
+                  <option value="single">单选</option>
+                  <option value="multi">多选</option>
+                  <option value="tf">判断</option>
+                </select>
+              </div>
+              <div class="qdir-row">
+                <input class="search-input qdir-search" id="qdir-search" type="text" placeholder="搜索题干关键词、来源或选项...">
+                <span class="match-count" id="qdir-count">0 题</span>
+                <button class="btn-primary btn-sm" id="qdir-start-wrong-btn" type="button">🚀 去刷错题本</button>
+                <button class="btn-danger btn-sm" id="qdir-clear-wrong-btn" type="button">清空错题本</button>
+              </div>
+            </div>
+            <div class="qdir-list" id="qdir-list"></div>
           </div>
-          <div id="quiz-stage"></div>
-          <div class="quiz-foot">
-            <button class="btn-secondary" id="quiz-prev-btn" type="button">← 上一题</button>
-            <button class="btn-primary" id="quiz-submit-btn" type="button">提交本题</button>
-            <button class="btn-primary" id="quiz-next-btn" type="button" style="display:none;">下一题 →</button>
-          </div>
-          <div class="mock-short-box" id="mock-short-box" hidden></div>
         </div>
       </section>
 
