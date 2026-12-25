@@ -2211,14 +2211,32 @@ mark.u-hl { color: inherit; padding: 0 2px; border-radius: 3px; cursor: pointer;
 mark.hl-yellow { background: #fef08a; color: #3f3100; }
 mark.hl-green { background: #bbf7d0; color: #14432a; }
 mark.hl-red { background: #fecdd3; color: #881337; }
+span.u-wave,
 mark.hl-line {
-  background: transparent !important; border-bottom: none !important;
-  text-decoration: underline wavy #2563eb; text-decoration-thickness: 1.6px; text-underline-offset: 3px;
+  background: transparent;
+  border-bottom: none;
+  text-decoration: underline wavy #2563eb;
+  text-decoration-thickness: 1.6px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+  cursor: pointer;
+}
+mark.u-hl span.u-wave,
+span.u-wave mark.u-hl,
+mark.hl-line mark.u-hl {
+  text-decoration: underline wavy #2563eb;
+  text-decoration-thickness: 1.6px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
 }
 html[data-mode="dark"] mark.hl-yellow { background: rgba(250, 204, 21, 0.28); color: #fef08a; }
 html[data-mode="dark"] mark.hl-green { background: rgba(74, 222, 128, 0.24); color: #bbf7d0; }
 html[data-mode="dark"] mark.hl-red { background: rgba(244, 114, 182, 0.26); color: #fbcfe8; }
-html[data-mode="dark"] mark.hl-line { text-decoration-color: #7aa2f7; }
+html[data-mode="dark"] span.u-wave,
+html[data-mode="dark"] mark.hl-line,
+html[data-mode="dark"] mark.u-hl span.u-wave,
+html[data-mode="dark"] span.u-wave mark.u-hl,
+html[data-mode="dark"] mark.hl-line mark.u-hl { text-decoration-color: #7aa2f7; }
 
 /* Inline Fonts (Editor) */
 .u-ff-wenkai { font-family: var(--ff-wenkai); }
@@ -2248,10 +2266,12 @@ html[data-mode="dark"] .u-tc-gray   { color: #94a3b8; }
 /* Cloze Mask Mode (built-in .kw respects html.builtin-cloze-off; .u-cloze ALWAYS masks) */
 body.mode-mask:not(.builtin-cloze-off) .kw,
 body.mode-mask .u-cloze,
-body.mode-mask.mask-user-hl mark.u-hl {
+body.mode-mask.mask-user-hl mark.u-hl,
+body.mode-mask.mask-user-hl span.u-wave {
   background: var(--border-strong) !important;
   color: transparent !important;
   border-bottom-color: var(--muted) !important;
+  text-decoration-color: transparent !important;
   cursor: pointer;
   user-select: none;
   border-radius: 4px;
@@ -2276,9 +2296,16 @@ body.mode-mask .u-cloze.revealed {
   border-bottom-color: var(--ucloze-border) !important;
 }
 body.mode-mask.mask-user-hl mark.u-hl:hover,
-body.mode-mask.mask-user-hl mark.u-hl.revealed {
+body.mode-mask.mask-user-hl mark.u-hl.revealed,
+body.mode-mask.mask-user-hl span.u-wave:hover,
+body.mode-mask.mask-user-hl span.u-wave.revealed {
   background: var(--kw-bg) !important;
   color: var(--text) !important;
+  text-decoration-color: #2563eb !important;
+}
+html[data-mode="dark"] body.mode-mask.mask-user-hl span.u-wave:hover,
+html[data-mode="dark"] body.mode-mask.mask-user-hl span.u-wave.revealed {
+  text-decoration-color: #7aa2f7 !important;
 }
 
 /* ===== In-Place Zero-Shift Blind Recall Mode (Issue #5) ===== */

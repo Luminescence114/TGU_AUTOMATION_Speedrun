@@ -4,6 +4,15 @@
 
 ---
 
+## [v2.7.1] - 2026-12-25
+### Bug 修复：荧光高亮与波浪线正交叠加不冲突
+- 将波浪线拆分为独立通道 `span.u-wave.hl-line`（兼容旧版 `mark.u-hl.hl-line`），荧光色分组仅匹配 `mark.u-hl:not(.hl-line), mark:not(.hl-line)`。
+- `splitTextOutOfAncestors` 在向外剥离目标祖先时保留非匹配的中间内联包裹标签并按原层级重包。
+- `applyHighlightAction` 点击已有标注统一走 `formatRangeByTextNodes`（再次点波浪线切换 `clear-wave` 保留荧光底色，不再粗暴覆盖 `className`）。
+- 移除 CSS 中 `mark.hl-line` 的 `background: transparent !important`，补充日/夜嵌套配色与遮罩自测显隐规则。
+
+---
+
 ## [v2.7.0] - 2026-12-25
 ### 直接匹配优先排序检索、固定高度闪卡与双层抽卡动效
 1. **统一直接匹配优先检索引擎（`scoreTextMatch`）**：

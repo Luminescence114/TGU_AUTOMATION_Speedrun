@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.7（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.7.1（导论—第十七章）</title>
 <style>
 
 :root {
@@ -2215,14 +2215,32 @@ mark.u-hl { color: inherit; padding: 0 2px; border-radius: 3px; cursor: pointer;
 mark.hl-yellow { background: #fef08a; color: #3f3100; }
 mark.hl-green { background: #bbf7d0; color: #14432a; }
 mark.hl-red { background: #fecdd3; color: #881337; }
+span.u-wave,
 mark.hl-line {
-  background: transparent !important; border-bottom: none !important;
-  text-decoration: underline wavy #2563eb; text-decoration-thickness: 1.6px; text-underline-offset: 3px;
+  background: transparent;
+  border-bottom: none;
+  text-decoration: underline wavy #2563eb;
+  text-decoration-thickness: 1.6px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+  cursor: pointer;
+}
+mark.u-hl span.u-wave,
+span.u-wave mark.u-hl,
+mark.hl-line mark.u-hl {
+  text-decoration: underline wavy #2563eb;
+  text-decoration-thickness: 1.6px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
 }
 html[data-mode="dark"] mark.hl-yellow { background: rgba(250, 204, 21, 0.28); color: #fef08a; }
 html[data-mode="dark"] mark.hl-green { background: rgba(74, 222, 128, 0.24); color: #bbf7d0; }
 html[data-mode="dark"] mark.hl-red { background: rgba(244, 114, 182, 0.26); color: #fbcfe8; }
-html[data-mode="dark"] mark.hl-line { text-decoration-color: #7aa2f7; }
+html[data-mode="dark"] span.u-wave,
+html[data-mode="dark"] mark.hl-line,
+html[data-mode="dark"] mark.u-hl span.u-wave,
+html[data-mode="dark"] span.u-wave mark.u-hl,
+html[data-mode="dark"] mark.hl-line mark.u-hl { text-decoration-color: #7aa2f7; }
 
 /* Inline Fonts (Editor) */
 .u-ff-wenkai { font-family: var(--ff-wenkai); }
@@ -2252,10 +2270,12 @@ html[data-mode="dark"] .u-tc-gray   { color: #94a3b8; }
 /* Cloze Mask Mode (built-in .kw respects html.builtin-cloze-off; .u-cloze ALWAYS masks) */
 body.mode-mask:not(.builtin-cloze-off) .kw,
 body.mode-mask .u-cloze,
-body.mode-mask.mask-user-hl mark.u-hl {
+body.mode-mask.mask-user-hl mark.u-hl,
+body.mode-mask.mask-user-hl span.u-wave {
   background: var(--border-strong) !important;
   color: transparent !important;
   border-bottom-color: var(--muted) !important;
+  text-decoration-color: transparent !important;
   cursor: pointer;
   user-select: none;
   border-radius: 4px;
@@ -2280,9 +2300,16 @@ body.mode-mask .u-cloze.revealed {
   border-bottom-color: var(--ucloze-border) !important;
 }
 body.mode-mask.mask-user-hl mark.u-hl:hover,
-body.mode-mask.mask-user-hl mark.u-hl.revealed {
+body.mode-mask.mask-user-hl mark.u-hl.revealed,
+body.mode-mask.mask-user-hl span.u-wave:hover,
+body.mode-mask.mask-user-hl span.u-wave.revealed {
   background: var(--kw-bg) !important;
   color: var(--text) !important;
+  text-decoration-color: #2563eb !important;
+}
+html[data-mode="dark"] body.mode-mask.mask-user-hl span.u-wave:hover,
+html[data-mode="dark"] body.mode-mask.mask-user-hl span.u-wave.revealed {
+  text-decoration-color: #7aa2f7 !important;
 }
 
 /* ===== In-Place Zero-Shift Blind Recall Mode (Issue #5) ===== */
@@ -3668,7 +3695,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.7</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.7.1</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -12653,7 +12680,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   }
 
   /* ===== Multi-Line Safe TreeWalker Formatting Engine (Issues #2 & #7) ===== */
-  const INLINE_FMT_SELECTOR = "span.kw, span.u-cloze, span.tb-hl, mark.u-hl, mark, strong, b, span.u-ff, span.u-tc";
+  const INLINE_FMT_SELECTOR = "span.kw, span.u-cloze, span.tb-hl, mark.u-hl, mark, span.u-wave, strong, b, span.u-ff, span.u-tc";
   const BLOCK_TAGS = new Set(["P", "DIV", "LI", "UL", "OL", "BLOCKQUOTE", "H1", "H2", "H3", "H4", "H5", "H6", "SECTION", "ARTICLE", "TABLE", "TR", "TD", "TH"]);
   const SKIP_PARENT_SELECTOR = ".pt-num, .diff-num, .pt-dot, .detail-label, .tb-note-label, button, .blind-bar";
 
@@ -12670,11 +12697,13 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   }
 
   function splitTextOutOfAncestors(textNode, rootEl, matchSelector) {
+    const preserved = [];
     let guard = 0;
     while (textNode.parentElement && textNode.parentElement !== rootEl && guard++ < 24) {
       const parent = textNode.parentElement;
       if (isBlockEl(parent)) break;
-      if (!parent.matches(matchSelector)) {
+      const isMatch = parent.matches(matchSelector);
+      if (!isMatch) {
         // Check if an outer inline ancestor matches (stopping at block boundary)
         let hasOuter = false;
         let cur = parent.parentElement;
@@ -12683,6 +12712,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
           cur = cur.parentElement;
         }
         if (!hasOuter) break;
+        preserved.push(parent.cloneNode(false));
       }
       const grand = parent.parentNode;
       if (!grand) break;
@@ -12707,6 +12737,13 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         grand.insertBefore(aWrap, parent.nextSibling);
       }
       grand.removeChild(parent);
+    }
+    // Re-wrap non-matching intermediate inline wrappers (e.g. wavy underline inside highlight)
+    for (let i = preserved.length - 1; i >= 0; i--) {
+      if (!textNode.parentNode) break;
+      const w = preserved[i];
+      textNode.parentNode.insertBefore(w, textNode);
+      w.appendChild(textNode);
     }
   }
 
@@ -12777,7 +12814,9 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     if (action === "u-cloze") return { tag: "span", cls: "u-cloze", group: "span.u-cloze" };
     if (action === "tbhl") return { tag: "span", cls: "tb-hl", group: "span.tb-hl" };
     if (action === "bold") return { tag: "strong", cls: "", group: "strong, b" };
-    if (action.startsWith("hl-")) return { tag: "mark", cls: "u-hl " + action, group: "mark.u-hl, mark" };
+    if (action === "hl-line") return { tag: "span", cls: "u-wave hl-line", group: "span.u-wave, mark.hl-line" };
+    if (action === "clear-wave") return { clear: "span.u-wave, mark.hl-line" };
+    if (action.startsWith("hl-")) return { tag: "mark", cls: "u-hl " + action, group: "mark.u-hl:not(.hl-line), mark:not(.hl-line)" };
     if (action.startsWith("font:")) {
       const fk = action.slice(5);
       if (fk === "default" || !FONT_STACK_KEYS.includes(fk)) return { clear: "span.u-ff" };
@@ -12978,7 +13017,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const id = card.dataset.id;
     if (state.starred && state.starred[id]) return true;
     if (state.memos && state.memos[id]) return true;
-    if (card.querySelector("mark.u-hl, span.u-cloze, span.u-ff, span.u-tc")) return true;
+    if (card.querySelector("mark.u-hl, span.u-wave, span.u-cloze, span.u-ff, span.u-tc")) return true;
     return false;
   }
 
@@ -13398,50 +13437,41 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
 
   function applyHighlightAction(action) {
     if (activeMarkTarget && document.body.contains(activeMarkTarget)) {
-      const hubBox = activeMarkTarget.closest("#pane-pos td.pos-editable, #pane-time .tl-spot-desc");
-      if (hubBox) {
-        if (action === "eraser" || action === "clear") {
-          const p = activeMarkTarget.parentNode;
-          while (activeMarkTarget.firstChild) p.insertBefore(activeMarkTarget.firstChild, activeMarkTarget);
-          p.removeChild(activeMarkTarget);
-          p.normalize();
-        } else if (action === "kw" || action === "u-cloze") {
-          const span = document.createElement("span");
-          span.className = action;
-          while (activeMarkTarget.firstChild) span.appendChild(activeMarkTarget.firstChild);
-          activeMarkTarget.replaceWith(span);
-        } else {
-          activeMarkTarget.className = "u-hl " + action;
-        }
-        activeMarkTarget = null;
-        persistHubInlineEdit(hubBox);
-        showToast("已更新总舱标注");
-        return true;
-      }
-      const card = activeMarkTarget.closest(".card");
-      if (!card) { activeMarkTarget = null; return false; }
-      pushUndoSnapshot(card);
-      if (action === "eraser" || action === "clear") {
-        const p = activeMarkTarget.parentNode;
-        while (activeMarkTarget.firstChild) p.insertBefore(activeMarkTarget.firstChild, activeMarkTarget);
-        p.removeChild(activeMarkTarget);
-        p.normalize();
-        activeMarkTarget = null;
-        saveCardEdits(card);
-        showToast("已清除标注（Ctrl+Z 可撤回）");
-        return true;
-      }
-      if (action === "kw" || action === "u-cloze") {
-        const span = document.createElement("span");
-        span.className = action;
-        while (activeMarkTarget.firstChild) span.appendChild(activeMarkTarget.firstChild);
-        activeMarkTarget.replaceWith(span);
-      } else {
-        activeMarkTarget.className = "u-hl " + action;
-      }
+      const targetEl = activeMarkTarget;
+      const rootBox = getHighlightContainer(targetEl);
       activeMarkTarget = null;
+      if (!rootBox) return false;
+      const hasWave = targetEl.matches("span.u-wave, mark.hl-line")
+        || !!targetEl.closest("span.u-wave, mark.hl-line")
+        || !!targetEl.querySelector("span.u-wave, mark.hl-line");
+      const effectiveAction = (action === "hl-line" && hasWave) ? "clear-wave" : action;
+      const range = document.createRange();
+      range.selectNodeContents(targetEl);
+
+      const hubBox = targetEl.closest("#pane-pos td.pos-editable, #pane-time .tl-spot-desc");
+      if (hubBox) {
+        const changed = formatRangeByTextNodes(range, rootBox, effectiveAction);
+        if (!changed) return false;
+        window.getSelection()?.removeAllRanges();
+        persistHubInlineEdit(hubBox);
+        showToast(effectiveAction === "clear-wave" ? "已取消波浪线（保留荧光标注）" : "已更新总舱标注");
+        return true;
+      }
+      const card = targetEl.closest(".card");
+      if (!card) return false;
+      pushUndoSnapshot(card);
+      const changed = formatRangeByTextNodes(range, rootBox, effectiveAction);
+      if (!changed) {
+        undoStack.pop();
+        updateUndoBtn();
+        return false;
+      }
+      window.getSelection()?.removeAllRanges();
       saveCardEdits(card);
-      showToast("已切换标注样式（Ctrl+Z 可撤回）");
+      const msg = (effectiveAction === "eraser" || effectiveAction === "clear")
+        ? "已清除标注（Ctrl+Z 可撤回）"
+        : (effectiveAction === "clear-wave" ? "已取消波浪线，保留荧光标注（Ctrl+Z 可撤回）" : "已叠加/切换标注样式（Ctrl+Z 可撤回）");
+      showToast(msg);
       return true;
     }
 
@@ -15647,7 +15677,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
 
       // Cloze reveal click
       if (document.body.classList.contains("mode-mask")) {
-        const masked = e.target.closest(".u-cloze, mark.u-hl" + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw"));
+        const masked = e.target.closest(".u-cloze, mark.u-hl, span.u-wave" + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw"));
         if (masked) { masked.classList.toggle("revealed"); return; }
       }
 
@@ -15660,7 +15690,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       }
 
       // Card existing mark popover
-      const mark = e.target.closest("mark.u-hl");
+      const mark = e.target.closest("mark.u-hl, span.u-wave");
       if (mark) {
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed) {
@@ -15800,7 +15830,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     document.addEventListener("mousedown", (e) => {
       if (!e.target.closest("#sel-popover")) {
         hideSelPopover();
-        if (!e.target.closest("mark.u-hl")) activeMarkTarget = null;
+        if (!e.target.closest("mark.u-hl, span.u-wave")) activeMarkTarget = null;
       }
     });
     document.getElementById("sel-popover")?.addEventListener("mousedown", (e) => e.preventDefault());

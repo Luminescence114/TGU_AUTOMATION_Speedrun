@@ -822,7 +822,7 @@ JS_CONTENT = r"""
   }
 
   /* ===== Multi-Line Safe TreeWalker Formatting Engine (Issues #2 & #7) ===== */
-  const INLINE_FMT_SELECTOR = "span.kw, span.u-cloze, span.tb-hl, mark.u-hl, mark, strong, b, span.u-ff, span.u-tc";
+  const INLINE_FMT_SELECTOR = "span.kw, span.u-cloze, span.tb-hl, mark.u-hl, mark, span.u-wave, strong, b, span.u-ff, span.u-tc";
   const BLOCK_TAGS = new Set(["P", "DIV", "LI", "UL", "OL", "BLOCKQUOTE", "H1", "H2", "H3", "H4", "H5", "H6", "SECTION", "ARTICLE", "TABLE", "TR", "TD", "TH"]);
   const SKIP_PARENT_SELECTOR = ".pt-num, .diff-num, .pt-dot, .detail-label, .tb-note-label, button, .blind-bar";
 
@@ -839,11 +839,13 @@ JS_CONTENT = r"""
   }
 
   function splitTextOutOfAncestors(textNode, rootEl, matchSelector) {
+    const preserved = [];
     let guard = 0;
     while (textNode.parentElement && textNode.parentElement !== rootEl && guard++ < 24) {
       const parent = textNode.parentElement;
       if (isBlockEl(parent)) break;
-      if (!parent.matches(matchSelector)) {
+      const isMatch = parent.matches(matchSelector);
+      if (!isMatch) {
         // Check if an outer inline ancestor matches (stopping at block boundary)
         let hasOuter = false;
         let cur = parent.parentElement;
@@ -852,6 +854,7 @@ JS_CONTENT = r"""
           cur = cur.parentElement;
         }
         if (!hasOuter) break;
+        preserved.push(parent.cloneNode(false));
       }
       const grand = parent.parentNode;
       if (!grand) break;
@@ -876,6 +879,13 @@ JS_CONTENT = r"""
         grand.insertBefore(aWrap, parent.nextSibling);
       }
       grand.removeChild(parent);
+    }
+    // Re-wrap non-matching intermediate inline wrappers (e.g. wavy underline inside highlight)
+    for (let i = preserved.length - 1; i >= 0; i--) {
+      if (!textNode.parentNode) break;
+      const w = preserved[i];
+      textNode.parentNode.insertBefore(w, textNode);
+      w.appendChild(textNode);
     }
   }
 
@@ -946,7 +956,9 @@ JS_CONTENT = r"""
     if (action === "u-cloze") return { tag: "span", cls: "u-cloze", group: "span.u-cloze" };
     if (action === "tbhl") return { tag: "span", cls: "tb-hl", group: "span.tb-hl" };
     if (action === "bold") return { tag: "strong", cls: "", group: "strong, b" };
-    if (action.startsWith("hl-")) return { tag: "mark", cls: "u-hl " + action, group: "mark.u-hl, mark" };
+    if (action === "hl-line") return { tag: "span", cls: "u-wave hl-line", group: "span.u-wave, mark.hl-line" };
+    if (action === "clear-wave") return { clear: "span.u-wave, mark.hl-line" };
+    if (action.startsWith("hl-")) return { tag: "mark", cls: "u-hl " + action, group: "mark.u-hl:not(.hl-line), mark:not(.hl-line)" };
     if (action.startsWith("font:")) {
       const fk = action.slice(5);
       if (fk === "default" || !FONT_STACK_KEYS.includes(fk)) return { clear: "span.u-ff" };
@@ -1147,7 +1159,7 @@ JS_CONTENT = r"""
     const id = card.dataset.id;
     if (state.starred && state.starred[id]) return true;
     if (state.memos && state.memos[id]) return true;
-    if (card.querySelector("mark.u-hl, span.u-cloze, span.u-ff, span.u-tc")) return true;
+    if (card.querySelector("mark.u-hl, span.u-wave, span.u-cloze, span.u-ff, span.u-tc")) return true;
     return false;
   }
 
@@ -1567,50 +1579,41 @@ JS_CONTENT = r"""
 
   function applyHighlightAction(action) {
     if (activeMarkTarget && document.body.contains(activeMarkTarget)) {
-      const hubBox = activeMarkTarget.closest("#pane-pos td.pos-editable, #pane-time .tl-spot-desc");
-      if (hubBox) {
-        if (action === "eraser" || action === "clear") {
-          const p = activeMarkTarget.parentNode;
-          while (activeMarkTarget.firstChild) p.insertBefore(activeMarkTarget.firstChild, activeMarkTarget);
-          p.removeChild(activeMarkTarget);
-          p.normalize();
-        } else if (action === "kw" || action === "u-cloze") {
-          const span = document.createElement("span");
-          span.className = action;
-          while (activeMarkTarget.firstChild) span.appendChild(activeMarkTarget.firstChild);
-          activeMarkTarget.replaceWith(span);
-        } else {
-          activeMarkTarget.className = "u-hl " + action;
-        }
-        activeMarkTarget = null;
-        persistHubInlineEdit(hubBox);
-        showToast("已更新总舱标注");
-        return true;
-      }
-      const card = activeMarkTarget.closest(".card");
-      if (!card) { activeMarkTarget = null; return false; }
-      pushUndoSnapshot(card);
-      if (action === "eraser" || action === "clear") {
-        const p = activeMarkTarget.parentNode;
-        while (activeMarkTarget.firstChild) p.insertBefore(activeMarkTarget.firstChild, activeMarkTarget);
-        p.removeChild(activeMarkTarget);
-        p.normalize();
-        activeMarkTarget = null;
-        saveCardEdits(card);
-        showToast("已清除标注（Ctrl+Z 可撤回）");
-        return true;
-      }
-      if (action === "kw" || action === "u-cloze") {
-        const span = document.createElement("span");
-        span.className = action;
-        while (activeMarkTarget.firstChild) span.appendChild(activeMarkTarget.firstChild);
-        activeMarkTarget.replaceWith(span);
-      } else {
-        activeMarkTarget.className = "u-hl " + action;
-      }
+      const targetEl = activeMarkTarget;
+      const rootBox = getHighlightContainer(targetEl);
       activeMarkTarget = null;
+      if (!rootBox) return false;
+      const hasWave = targetEl.matches("span.u-wave, mark.hl-line")
+        || !!targetEl.closest("span.u-wave, mark.hl-line")
+        || !!targetEl.querySelector("span.u-wave, mark.hl-line");
+      const effectiveAction = (action === "hl-line" && hasWave) ? "clear-wave" : action;
+      const range = document.createRange();
+      range.selectNodeContents(targetEl);
+
+      const hubBox = targetEl.closest("#pane-pos td.pos-editable, #pane-time .tl-spot-desc");
+      if (hubBox) {
+        const changed = formatRangeByTextNodes(range, rootBox, effectiveAction);
+        if (!changed) return false;
+        window.getSelection()?.removeAllRanges();
+        persistHubInlineEdit(hubBox);
+        showToast(effectiveAction === "clear-wave" ? "已取消波浪线（保留荧光标注）" : "已更新总舱标注");
+        return true;
+      }
+      const card = targetEl.closest(".card");
+      if (!card) return false;
+      pushUndoSnapshot(card);
+      const changed = formatRangeByTextNodes(range, rootBox, effectiveAction);
+      if (!changed) {
+        undoStack.pop();
+        updateUndoBtn();
+        return false;
+      }
+      window.getSelection()?.removeAllRanges();
       saveCardEdits(card);
-      showToast("已切换标注样式（Ctrl+Z 可撤回）");
+      const msg = (effectiveAction === "eraser" || effectiveAction === "clear")
+        ? "已清除标注（Ctrl+Z 可撤回）"
+        : (effectiveAction === "clear-wave" ? "已取消波浪线，保留荧光标注（Ctrl+Z 可撤回）" : "已叠加/切换标注样式（Ctrl+Z 可撤回）");
+      showToast(msg);
       return true;
     }
 
@@ -3816,7 +3819,7 @@ JS_CONTENT = r"""
 
       // Cloze reveal click
       if (document.body.classList.contains("mode-mask")) {
-        const masked = e.target.closest(".u-cloze, mark.u-hl" + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw"));
+        const masked = e.target.closest(".u-cloze, mark.u-hl, span.u-wave" + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw"));
         if (masked) { masked.classList.toggle("revealed"); return; }
       }
 
@@ -3829,7 +3832,7 @@ JS_CONTENT = r"""
       }
 
       // Card existing mark popover
-      const mark = e.target.closest("mark.u-hl");
+      const mark = e.target.closest("mark.u-hl, span.u-wave");
       if (mark) {
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed) {
@@ -3969,7 +3972,7 @@ JS_CONTENT = r"""
     document.addEventListener("mousedown", (e) => {
       if (!e.target.closest("#sel-popover")) {
         hideSelPopover();
-        if (!e.target.closest("mark.u-hl")) activeMarkTarget = null;
+        if (!e.target.closest("mark.u-hl, span.u-wave")) activeMarkTarget = null;
       }
     });
     document.getElementById("sel-popover")?.addEventListener("mousedown", (e) => e.preventDefault());
