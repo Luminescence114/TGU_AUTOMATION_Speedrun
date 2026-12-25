@@ -64,7 +64,8 @@ JS_CONTENT = r"""
     timelineLayout: "auto",
     quizScores: {},
     wrongQs: [],
-    favQs: []
+    favQs: [],
+    recentSearches: []
   };
 
   let state = Object.assign({}, DEFAULT_STATE);
@@ -95,6 +96,7 @@ JS_CONTENT = r"""
       state.quizScores = state.quizScores || {};
       state.wrongQs = Array.isArray(state.wrongQs) ? state.wrongQs : [];
       state.favQs = Array.isArray(state.favQs) ? state.favQs : [];
+      state.recentSearches = Array.isArray(state.recentSearches) ? state.recentSearches.filter((x) => typeof x === "string" && x.trim()).slice(0, 8) : [];
       state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
       if (!Array.isArray(state.hubPosRows)) state.hubPosRows = null;
       if (!Array.isArray(state.timelineItems)) state.timelineItems = null;
@@ -1233,6 +1235,76 @@ JS_CONTENT = r"""
 
   const cardHomeAnchors = new WeakMap();
   let rankedCards = [];
+  let wasSearchActive = false;
+  let preSearchScrollY = null;
+  let preSearchAnchorId = "";
+  let preSearchAnchorTop = 0;
+
+  function pushRecentSearch(list, query, limit) {
+    const q = String(query || "").trim();
+    if (!q) return Array.isArray(list) ? list.slice(0, limit || 8) : [];
+    const max = limit || 8;
+    const qLower = q.toLowerCase();
+    const next = [q];
+    (Array.isArray(list) ? list : []).forEach((item) => {
+      const s = String(item || "").trim();
+      if (s && s.toLowerCase() !== qLower && next.length < max) next.push(s);
+    });
+    return next.slice(0, max);
+  }
+
+  function capturePreSearchAnchor() {
+    preSearchScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    preSearchAnchorId = "";
+    preSearchAnchorTop = 0;
+    const tbH = (document.getElementById("topbar")?.offsetHeight || 96) + 12;
+    const candidates = Array.from(document.querySelectorAll("#chapters-root .card"))
+      .filter((c) => c.dataset.userHidden !== "1" && c.style.display !== "none");
+    for (let i = 0; i < candidates.length; i++) {
+      const rect = candidates[i].getBoundingClientRect();
+      if (rect.bottom > tbH) {
+        preSearchAnchorId = candidates[i].id || "";
+        preSearchAnchorTop = rect.top;
+        break;
+      }
+    }
+    if (!preSearchAnchorId) {
+      const hub = document.getElementById("memory-hub");
+      if (hub) {
+        const r = hub.getBoundingClientRect();
+        if (r.bottom > tbH) {
+          preSearchAnchorId = "memory-hub";
+          preSearchAnchorTop = r.top;
+        }
+      }
+    }
+  }
+
+  function restorePreSearchPosition() {
+    if (preSearchScrollY === null) return;
+    const savedY = preSearchScrollY;
+    const savedId = preSearchAnchorId;
+    const savedTop = preSearchAnchorTop;
+    preSearchScrollY = null;
+    preSearchAnchorId = "";
+    preSearchAnchorTop = 0;
+    stopSmoothWheel();
+    const htmlEl = document.documentElement;
+    const prevBehavior = htmlEl.style.scrollBehavior;
+    htmlEl.style.scrollBehavior = "auto";
+    window.scrollTo(0, savedY);
+    requestAnimationFrame(() => {
+      if (savedId) {
+        const anchorEl = document.getElementById(savedId);
+        if (anchorEl) {
+          const delta = anchorEl.getBoundingClientRect().top - savedTop;
+          if (Math.abs(delta) > 4) window.scrollBy(0, delta);
+        }
+      }
+      htmlEl.style.scrollBehavior = prevBehavior;
+      if (typeof window.__refreshSpyNow === "function") window.__refreshSpyNow();
+    });
+  }
 
   function findSearchHighlightRanges(text, query) {
     const src = String(text || "");
@@ -1379,9 +1451,23 @@ JS_CONTENT = r"""
     if (chRoot) chRoot.hidden = false;
   }
 
-  function applyFilters() {
-    restoreSearchOrder();
+  function applyFilters(opts) {
     const q = (document.getElementById("search-input")?.value || "").trim();
+    const enteringSearch = !wasSearchActive && !!q;
+    let shouldRestoreScroll = false;
+    if (enteringSearch) {
+      capturePreSearchAnchor();
+      wasSearchActive = true;
+    } else if (wasSearchActive && !q) {
+      wasSearchActive = false;
+      if (!opts || opts.restoreScroll !== false) shouldRestoreScroll = true;
+      else {
+        preSearchScrollY = null;
+        preSearchAnchorId = "";
+        preSearchAnchorTop = 0;
+      }
+    }
+    restoreSearchOrder();
     const clearBtn = document.getElementById("search-clear");
     if (clearBtn) clearBtn.classList.toggle("show", q.length > 0);
     const statusBar = document.getElementById("search-status-bar");
@@ -1497,9 +1583,19 @@ JS_CONTENT = r"""
         : "没有找到符合当前筛选或搜索条件的考点卡片。";
     }
     if (emptyEl) emptyEl.classList.toggle("show", shown === 0);
+    if (enteringSearch && preSearchScrollY !== null && preSearchScrollY > 180) {
+      stopSmoothWheel();
+      const htmlEl = document.documentElement;
+      const prevBehavior = htmlEl.style.scrollBehavior;
+      htmlEl.style.scrollBehavior = "auto";
+      window.scrollTo(0, 0);
+      htmlEl.style.scrollBehavior = prevBehavior;
+    } else if (shouldRestoreScroll) {
+      restorePreSearchPosition();
+    }
   }
 
-  function clearAllFilters() {
+  function clearAllFilters(opts) {
     selectedTypes.clear();
     selectedSource = "all";
     filterStarred = false;
@@ -1518,7 +1614,7 @@ JS_CONTENT = r"""
     syncTypePills();
     document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.sourceFilter === "all"));
     document.querySelectorAll("#attr-pills .pill").forEach((p) => p.classList.remove("active"));
-    applyFilters();
+    applyFilters(opts);
   }
 
   let stopSmoothWheel = () => {};
@@ -1537,7 +1633,7 @@ JS_CONTENT = r"""
       safeSaveState();
       renderSidebarCardTrees();
     }
-    if (card.style.display === "none") clearAllFilters();
+    if (card.style.display === "none") clearAllFilters({ restoreScroll: false });
     card.classList.remove("is-collapsed", "force-close");
     if (!document.body.classList.contains("mode-full")) card.classList.add("force-open");
     syncCardPeekBtn(card);
@@ -3395,7 +3491,7 @@ JS_CONTENT = r"""
       a.addEventListener("click", () => {
         if (typeof stopSmoothWheel === "function") stopSmoothWheel();
         if (activeView !== "study") switchView("study");
-        if ((document.getElementById("search-input")?.value || "").trim()) setSearchQuery("");
+        if ((document.getElementById("search-input")?.value || "").trim()) setSearchQuery("", { restoreScroll: false });
         if (a.getAttribute("href") === "#memory-hub" && hubEl && hubEl.classList.contains("collapsed")) {
           hubEl.classList.remove("collapsed");
           if (hubTog) hubTog.textContent = "收起速查总舱 ▲";
@@ -3643,35 +3739,166 @@ JS_CONTENT = r"""
     const searchInput = document.getElementById("search-input");
     const tbSearchBox = document.getElementById("tb-search-box");
     const tbSearchInput = document.getElementById("tb-search-input");
-    function setSearchQuery(val) {
+    const recentPop = document.getElementById("search-recent-pop");
+    let recentAnchorEl = null;
+    let recentCommitTimer = 0;
+
+    function hideRecentPop() {
+      if (recentPop) recentPop.hidden = true;
+      recentAnchorEl = null;
+    }
+    function positionRecentPop(anchorEl) {
+      if (!recentPop || !anchorEl) return;
+      const r = anchorEl.getBoundingClientRect();
+      const popW = Math.min(420, Math.max(256, r.width));
+      recentPop.style.minWidth = Math.min(popW, window.innerWidth - 20) + "px";
+      recentPop.style.top = Math.round(r.bottom + 6) + "px";
+      const left = Math.max(10, Math.min(r.left, window.innerWidth - popW - 10));
+      recentPop.style.left = Math.round(left) + "px";
+    }
+    function renderAndShowRecentPop(anchorEl) {
+      if (!recentPop || !anchorEl) return;
+      recentAnchorEl = anchorEl;
+      const list = Array.isArray(state.recentSearches) ? state.recentSearches : [];
+      if (list.length) {
+        recentPop.innerHTML =
+          '<div class="sr-head"><span>🕒 最近搜索</span><button type="button" class="sr-clear-btn" id="sr-clear-all">清空</button></div>' +
+          '<div class="sr-chips">' +
+          list.map((item) =>
+            '<span class="sr-chip" role="button" tabindex="0" data-sr-q="' + escapeHtml(item) + '">' +
+              '<span class="sr-chip-txt">' + escapeHtml(item) + '</span>' +
+              '<button type="button" class="sr-del" data-sr-del="' + escapeHtml(item) + '" aria-label="删除 ' + escapeHtml(item) + '">×</button>' +
+            '</span>'
+          ).join("") +
+          '</div>';
+      } else {
+        recentPop.innerHTML =
+          '<div class="sr-head"><span>🕒 最近搜索</span></div>' +
+          '<div class="sr-empty">暂无最近搜索，输入关键词回车或停顿后会自动记录。</div>';
+      }
+      positionRecentPop(anchorEl);
+      recentPop.hidden = false;
+    }
+    function commitRecentSearch(raw) {
+      const q = String(raw || "").trim();
+      if (!q) return;
+      state.recentSearches = pushRecentSearch(state.recentSearches, q, 8);
+      safeSaveState();
+      if (recentPop && !recentPop.hidden && recentAnchorEl) renderAndShowRecentPop(recentAnchorEl);
+    }
+    function scheduleCommitRecent(raw) {
+      clearTimeout(recentCommitTimer);
+      const q = String(raw || "").trim();
+      if (!q) return;
+      recentCommitTimer = setTimeout(() => commitRecentSearch(q), 900);
+    }
+
+    function setSearchQuery(val, opts) {
       if (searchInput && searchInput.value !== val) searchInput.value = val;
       if (tbSearchInput && tbSearchInput.value !== val) tbSearchInput.value = val;
-      applyFilters();
+      applyFilters(opts);
+      if (String(val || "").trim()) scheduleCommitRecent(val);
+      else clearTimeout(recentCommitTimer);
     }
     searchInput?.addEventListener("input", () => setSearchQuery(searchInput.value));
     tbSearchInput?.addEventListener("input", () => setSearchQuery(tbSearchInput.value));
-    document.getElementById("search-clear")?.addEventListener("click", () => setSearchQuery(""));
-    document.getElementById("search-status-clear")?.addEventListener("click", () => setSearchQuery(""));
+    searchInput?.addEventListener("focus", () => renderAndShowRecentPop(searchInput));
+    searchInput?.addEventListener("click", () => renderAndShowRecentPop(searchInput));
+    searchInput?.addEventListener("blur", () => {
+      if (searchInput.value.trim()) commitRecentSearch(searchInput.value);
+      setTimeout(() => {
+        if (document.activeElement !== searchInput && document.activeElement !== tbSearchInput) hideRecentPop();
+      }, 120);
+    });
+    const handleSearchKeydown = (e, inp) => {
+      if (e.key === "Enter") {
+        if (inp.value.trim()) commitRecentSearch(inp.value);
+        hideRecentPop();
+      } else if (e.key === "Escape") {
+        e.stopPropagation();
+        if (inp.value.trim()) {
+          setSearchQuery("");
+        } else {
+          hideRecentPop();
+          inp.blur();
+          tbSearchBox?.classList.remove("is-open");
+        }
+      }
+    };
+    searchInput?.addEventListener("keydown", (e) => handleSearchKeydown(e, searchInput));
+    tbSearchInput?.addEventListener("keydown", (e) => handleSearchKeydown(e, tbSearchInput));
+    document.getElementById("search-clear")?.addEventListener("click", () => {
+      setSearchQuery("");
+      hideRecentPop();
+    });
+    document.getElementById("search-status-clear")?.addEventListener("click", () => {
+      setSearchQuery("");
+      hideRecentPop();
+    });
     document.getElementById("tb-search-clear")?.addEventListener("click", (e) => {
       e.stopPropagation();
       setSearchQuery("");
-      tbSearchInput?.focus();
+      tbSearchBox?.classList.remove("is-open");
+      hideRecentPop();
+      tbSearchInput?.blur();
     });
     tbSearchBox?.addEventListener("click", () => {
       tbSearchBox.classList.add("is-open");
       tbSearchInput?.focus();
+      renderAndShowRecentPop(tbSearchBox);
     });
     document.getElementById("tb-search-trigger")?.addEventListener("click", (e) => {
       e.stopPropagation();
       tbSearchBox?.classList.add("is-open");
       tbSearchInput?.focus();
+      renderAndShowRecentPop(tbSearchBox);
     });
-    tbSearchInput?.addEventListener("focus", () => tbSearchBox?.classList.add("is-open"));
+    tbSearchInput?.addEventListener("focus", () => {
+      tbSearchBox?.classList.add("is-open");
+      renderAndShowRecentPop(tbSearchBox);
+    });
     tbSearchInput?.addEventListener("blur", () => {
+      if (tbSearchInput.value.trim()) commitRecentSearch(tbSearchInput.value);
       setTimeout(() => {
         if (!tbSearchInput.value.trim()) tbSearchBox?.classList.remove("is-open");
+        if (document.activeElement !== tbSearchInput && document.activeElement !== searchInput) hideRecentPop();
       }, 120);
     });
+    recentPop?.addEventListener("mousedown", (e) => e.preventDefault());
+    recentPop?.addEventListener("click", (e) => {
+      const delBtn = e.target.closest("[data-sr-del]");
+      if (delBtn) {
+        const target = delBtn.dataset.srDel;
+        state.recentSearches = (state.recentSearches || []).filter((x) => x !== target);
+        safeSaveState();
+        if (recentAnchorEl) renderAndShowRecentPop(recentAnchorEl);
+        return;
+      }
+      if (e.target.closest("#sr-clear-all")) {
+        state.recentSearches = [];
+        safeSaveState();
+        if (recentAnchorEl) renderAndShowRecentPop(recentAnchorEl);
+        return;
+      }
+      const chip = e.target.closest("[data-sr-q]");
+      if (chip) {
+        const qVal = chip.dataset.srQ || "";
+        commitRecentSearch(qVal);
+        setSearchQuery(qVal);
+        hideRecentPop();
+      }
+    });
+    document.addEventListener("mousedown", (e) => {
+      if (!recentPop || recentPop.hidden) return;
+      if (e.target.closest("#search-recent-pop, #tb-search-box, #search-input")) return;
+      hideRecentPop();
+    });
+    window.addEventListener("resize", () => {
+      if (recentPop && !recentPop.hidden && recentAnchorEl) positionRecentPop(recentAnchorEl);
+    }, { passive: true });
+    window.addEventListener("scroll", () => {
+      if (recentPop && !recentPop.hidden && recentAnchorEl === searchInput) hideRecentPop();
+    }, { passive: true });
     document.getElementById("empty-reset-btn")?.addEventListener("click", clearAllFilters);
 
     // Hub tabs & collapse
@@ -5060,6 +5287,9 @@ JS_CONTENT = r"""
       state.hidden = Array.from(new Set([].concat(state.hidden || [], parsed.hidden || [])));
       state.wrongQs = Array.from(new Set([].concat(state.wrongQs || [], parsed.wrongQs || [])));
       state.favQs = Array.from(new Set([].concat(state.favQs || [], parsed.favQs || [])));
+      if (Array.isArray(parsed.recentSearches)) {
+        state.recentSearches = Array.from(new Set([].concat(state.recentSearches || [], parsed.recentSearches))).filter((x) => typeof x === "string" && x.trim()).slice(0, 8);
+      }
       const ids = new Set((state.customCards || []).map((c) => c.id));
       (parsed.customCards || []).forEach((c) => {
         if (c && c.id && !ids.has(c.id)) { state.customCards.push(c); ids.add(c.id); }
@@ -5125,6 +5355,8 @@ JS_CONTENT = r"""
       clone.querySelector("#toast")?.classList.remove("show");
       const tip = clone.querySelector("#nav-tooltip");
       if (tip) tip.hidden = true;
+      const srPop = clone.querySelector("#search-recent-pop");
+      if (srPop) srPop.hidden = true;
       const htmlStr = "<!DOCTYPE html>\n" + clone.outerHTML;
       const blob = new Blob([htmlStr], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(blob);
@@ -5287,6 +5519,7 @@ JS_CONTENT = r"""
       cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       cachedTbH = (document.getElementById("topbar")?.offsetHeight || 96) + 96;
     }
+    window.__refreshSpyNow = () => { runScrollSpy(); onScrollUpdate(); };
     window.addEventListener("resize", refreshScrollMetrics, { passive: true });
 
     function runScrollSpy() {

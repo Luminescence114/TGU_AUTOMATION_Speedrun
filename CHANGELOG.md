@@ -4,6 +4,13 @@
 
 ---
 
+## [v2.8.4] - 2026-12-25
+### 关闭搜索精准回位 & 最近搜索历史浮层
+- 新增 `capturePreSearchAnchor` / `restorePreSearchPosition`：开始搜索前记录当前 `scrollY` 与视口顶部可见卡片锚点（搜索若在页面下方则自动回顶展示最相关结果）；清空/关闭搜索或按 `Esc` 时精确还原原位置并在下一帧校准 `content-visibility: auto` 高度差；点击侧栏章节/卡片跳转时自动传 `{ restoreScroll: false }` 不干扰导航。
+- 新增体级定位浮层 `#search-recent-pop`（最多保留 8 条去重历史，持久化至 `state.recentSearches`），展开顶栏搜索条或聚焦正文搜索框即可回填、单条删除或一键清空。
+
+---
+
 ## [v2.8.3.1] - 2026-12-25
 ### 样式微调：搜索高亮配色与用户标注彻底区分
 - 将 `mark.search-hl`（直接匹配）由琥珀黄改为带实线描边的天青蓝（浅色 `#0369a1` / 深色 `#e0f2fe`），`mark.search-hl.is-fuzzy`（跳字匹配）改为靛紫虚线框，避免与黄/绿/粉荧光标注混色。
