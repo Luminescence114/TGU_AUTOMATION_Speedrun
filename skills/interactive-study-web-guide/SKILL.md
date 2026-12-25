@@ -170,7 +170,7 @@ description: Build or update single-file offline interactive HTML exam review we
   - 主搜索命中后隐藏 `#chapters-root`，显示 `#search-results-list`，按 `(b.score - a.score) || (a.origIdx - b.origIdx)` 移入真实卡片 DOM（在原位置插入 Comment 锚点并存入 `WeakMap`），并在 `.card-tags` 注入章节 + `直接匹配 / 模糊相关` 徽章；
   - 清空搜索、点击侧栏章节或**导出自包含 HTML（`cloneNode`）前**必须调用 `restoreSearchOrder()` 将卡片无损归位；
   - 闪卡总览 `#fc-ov-search` 与题库目录 `#qdir-search` 同步使用 `scoreTextMatch` 并降序重排（闪卡总览可附 `直接 / 相关` 微标）；
-  - **搜索关键词无损高亮**：主搜索（`applySearchHighlights`）、闪卡总览与题库目录（`highlightMatchHtml`）均将直接命中词包入 `mark.search-hl`（暖琥珀底纹），无直接命中时将中文跳字包入 `mark.search-hl.is-fuzzy`（柔和主题色底纹）；必须在 `restoreSearchOrder`、`saveCardEdits`、`cleanRichHtml`、`pushUndoSnapshot`、编辑弹窗及导出 HTML 前调用 `stripSearchHighlights` 剥离临时标签，且用户荧光分组排除 `:not(.search-hl)`。
+  - **搜索关键词无损高亮**：主搜索（`applySearchHighlights`）、闪卡总览与题库目录（`highlightMatchHtml`）均将直接命中词包入 `mark.search-hl`（**带实线描边的天青蓝胶囊**，避开黄/绿/粉用户标注色），无直接命中时将中文跳字包入 `mark.search-hl.is-fuzzy`（**靛紫虚线框**）；必须在 `restoreSearchOrder`、`saveCardEdits`、`cleanRichHtml`、`pushUndoSnapshot`、编辑弹窗及导出 HTML 前调用 `stripSearchHighlights` 剥离临时标签，且用户荧光分组排除 `:not(.search-hl)`。
 - **宽屏与状态反馈**：跨章节自动搜索、显示命中总数（细分直接匹配与模糊相关条数）与一键「清空搜索」；桌面宽屏与顶栏胶囊 `#tb-search-box` 双向联动；新建闪卡集 `buildFlashcards` 时按 `dataset.origIdx` 排序，避免受当前主搜索顺序影响。
 
 ### 2. 双向速背/原文、原地盲背、多行安全标注与开源字体
