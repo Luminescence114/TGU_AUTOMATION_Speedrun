@@ -5057,9 +5057,12 @@ JS_CONTENT = r"""
         return;
       }
 
-      // Cloze reveal click
+      // Cloze reveal click (click-only; hover never reveals)
       if (document.body.classList.contains("mode-mask")) {
-        const masked = e.target.closest(".u-cloze, mark.u-hl, span.u-wave" + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw"));
+        const maskSel = ".u-cloze"
+          + (document.body.classList.contains("mask-user-hl") ? ", mark.u-hl, span.u-wave" : "")
+          + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw");
+        const masked = e.target.closest(maskSel);
         if (masked) { masked.classList.toggle("revealed"); return; }
       }
 

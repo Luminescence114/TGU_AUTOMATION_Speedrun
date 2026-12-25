@@ -2842,27 +2842,29 @@ html.builtin-cloze-off body.mode-mask .kw {
   cursor: auto;
   user-select: text;
 }
-body.mode-mask:not(.builtin-cloze-off) .kw:hover,
+body.mode-mask:not(.builtin-cloze-off) .kw:not(.revealed):hover,
+body.mode-mask .u-cloze:not(.revealed):hover,
+body.mode-mask.mask-user-hl mark.u-hl:not(.revealed):hover,
+body.mode-mask.mask-user-hl span.u-wave:not(.revealed):hover {
+  border-bottom-color: var(--accent) !important;
+  filter: brightness(0.94);
+}
 body.mode-mask:not(.builtin-cloze-off) .kw.revealed {
   background: var(--kw-bg) !important;
   color: var(--kw-fg) !important;
   border-bottom-color: var(--kw-border) !important;
 }
-body.mode-mask .u-cloze:hover,
 body.mode-mask .u-cloze.revealed {
   background: var(--ucloze-bg) !important;
   color: var(--ucloze-fg) !important;
   border-bottom-color: var(--ucloze-border) !important;
 }
-body.mode-mask.mask-user-hl mark.u-hl:hover,
 body.mode-mask.mask-user-hl mark.u-hl.revealed,
-body.mode-mask.mask-user-hl span.u-wave:hover,
 body.mode-mask.mask-user-hl span.u-wave.revealed {
   background: var(--kw-bg) !important;
   color: var(--text) !important;
   text-decoration-color: #2563eb !important;
 }
-html[data-mode="dark"] body.mode-mask.mask-user-hl span.u-wave:hover,
 html[data-mode="dark"] body.mode-mask.mask-user-hl span.u-wave.revealed {
   text-decoration-color: #7aa2f7 !important;
 }

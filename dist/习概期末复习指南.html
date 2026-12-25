@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.10.1（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.10.2（导论—第十七章）</title>
 <style>
 
 :root {
@@ -2846,27 +2846,29 @@ html.builtin-cloze-off body.mode-mask .kw {
   cursor: auto;
   user-select: text;
 }
-body.mode-mask:not(.builtin-cloze-off) .kw:hover,
+body.mode-mask:not(.builtin-cloze-off) .kw:not(.revealed):hover,
+body.mode-mask .u-cloze:not(.revealed):hover,
+body.mode-mask.mask-user-hl mark.u-hl:not(.revealed):hover,
+body.mode-mask.mask-user-hl span.u-wave:not(.revealed):hover {
+  border-bottom-color: var(--accent) !important;
+  filter: brightness(0.94);
+}
 body.mode-mask:not(.builtin-cloze-off) .kw.revealed {
   background: var(--kw-bg) !important;
   color: var(--kw-fg) !important;
   border-bottom-color: var(--kw-border) !important;
 }
-body.mode-mask .u-cloze:hover,
 body.mode-mask .u-cloze.revealed {
   background: var(--ucloze-bg) !important;
   color: var(--ucloze-fg) !important;
   border-bottom-color: var(--ucloze-border) !important;
 }
-body.mode-mask.mask-user-hl mark.u-hl:hover,
 body.mode-mask.mask-user-hl mark.u-hl.revealed,
-body.mode-mask.mask-user-hl span.u-wave:hover,
 body.mode-mask.mask-user-hl span.u-wave.revealed {
   background: var(--kw-bg) !important;
   color: var(--text) !important;
   text-decoration-color: #2563eb !important;
 }
-html[data-mode="dark"] body.mode-mask.mask-user-hl span.u-wave:hover,
 html[data-mode="dark"] body.mode-mask.mask-user-hl span.u-wave.revealed {
   text-decoration-color: #7aa2f7 !important;
 }
@@ -4274,7 +4276,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.10.1</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.10.2</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -17536,9 +17538,12 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         return;
       }
 
-      // Cloze reveal click
+      // Cloze reveal click (click-only; hover never reveals)
       if (document.body.classList.contains("mode-mask")) {
-        const masked = e.target.closest(".u-cloze, mark.u-hl, span.u-wave" + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw"));
+        const maskSel = ".u-cloze"
+          + (document.body.classList.contains("mask-user-hl") ? ", mark.u-hl, span.u-wave" : "")
+          + (document.body.classList.contains("builtin-cloze-off") ? "" : ", .kw");
+        const masked = e.target.closest(maskSel);
         if (masked) { masked.classList.toggle("revealed"); return; }
       }
 

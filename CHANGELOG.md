@@ -4,6 +4,13 @@
 
 ---
 
+## [v2.10.2] - 2026-12-25
+### 挖空改为仅点击显现（移除悬浮透题）
+- 移除 `body.mode-mask` 下内置 `.kw`、自定义 `.u-cloze`、`mark.u-hl` 与 `span.u-wave` 的 `:hover` 显露样式，改为 `:not(.revealed):hover` 仅显示轻微可点击边框/明度提示，彻底避免鼠标划过时提前露出答案。
+- 收紧 `mode-mask` 点击选择器：仅在启用 `mask-user-hl` 时将 `mark.u-hl` / `span.u-wave` 作为挖空点击揭晓。
+
+---
+
 ## [v2.10.1] - 2026-12-25
 ### 消除「速背 → 原文」切换卡顿
 - 新增章级剪枝视口卡片查询 `getVisibleViewportCards()`（同步重构 `captureViewportAnchor` 与 `capturePreSearchAnchor`），绝不对屏幕外 `content-visibility: auto` 章节内的卡片调用 `getBoundingClientRect()`。
