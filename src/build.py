@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.4.0.
+"""Portable single-file builder for Xigai Review Guide v2.5.0.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -122,6 +122,31 @@ def build_quiz_scope_options(nav_data: list[dict], ch_qz: dict, mock_ex: dict) -
     )
 
 
+def build_paper_scope_options(nav_data: list[dict], ch_qz: dict, mock_ex: dict) -> str:
+    mock_opts = []
+    for mid, ex in mock_ex.items():
+        qn = len(ex.get("questions", []))
+        mock_opts.append(f'<option value="{html.escape(mid)}">📄 {html.escape(ex["title"])}（{qn}题）</option>')
+    ch_opts = []
+    for ch in nav_data:
+        cid = html.escape(ch["id"])
+        num = html.escape(ch["num"])
+        title = html.escape(ch["title"])
+        cnt = len(ch_qz.get(ch["id"], []))
+        ch_opts.append(f'<option value="{cid}">{num} · {title}（{cnt}题）</option>')
+    return (
+        '<option value="all">🎲 全书随机抽题</option>\n'
+        '<option value="fav">⭐ 收藏夹</option>\n'
+        '<option value="wrong">❌ 错题本</option>\n'
+        '<optgroup label="2023期末自测卷">\n'
+        + "\n".join(mock_opts)
+        + '\n</optgroup>\n'
+        '<optgroup label="分章题库">\n'
+        + "\n".join(ch_opts)
+        + '\n</optgroup>'
+    )
+
+
 def build_html() -> str:
     nav_data = json.loads(read_text("sidebar_nav.json"))
     hub_html = read_text("content_hub.html")
@@ -136,13 +161,14 @@ def build_html() -> str:
     sidebar_links = build_sidebar_links(nav_data)
     ch_options = build_chapter_options(nav_data)
     quiz_scope_options = build_quiz_scope_options(nav_data, ch_qz, mock_ex)
+    paper_scope_options = build_paper_scope_options(nav_data, ch_qz, mock_ex)
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN" data-theme="crimson" data-mode="light" data-motion="enhanced" style="--font-scale: 1; --sidebar-w: 268px;">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.4（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.5（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -215,6 +241,13 @@ def build_html() -> str:
         <button class="font-btn" id="tb-font-dec" type="button" aria-label="缩小字号">A-</button>
         <button class="font-pct" id="tb-font-reset" type="button" title="点击重置 100%">100%</button>
         <button class="font-btn" id="tb-font-inc" type="button" aria-label="放大字号">A+</button>
+      </div>
+      <span class="tb-divider tb-wide-only" aria-hidden="true"></span>
+      <div class="tb-search-box tb-wide-only" id="tb-search-box" title="点击展开搜索（/）">
+        <button class="tb-search-trigger" id="tb-search-trigger" type="button" aria-label="展开搜索">🔍</button>
+        <input class="tb-search-input" id="tb-search-input" type="text" placeholder="搜索考点 / 页码..." aria-label="顶栏搜索">
+        <span class="tb-search-cnt" id="tb-match-count">119/119</span>
+        <button class="tb-search-clear" id="tb-search-clear" type="button" aria-label="清空搜索" hidden>×</button>
       </div>
     </div>
   </div>
@@ -314,7 +347,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.4</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.5</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -450,6 +483,7 @@ def build_html() -> str:
           </div>
           <div class="quiz-subtabs" role="tablist" aria-label="刷题视图切换">
             <button class="quiz-subtab active" type="button" data-qview="practice">✏️ 刷题练习</button>
+            <button class="quiz-subtab" type="button" data-qview="paper">📄 组卷模考</button>
             <button class="quiz-subtab" type="button" data-qview="directory">📋 题库与错题本 <span class="qdir-wrong-badge" id="qdir-wrong-badge">0</span></button>
           </div>
           <div id="quiz-practice-pane">
@@ -486,6 +520,35 @@ def build_html() -> str:
               <button class="btn-primary" id="quiz-next-btn" type="button" style="display:none;">下一题 →</button>
             </div>
             <div class="mock-short-box" id="mock-short-box" hidden></div>
+          </div>
+          <div id="quiz-paper-pane" hidden>
+            <div class="paper-config-bar">
+              <select class="quiz-select paper-sel" id="paper-scope-select" aria-label="选择组卷范围">
+                {paper_scope_options}
+              </select>
+              <select class="quiz-select paper-sel-sm" id="paper-count-select" aria-label="选择题目数量">
+                <option value="10" selected>10 题</option>
+                <option value="15">15 题</option>
+                <option value="20">20 题</option>
+                <option value="30">30 题</option>
+                <option value="all">全部</option>
+              </select>
+              <select class="quiz-select paper-sel-sm" id="paper-type-select" aria-label="筛选题型">
+                <option value="all">全部题型</option>
+                <option value="single">仅单选</option>
+                <option value="multi">仅多选</option>
+                <option value="tf">仅判断</option>
+              </select>
+              <button class="btn-primary btn-sm" id="paper-generate-btn" type="button">🎲 生成新卷</button>
+              <span class="match-count" id="paper-status-text">已答 0 / 0 题</span>
+            </div>
+            <div id="paper-result-box" hidden></div>
+            <div class="paper-sheet-nav" id="paper-sheet-nav" aria-label="答题卡快速跳转"></div>
+            <div class="paper-questions" id="paper-questions"></div>
+            <div class="paper-foot" id="paper-foot" hidden>
+              <span class="paper-submit-warn" id="paper-submit-warn" hidden></span>
+              <button class="btn-primary" id="paper-submit-btn" type="button">✅ 提交整卷判分</button>
+            </div>
           </div>
           <div id="quiz-dir-pane" hidden>
             <div class="qdir-toolbar">

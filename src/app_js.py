@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Interactive application engine for Xigai Review Guide v2.4.0."""
+"""Interactive application engine for Xigai Review Guide v2.5.0."""
 
 JS_CONTENT = r"""
 (function () {
@@ -357,6 +357,11 @@ JS_CONTENT = r"""
     const sel = document.getElementById("motion-mode-select");
     if (sel) sel.value = m;
     updateNavPillInk();
+    const fcHint = document.querySelector("#fc-front .fc-hint");
+    const fcBackFoot = document.querySelector("#fc-back .fc-back-foot");
+    if (fcHint) fcHint.textContent = m === "enhanced" ? "点击或按住左右滑动翻面 · 按 Space 翻转" : "点击卡片任意位置或按 Space 翻面";
+    if (fcBackFoot) fcBackFoot.textContent = m === "enhanced" ? "再次点击或按住左右滑动翻回正面" : "再次点击卡片翻回正面";
+    if (m === "default") cancelFcDragAnim();
   }
 
   function cancelActiveFlip(el) {
@@ -1185,6 +1190,12 @@ JS_CONTENT = r"""
 
     const mc = document.getElementById("match-count");
     if (mc) mc.textContent = "显示 " + shown + " / " + totalActive + " 条";
+    const tbMc = document.getElementById("tb-match-count");
+    if (tbMc) tbMc.textContent = shown + "/" + totalActive;
+    const tbBox = document.getElementById("tb-search-box");
+    const tbClear = document.getElementById("tb-search-clear");
+    if (tbBox) tbBox.classList.toggle("has-query", q.length > 0);
+    if (tbClear) tbClear.hidden = q.length === 0;
     if (statusBar && statusTxt) {
       if (q) {
         statusBar.classList.add("show");
@@ -1204,6 +1215,9 @@ JS_CONTENT = r"""
     filterMine = false;
     const si = document.getElementById("search-input");
     if (si) si.value = "";
+    const tbSi = document.getElementById("tb-search-input");
+    if (tbSi) tbSi.value = "";
+    document.getElementById("tb-search-box")?.classList.remove("has-query", "is-open");
     syncTypePills();
     document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.sourceFilter === "all"));
     document.querySelectorAll("#attr-pills .pill").forEach((p) => p.classList.remove("active"));
@@ -1926,16 +1940,220 @@ JS_CONTENT = r"""
     return added;
   }
 
+  /* ===== Quiz Exam Paper Mode (10-Question Batch + One-Time Grading, v2.5.0) ===== */
+  let paperQuestions = [];
+  let paperPicks = {};
+  let paperSubmitted = false;
+  let paperStartTime = 0;
+  let paperOnlyWrong = false;
+  let paperLastGrade = null;
+
+  function gradeQuizPaper(questions, picksMap) {
+    let correct = 0;
+    let wrong = 0;
+    let unanswered = 0;
+    const results = (questions || []).map((q, idx) => {
+      const order = q._optOrder || (q.opts || []).map((_, i) => i);
+      const mappedAns = (q.ans || []).map((origIdx) => order.indexOf(origIdx)).sort((a, b) => a - b);
+      const rawPick = picksMap && picksMap[idx];
+      const pickedArr = rawPick ? Array.from(rawPick).sort((a, b) => a - b) : [];
+      const answered = pickedArr.length > 0;
+      const ok = answered && pickedArr.length === mappedAns.length && pickedArr.every((v, i) => v === mappedAns[i]);
+      if (!answered) unanswered++;
+      else if (ok) correct++;
+      else wrong++;
+      return { ok, answered, mappedAns, pickedArr };
+    });
+    const total = results.length;
+    const pct = total ? Math.round((correct / total) * 100) : 0;
+    return { total, correct, wrong, unanswered, pct, results };
+  }
+
+  function updatePaperStatus() {
+    const st = document.getElementById("paper-status-text");
+    const total = paperQuestions.length;
+    const answered = Object.keys(paperPicks).filter((k) => paperPicks[k] && paperPicks[k].size > 0).length;
+    if (st) {
+      st.textContent = paperSubmitted && paperLastGrade
+        ? ("得分 " + paperLastGrade.correct + " / " + total + "（" + paperLastGrade.pct + "%）")
+        : ("已答 " + answered + " / " + total + " 题");
+    }
+    const nav = document.getElementById("paper-sheet-nav");
+    if (nav) {
+      nav.querySelectorAll(".paper-sheet-dot").forEach((dot) => {
+        const idx = Number(dot.dataset.paperJump);
+        const picked = paperPicks[idx] && paperPicks[idx].size > 0;
+        dot.classList.toggle("answered", !paperSubmitted && picked);
+        if (paperSubmitted && paperLastGrade && paperLastGrade.results[idx]) {
+          dot.classList.toggle("ok", paperLastGrade.results[idx].ok);
+          dot.classList.toggle("err", !paperLastGrade.results[idx].ok);
+        } else {
+          dot.classList.remove("ok", "err");
+        }
+      });
+    }
+  }
+
+  function generateQuizPaper() {
+    const scope = document.getElementById("paper-scope-select")?.value || "all";
+    const countVal = document.getElementById("paper-count-select")?.value || "10";
+    const typeVal = document.getElementById("paper-type-select")?.value || "all";
+    const isMock = typeof MOCK_EXAMS === "object" && MOCK_EXAMS && MOCK_EXAMS[scope];
+
+    let pool = [];
+    if (scope === "all") pool = getAllQuestionsFlat();
+    else if (scope === "fav") {
+      const favSet = new Set(state.favQs || []);
+      pool = getAllQuestionsFlat().filter((q) => favSet.has(q.id));
+    } else if (scope === "wrong") {
+      const wrongSet = new Set(state.wrongQs || []);
+      pool = getAllQuestionsFlat().filter((q) => wrongSet.has(q.id));
+    } else if (isMock) {
+      pool = (MOCK_EXAMS[scope].questions || []).map((q) => Object.assign({ mockId: scope }, q));
+    } else {
+      pool = (CHAPTER_QUIZZES[scope] || []).map((q) => Object.assign({ chId: scope }, q));
+    }
+    if (typeVal !== "all") pool = pool.filter((q) => getQuestionKind(q) === typeVal);
+
+    if (!isMock) {
+      pool = pool.slice();
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+    }
+    const limit = countVal === "all" ? pool.length : Math.max(1, Number(countVal) || 10);
+    paperQuestions = pool.slice(0, limit).map((q) => Object.assign({}, q, { _optOrder: buildOptionOrder(q) }));
+    paperPicks = {};
+    paperSubmitted = false;
+    paperOnlyWrong = false;
+    paperLastGrade = null;
+    paperStartTime = Date.now();
+    const resBox = document.getElementById("paper-result-box");
+    if (resBox) { resBox.hidden = true; resBox.innerHTML = ""; }
+    const warn = document.getElementById("paper-submit-warn");
+    if (warn) { warn.hidden = true; warn.textContent = ""; }
+    const subBtn = document.getElementById("paper-submit-btn");
+    if (subBtn) { subBtn.dataset.confirm = ""; subBtn.textContent = "✅ 提交整卷判分"; }
+    renderQuizPaper();
+  }
+
+  function renderQuizPaper() {
+    const navEl = document.getElementById("paper-sheet-nav");
+    const qWrap = document.getElementById("paper-questions");
+    const footEl = document.getElementById("paper-foot");
+    if (!qWrap || !navEl) return;
+
+    if (!paperQuestions.length) {
+      navEl.innerHTML = "";
+      if (footEl) footEl.hidden = true;
+      qWrap.innerHTML = '<div class="qdir-empty">当前筛选条件下没有可组卷的题目，请调整范围或题型后重新点击「生成新卷」。</div>';
+      updatePaperStatus();
+      return;
+    }
+
+    const wrongSet = new Set(state.wrongQs || []);
+    const favSet = new Set(state.favQs || []);
+    navEl.innerHTML = paperQuestions.map((_, idx) =>
+      '<button type="button" class="paper-sheet-dot" data-paper-jump="' + idx + '">' + (idx + 1) + '</button>'
+    ).join("");
+
+    qWrap.innerHTML = paperQuestions.map((q, idx) => {
+      const res = paperSubmitted && paperLastGrade ? paperLastGrade.results[idx] : null;
+      if (paperSubmitted && paperOnlyWrong && res && res.ok) return "";
+      const kind = getQuestionKind(q);
+      const kindLabel = kind === "tf" ? "判断" : kind === "multi" ? "多选" : "单选";
+      const letters = kind === "tf" ? ["✓", "✕"] : ["A", "B", "C", "D", "E", "F"];
+      const order = q._optOrder || q.opts.map((_, i) => i);
+      const pickedSet = paperPicks[idx] || new Set();
+      const inFav = favSet.has(q.id);
+      const inWrong = wrongSet.has(q.id);
+      const cardCls = "paper-q-card" + (res ? (res.ok ? " graded-ok" : " graded-err") : "");
+
+      const optsHtml = order.map((origIdx, oi) => {
+        const opt = q.opts[origIdx];
+        let cls = "quiz-opt";
+        if (!res) {
+          if (pickedSet.has(oi)) cls += " selected";
+        } else {
+          const isAns = res.mappedAns.includes(oi);
+          const isPicked = res.pickedArr.includes(oi);
+          if (isAns) cls += " correct";
+          else if (isPicked && !isAns) cls += " wrong";
+        }
+        const keyTxt = kind === "tf" ? letters[oi] : (letters[oi] + ".");
+        return '<button type="button" class="' + cls + '" data-paper-opt="' + idx + ':' + oi + '"' + (paperSubmitted ? " disabled" : "") + '>' +
+          '<span class="quiz-opt-key">' + keyTxt + '</span><span>' + escapeHtml(opt) + '</span></button>';
+      }).join("");
+
+      let fbHtml = "";
+      if (res) {
+        const ansText = kind === "tf"
+          ? (q.ans[0] === 0 ? "正确（√）" : "错误（×）")
+          : res.mappedAns.map((i) => letters[i]).join("、");
+        fbHtml =
+          '<div class="quiz-feedback ' + (res.ok ? "ok" : "err") + '">' +
+            '<div><strong>' + (res.ok ? "✅ 回答正确" : (res.answered ? "❌ 回答有误，正确答案：" + ansText : "⚠️ 未作答，正确答案：" + ansText)) + '</strong></div>' +
+            (q.exp ? '<div style="margin-top:4px;">' + escapeHtml(q.exp) + '</div>' : '') +
+            (q.card_id ? '<div style="margin-top:6px;"><button type="button" class="mini-btn" data-quiz-jump="' + escapeHtml(q.card_id) + '">🔗 查看对应原文卡片</button></div>' : '') +
+          '</div>';
+      }
+
+      return '<div class="' + cardCls + '" id="paper-q-' + idx + '" data-paper-idx="' + idx + '">' +
+        '<div class="q-badge-row">' +
+          '<span class="paper-q-num">' + (idx + 1) + '</span>' +
+          '<span class="q-kind-badge q-kind-' + kind + '">' + kindLabel + '</span>' +
+          '<span class="q-src-badge">' + escapeHtml(q.src || "教材精编") + '</span>' +
+          '<span style="flex:1;"></span>' +
+          '<button type="button" class="qdir-fav-btn' + (inFav ? ' is-fav' : '') + '" data-paper-fav="' + escapeHtml(q.id) + '">' + (inFav ? '★ 已收藏' : '☆ 收藏') + '</button>' +
+          '<button type="button" class="qdir-wrong-btn' + (inWrong ? ' in-wrong' : '') + '" data-paper-wrong="' + escapeHtml(q.id) + '">' + (inWrong ? '✓ 错题本' : '＋ 错题') + '</button>' +
+        '</div>' +
+        '<p class="quiz-q-text" style="margin:0 0 10px;">' + escapeHtml(q.q) + '</p>' +
+        '<div class="quiz-opts">' + optsHtml + '</div>' +
+        fbHtml +
+      '</div>';
+    }).join("") || '<div class="qdir-empty">🎉 本卷全部答对，没有错题！</div>';
+
+    if (footEl) footEl.hidden = paperSubmitted;
+    updatePaperStatus();
+  }
+
+  function renderPaperResultCard() {
+    const box = document.getElementById("paper-result-box");
+    if (!box || !paperLastGrade) return;
+    const g = paperLastGrade;
+    const secs = Math.max(1, Math.round((Date.now() - paperStartTime) / 1000));
+    const mm = Math.floor(secs / 60);
+    const ss = secs % 60;
+    const timeStr = (mm > 0 ? mm + "分" : "") + ss + "秒";
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="paper-result-card">' +
+        '<div>' +
+          '<div class="paper-result-score">' + g.correct + ' / ' + g.total + '（' + g.pct + '%）</div>' +
+          '<div class="paper-result-meta">答对 ' + g.correct + ' 题 · 答错 ' + g.wrong + ' 题 · 未答 ' + g.unanswered + ' 题 · 用时 ' + timeStr + (g.wrong + g.unanswered > 0 ? '（错题与未答题已自动加入错题本）' : '（满分通关！）') + '</div>' +
+        '</div>' +
+        '<div class="paper-result-acts">' +
+          '<button type="button" class="btn-secondary btn-sm" id="paper-only-wrong-btn">' + (paperOnlyWrong ? '👁 显示全部' : '❌ 仅看错题') + '</button>' +
+          '<button type="button" class="btn-secondary btn-sm" id="paper-redo-btn">↺ 重做本卷</button>' +
+          '<button type="button" class="btn-primary btn-sm" id="paper-new-btn">🎲 重组新卷</button>' +
+        '</div>' +
+      '</div>';
+  }
+
   function switchQuizSubView(view) {
-    quizSubView = view === "directory" ? "directory" : "practice";
+    quizSubView = (view === "directory" || view === "paper") ? view : "practice";
     document.querySelectorAll(".quiz-subtab[data-qview]").forEach((b) => {
       b.classList.toggle("active", b.dataset.qview === quizSubView);
     });
     const pPane = document.getElementById("quiz-practice-pane");
+    const paperPane = document.getElementById("quiz-paper-pane");
     const dPane = document.getElementById("quiz-dir-pane");
     if (pPane) pPane.hidden = quizSubView !== "practice";
+    if (paperPane) paperPane.hidden = quizSubView !== "paper";
     if (dPane) dPane.hidden = quizSubView !== "directory";
     if (quizSubView === "directory") renderQuizDirectory();
+    if (quizSubView === "paper" && !paperQuestions.length) generateQuizPaper();
   }
 
   function startQuizAtQuestion(targetQ) {
@@ -2238,7 +2456,7 @@ JS_CONTENT = r"""
     }
     const cardEl = document.getElementById("fc-card");
     if (cardEl) {
-      cardEl.classList.remove("is-dragging");
+      cardEl.classList.remove("is-dragging", "is-settling");
       cardEl.style.transform = "";
       cardEl.style.setProperty("--fc-sheen", "0");
     }
@@ -2282,13 +2500,13 @@ JS_CONTENT = r"""
       '<span class="fc-corner">正面 · 考点提问</span>' +
       '<div class="fc-meta"><span>' + escapeHtml(chTitle) + '</span>' + (c.dataset.pages ? '<span class="tag tag-page">' + escapeHtml(c.dataset.pages) + '</span>' : '') + '</div>' +
       '<h3 class="fc-q-title">' + escapeHtml(title) + '</h3>' +
-      '<span class="fc-hint">点击或按住左右滑动翻面 · 按 Space 翻转</span>';
+      '<span class="fc-hint">' + (isEnhancedMotion() ? '点击或按住左右滑动翻面 · 按 Space 翻转' : '点击卡片任意位置或按 Space 翻面') + '</span>';
     back.innerHTML =
       '<span class="fc-corner">背面 · 速背要点</span>' +
       '<div class="fc-meta" style="justify-content:flex-start;margin-top:10px;"><strong>' + escapeHtml(title) + '</strong></div>' +
       '<div class="fc-back-body">' + brief + '</div>' +
       (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
-      '<div class="fc-back-foot">再次点击或按住左右滑动翻回正面</div>';
+      '<div class="fc-back-foot">' + (isEnhancedMotion() ? '再次点击或按住左右滑动翻回正面' : '再次点击卡片翻回正面') + '</div>';
   }
 
   /* ===== Modals ===== */
@@ -2707,9 +2925,37 @@ JS_CONTENT = r"""
       applyFilters();
     });
     const searchInput = document.getElementById("search-input");
-    searchInput?.addEventListener("input", applyFilters);
-    document.getElementById("search-clear")?.addEventListener("click", () => { if (searchInput) searchInput.value = ""; applyFilters(); });
-    document.getElementById("search-status-clear")?.addEventListener("click", () => { if (searchInput) searchInput.value = ""; applyFilters(); });
+    const tbSearchBox = document.getElementById("tb-search-box");
+    const tbSearchInput = document.getElementById("tb-search-input");
+    function setSearchQuery(val) {
+      if (searchInput && searchInput.value !== val) searchInput.value = val;
+      if (tbSearchInput && tbSearchInput.value !== val) tbSearchInput.value = val;
+      applyFilters();
+    }
+    searchInput?.addEventListener("input", () => setSearchQuery(searchInput.value));
+    tbSearchInput?.addEventListener("input", () => setSearchQuery(tbSearchInput.value));
+    document.getElementById("search-clear")?.addEventListener("click", () => setSearchQuery(""));
+    document.getElementById("search-status-clear")?.addEventListener("click", () => setSearchQuery(""));
+    document.getElementById("tb-search-clear")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setSearchQuery("");
+      tbSearchInput?.focus();
+    });
+    tbSearchBox?.addEventListener("click", () => {
+      tbSearchBox.classList.add("is-open");
+      tbSearchInput?.focus();
+    });
+    document.getElementById("tb-search-trigger")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      tbSearchBox?.classList.add("is-open");
+      tbSearchInput?.focus();
+    });
+    tbSearchInput?.addEventListener("focus", () => tbSearchBox?.classList.add("is-open"));
+    tbSearchInput?.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (!tbSearchInput.value.trim()) tbSearchBox?.classList.remove("is-open");
+      }, 120);
+    });
     document.getElementById("empty-reset-btn")?.addEventListener("click", clearAllFilters);
 
     // Hub tabs & collapse
@@ -3705,6 +3951,121 @@ JS_CONTENT = r"""
       if (e.target.closest("#quiz-go-fav-btn")) { startQuiz("fav"); return; }
       if (e.target.closest("#quiz-go-wrong-btn")) { startQuiz("wrong"); return; }
     });
+    // Exam paper bindings (v2.5.0)
+    document.getElementById("paper-generate-btn")?.addEventListener("click", generateQuizPaper);
+    document.getElementById("paper-scope-select")?.addEventListener("change", generateQuizPaper);
+    document.getElementById("paper-count-select")?.addEventListener("change", generateQuizPaper);
+    document.getElementById("paper-type-select")?.addEventListener("change", generateQuizPaper);
+    document.getElementById("paper-questions")?.addEventListener("click", (e) => {
+      const jp = e.target.closest("[data-quiz-jump]");
+      if (jp) { jumpToCard(jp.dataset.quizJump); return; }
+      const fBtn = e.target.closest("[data-paper-fav]");
+      if (fBtn) {
+        const added = toggleFavQuestion(fBtn.dataset.paperFav);
+        fBtn.classList.toggle("is-fav", added);
+        fBtn.textContent = added ? "★ 已收藏" : "☆ 收藏";
+        return;
+      }
+      const wBtn = e.target.closest("[data-paper-wrong]");
+      if (wBtn) {
+        const added = toggleWrongQuestion(wBtn.dataset.paperWrong);
+        wBtn.classList.toggle("in-wrong", added);
+        wBtn.textContent = added ? "✓ 错题本" : "＋ 错题";
+        return;
+      }
+      const optBtn = e.target.closest("[data-paper-opt]");
+      if (!optBtn || paperSubmitted) return;
+      const parts = optBtn.dataset.paperOpt.split(":");
+      const qIdx = Number(parts[0]);
+      const optIdx = Number(parts[1]);
+      const q = paperQuestions[qIdx];
+      if (!q) return;
+      if (!paperPicks[qIdx]) paperPicks[qIdx] = new Set();
+      if (q.multi) {
+        if (paperPicks[qIdx].has(optIdx)) paperPicks[qIdx].delete(optIdx);
+        else paperPicks[qIdx].add(optIdx);
+      } else {
+        paperPicks[qIdx] = new Set([optIdx]);
+      }
+      const card = document.getElementById("paper-q-" + qIdx);
+      card?.querySelectorAll("[data-paper-opt]").forEach((b) => {
+        const oi = Number(b.dataset.paperOpt.split(":")[1]);
+        b.classList.toggle("selected", paperPicks[qIdx].has(oi));
+      });
+      const subBtn = document.getElementById("paper-submit-btn");
+      if (subBtn && subBtn.dataset.confirm === "1") {
+        subBtn.dataset.confirm = "";
+        subBtn.textContent = "✅ 提交整卷判分";
+        const warn = document.getElementById("paper-submit-warn");
+        if (warn) warn.hidden = true;
+      }
+      updatePaperStatus();
+    });
+    document.getElementById("paper-sheet-nav")?.addEventListener("click", (e) => {
+      const dot = e.target.closest("[data-paper-jump]");
+      if (!dot) return;
+      const el = document.getElementById("paper-q-" + dot.dataset.paperJump);
+      el?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+    });
+    document.getElementById("paper-submit-btn")?.addEventListener("click", (e) => {
+      if (paperSubmitted || !paperQuestions.length) return;
+      const btn = e.currentTarget;
+      const preview = gradeQuizPaper(paperQuestions, paperPicks);
+      const warn = document.getElementById("paper-submit-warn");
+      if (preview.unanswered > 0 && btn.dataset.confirm !== "1") {
+        btn.dataset.confirm = "1";
+        btn.textContent = "确认交卷判分";
+        if (warn) {
+          warn.hidden = false;
+          warn.textContent = "⚠️ 还有 " + preview.unanswered + " 题未答，再次点击确认提交";
+        }
+        setTimeout(() => {
+          if (!paperSubmitted && btn.dataset.confirm === "1") {
+            btn.dataset.confirm = "";
+            btn.textContent = "✅ 提交整卷判分";
+            if (warn) warn.hidden = true;
+          }
+        }, 4200);
+        return;
+      }
+      btn.dataset.confirm = "";
+      if (warn) warn.hidden = true;
+      paperSubmitted = true;
+      paperLastGrade = preview;
+      state.wrongQs = Array.isArray(state.wrongQs) ? state.wrongQs : [];
+      paperQuestions.forEach((q, idx) => {
+        if (!preview.results[idx].ok && !state.wrongQs.includes(q.id)) {
+          state.wrongQs.push(q.id);
+        }
+      });
+      safeSaveState();
+      updateWrongBadge();
+      renderPaperResultCard();
+      renderQuizPaper();
+      document.getElementById("paper-result-box")?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+    });
+    document.getElementById("paper-result-box")?.addEventListener("click", (e) => {
+      if (e.target.closest("#paper-only-wrong-btn")) {
+        paperOnlyWrong = !paperOnlyWrong;
+        renderPaperResultCard();
+        renderQuizPaper();
+      } else if (e.target.closest("#paper-redo-btn")) {
+        paperPicks = {};
+        paperSubmitted = false;
+        paperOnlyWrong = false;
+        paperLastGrade = null;
+        paperStartTime = Date.now();
+        paperQuestions.forEach((q) => { q._optOrder = buildOptionOrder(q); });
+        const box = document.getElementById("paper-result-box");
+        if (box) { box.hidden = true; box.innerHTML = ""; }
+        const subBtn = document.getElementById("paper-submit-btn");
+        if (subBtn) { subBtn.dataset.confirm = ""; subBtn.textContent = "✅ 提交整卷判分"; }
+        renderQuizPaper();
+      } else if (e.target.closest("#paper-new-btn")) {
+        generateQuizPaper();
+      }
+    });
+
     document.getElementById("quiz-submit-btn")?.addEventListener("click", submitCurrentQuiz);
     document.getElementById("quiz-prev-btn")?.addEventListener("click", () => {
       if (quizIdx > 0) { quizIdx--; loadQuizQuestionState(quizIdx); renderQuizStage(); }
@@ -3731,6 +4092,7 @@ JS_CONTENT = r"""
     let fcStartX = 0, fcStartY = 0, fcLastX = 0, fcLastT = 0, fcVelX = 0;
 
     fcCardEl?.addEventListener("pointerdown", (e) => {
+      if (!isEnhancedMotion()) return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (e.target.closest("a, button, input")) return;
       cancelFcDragAnim();
@@ -3789,44 +4151,53 @@ JS_CONTENT = r"""
 
       fcSuppressClick = true;
       setTimeout(() => { fcSuppressClick = false; }, 120);
-      fcCardEl.classList.remove("is-dragging");
       const isFlipped = fcCardEl.classList.contains("is-flipped");
       const out = computeDragFlipOutcome(dx, fcVelX, fcCardEl.offsetWidth, isFlipped);
       if (e.type === "pointercancel") {
         out.shouldFlip = false;
         out.targetDeg = out.baseDeg;
       }
-      const clearDragStyle = () => {
+      const nextFlipped = out.shouldFlip ? !isFlipped : isFlipped;
+      // Keep transition disabled through settle + class flip to eliminate 1-frame snapback/double-spin
+      fcCardEl.classList.remove("is-dragging");
+      fcCardEl.classList.add("is-settling");
+      const finalizeSettle = (animRef) => {
+        if (animRef && fcDragAnim === animRef) fcDragAnim = null;
         fcCardEl.style.transform = "";
         fcCardEl.style.setProperty("--fc-sheen", "0");
+        fcCardEl.classList.toggle("is-flipped", nextFlipped);
+        if (animRef) { try { animRef.cancel(); } catch (err) {} }
+        void fcCardEl.offsetWidth;
+        fcCardEl.classList.remove("is-settling");
       };
 
       if (typeof fcCardEl.animate === "function") {
         const anim = fcCardEl.animate(
           [
-            { transform: "rotateY(" + out.curDeg.toFixed(1) + "deg) scale(1.01)" },
-            { transform: "rotateY(" + out.targetDeg.toFixed(1) + "deg) scale(1)" }
+            { transform: "rotateY(" + out.curDeg.toFixed(1) + "deg)" },
+            { transform: "rotateY(" + out.targetDeg.toFixed(1) + "deg)" }
           ],
           {
-            duration: out.shouldFlip ? 340 : 280,
-            easing: isEnhancedMotion()
-              ? "cubic-bezier(0.22, 1.06, 0.36, 1)"
-              : "cubic-bezier(0.22, 1, 0.36, 1)"
+            duration: out.shouldFlip ? 320 : 240,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            fill: "forwards"
           }
         );
         fcDragAnim = anim;
         anim.onfinish = () => {
-          if (fcDragAnim === anim) fcDragAnim = null;
-          if (out.shouldFlip) fcCardEl.classList.toggle("is-flipped");
-          clearDragStyle();
+          if (fcDragAnim !== anim) return;
+          finalizeSettle(anim);
         };
         anim.oncancel = () => {
-          if (fcDragAnim === anim) fcDragAnim = null;
-          clearDragStyle();
+          if (fcDragAnim === anim) {
+            fcDragAnim = null;
+            fcCardEl.style.transform = "";
+            fcCardEl.style.setProperty("--fc-sheen", "0");
+            fcCardEl.classList.remove("is-settling");
+          }
         };
       } else {
-        if (out.shouldFlip) fcCardEl.classList.toggle("is-flipped");
-        clearDragStyle();
+        finalizeSettle(null);
       }
     };
     fcCardEl?.addEventListener("pointerup", finishFcDrag);
@@ -4028,6 +4399,16 @@ JS_CONTENT = r"""
       }
       const tag = (document.activeElement?.tagName || "").toLowerCase();
       const isEditable = tag === "input" || tag === "textarea" || tag === "select" || !!document.activeElement?.isContentEditable;
+      if (e.key === "/" && !isEditable && activeView === "study" && !document.querySelector(".modal-backdrop.open")) {
+        e.preventDefault();
+        if (window.innerWidth >= 1200 && tbSearchBox && tbSearchInput) {
+          tbSearchBox.classList.add("is-open");
+          tbSearchInput.focus();
+        } else {
+          searchInput?.focus();
+        }
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !isEditable && undoStack.length > 0) {
         e.preventDefault();
         performUndo();

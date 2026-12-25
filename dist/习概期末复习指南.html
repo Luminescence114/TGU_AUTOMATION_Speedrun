@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.4（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.5（导论—第十七章）</title>
 <style>
 
 :root {
@@ -469,6 +469,88 @@ html[data-motion="enhanced"] .nav-pills.has-ink .nav-tab.active {
 .tb-font-group { border-radius: 8px; border-color: var(--border); }
 .tb-font-group .font-btn, .tb-font-group .font-pct { padding: 4px 7px; font-size: 12px; }
 .tb-font-group .font-pct { min-width: 44px; }
+
+/* Wide-Screen Landscape Expandable Search Capsule in Topbar Row 2 (v2.5.0) */
+.tb-wide-only { display: none; }
+.tb-search-box {
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  width: 112px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface-2);
+  cursor: pointer;
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
+}
+html[data-motion="enhanced"] .tb-search-box {
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s, background 0.16s, box-shadow 0.16s;
+}
+.tb-search-box:hover { border-color: var(--accent); }
+.tb-search-box.is-open,
+.tb-search-box.has-query {
+  width: 256px;
+  background: var(--surface-solid);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2.5px var(--accent-soft);
+  cursor: text;
+}
+.tb-search-trigger {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.tb-search-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 0;
+}
+.tb-search-input::placeholder { color: var(--muted); }
+.tb-search-cnt {
+  display: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--bg-subtle);
+  padding: 1px 6px;
+  border-radius: 99px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.tb-search-box.is-open .tb-search-cnt,
+.tb-search-box.has-query .tb-search-cnt { display: inline-block; }
+.tb-search-clear {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.tb-search-clear:hover { color: var(--accent-text); }
+.tb-search-clear[hidden] { display: none !important; }
+@media (min-width: 1200px) {
+  .tb-wide-only { display: inline-flex; }
+  .control-deck .search-row { display: none; }
+}
 
 /* Secondary Action Row */
 .toolbar-right {
@@ -2551,6 +2633,123 @@ body.show-summaries .summary-drawer,
 .qdir-exp { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); color: var(--text-2); }
 .qdir-empty { text-align: center; padding: 30px 14px; color: var(--muted); font-size: 13px; }
 
+/* ===== Quiz Exam Paper Mode (10-Question Batch + One-Time Grading, v2.5.0) ===== */
+#quiz-paper-pane[hidden],
+#paper-result-box[hidden],
+#paper-foot[hidden],
+#paper-submit-warn[hidden] { display: none !important; }
+.paper-config-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.paper-sel { min-width: 190px; flex: 1; }
+.paper-sel-sm { min-width: 92px; flex: 0 0 auto; }
+.paper-result-card {
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface-solid) 78%);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.paper-result-score { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1.15; }
+.paper-result-meta { font-size: 12.5px; color: var(--text-2); margin-top: 3px; }
+.paper-result-acts { display: inline-flex; gap: 7px; flex-wrap: wrap; }
+.paper-sheet-nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.paper-sheet-dot {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+.paper-sheet-dot:hover { border-color: var(--accent); color: var(--accent-text); }
+.paper-sheet-dot.answered { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.paper-sheet-dot.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.paper-sheet-dot.err { background: var(--err-soft); border-color: var(--err); color: var(--err); }
+.paper-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.paper-q-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 13px 15px;
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+.paper-q-card.graded-ok {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok-soft) 22%, var(--surface-soft));
+}
+.paper-q-card.graded-err {
+  border-left-color: var(--err);
+  background: color-mix(in srgb, var(--err-soft) 24%, var(--surface-soft));
+}
+.paper-q-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.paper-foot {
+  position: sticky;
+  bottom: 12px;
+  z-index: 20;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.paper-submit-warn {
+  margin-right: auto;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--warn);
+}
+
 /* Realistic Auto-Sizing Physical 3D Index Flashcards */
 .fc-scene {
   perspective: 1400px;
@@ -2592,17 +2791,23 @@ body.show-summaries .summary-drawer,
   min-height: 310px;
   transform-style: preserve-3d;
   transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
-  cursor: grab;
+  cursor: pointer;
   border-radius: 16px;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
 }
+html[data-motion="enhanced"] .fc-card { cursor: grab; }
 .fc-card.is-dragging {
   transition: none !important;
   cursor: grabbing;
 }
-.fc-card:hover:not(.is-flipped):not(.is-dragging) { transform: translateY(-2px) rotateX(1.5deg); }
+.fc-card.is-settling {
+  transition: none !important;
+}
+.fc-card:hover .fc-face {
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
 .fc-card.is-flipped { transform: rotateY(180deg); }
 .fc-face {
   grid-area: 1 / 1;
@@ -3015,6 +3220,13 @@ body.show-summaries .summary-drawer,
         <button class="font-pct" id="tb-font-reset" type="button" title="点击重置 100%">100%</button>
         <button class="font-btn" id="tb-font-inc" type="button" aria-label="放大字号">A+</button>
       </div>
+      <span class="tb-divider tb-wide-only" aria-hidden="true"></span>
+      <div class="tb-search-box tb-wide-only" id="tb-search-box" title="点击展开搜索（/）">
+        <button class="tb-search-trigger" id="tb-search-trigger" type="button" aria-label="展开搜索">🔍</button>
+        <input class="tb-search-input" id="tb-search-input" type="text" placeholder="搜索考点 / 页码..." aria-label="顶栏搜索">
+        <span class="tb-search-cnt" id="tb-match-count">119/119</span>
+        <button class="tb-search-clear" id="tb-search-clear" type="button" aria-label="清空搜索" hidden>×</button>
+      </div>
     </div>
   </div>
 </header>
@@ -3131,7 +3343,7 @@ body.show-summaries .summary-drawer,
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.4</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.5</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -10682,6 +10894,7 @@ body.show-summaries .summary-drawer,
           </div>
           <div class="quiz-subtabs" role="tablist" aria-label="刷题视图切换">
             <button class="quiz-subtab active" type="button" data-qview="practice">✏️ 刷题练习</button>
+            <button class="quiz-subtab" type="button" data-qview="paper">📄 组卷模考</button>
             <button class="quiz-subtab" type="button" data-qview="directory">📋 题库与错题本 <span class="qdir-wrong-badge" id="qdir-wrong-badge">0</span></button>
           </div>
           <div id="quiz-practice-pane">
@@ -10750,6 +10963,63 @@ body.show-summaries .summary-drawer,
               <button class="btn-primary" id="quiz-next-btn" type="button" style="display:none;">下一题 →</button>
             </div>
             <div class="mock-short-box" id="mock-short-box" hidden></div>
+          </div>
+          <div id="quiz-paper-pane" hidden>
+            <div class="paper-config-bar">
+              <select class="quiz-select paper-sel" id="paper-scope-select" aria-label="选择组卷范围">
+                <option value="all">🎲 全书随机抽题</option>
+<option value="fav">⭐ 收藏夹</option>
+<option value="wrong">❌ 错题本</option>
+<optgroup label="2023期末自测卷">
+<option value="mock1">📄 2023期末自测卷（一）（15题）</option>
+<option value="mock2">📄 2023期末自测卷（二）（15题）</option>
+<option value="mock3">📄 2023期末自测卷（三）（15题）</option>
+<option value="mock4">📄 2023期末自测卷（四）（15题）</option>
+</optgroup>
+<optgroup label="分章题库">
+<option value="ch0">导论 · 习近平新时代中国特色社会主义思想概论（21题）</option>
+<option value="ch1">第一章 · 新时代坚持和发展中国特色社会主义（36题）</option>
+<option value="ch2">第二章 · 以中国式现代化全面推进中华民族伟大复兴（22题）</option>
+<option value="ch3">第三章 · 坚持党的全面领导（23题）</option>
+<option value="ch4">第四章 · 坚持以人民为中心（8题）</option>
+<option value="ch5">第五章 · 全面深化改革开放（20题）</option>
+<option value="ch6">第六章 · 推动高质量发展（23题）</option>
+<option value="ch7">第七章 · 社会主义现代化建设的教育、科技、人才战略（19题）</option>
+<option value="ch8">第八章 · 发展全过程人民民主（20题）</option>
+<option value="ch9">第九章 · 全面依法治国（15题）</option>
+<option value="ch10">第十章 · 建设社会主义文化强国（20题）</option>
+<option value="ch11">第十一章 · 以保障和改善民生为重点加强社会建设（26题）</option>
+<option value="ch12">第十二章 · 建设社会主义生态文明（31题）</option>
+<option value="ch13">第十三章 · 维护和塑造国家安全（21题）</option>
+<option value="ch14">第十四章 · 建设巩固国防和强大人民军队（31题）</option>
+<option value="ch15">第十五章 · 坚持“一国两制”和推进祖国完全统一（26题）</option>
+<option value="ch16">第十六章 · 中国特色大国外交和推动构建人类命运共同体（31题）</option>
+<option value="ch17">第十七章 · 全面从严治党（31题）</option>
+</optgroup>
+              </select>
+              <select class="quiz-select paper-sel-sm" id="paper-count-select" aria-label="选择题目数量">
+                <option value="10" selected>10 题</option>
+                <option value="15">15 题</option>
+                <option value="20">20 题</option>
+                <option value="30">30 题</option>
+                <option value="all">全部</option>
+              </select>
+              <select class="quiz-select paper-sel-sm" id="paper-type-select" aria-label="筛选题型">
+                <option value="all">全部题型</option>
+                <option value="single">仅单选</option>
+                <option value="multi">仅多选</option>
+                <option value="tf">仅判断</option>
+              </select>
+              <button class="btn-primary btn-sm" id="paper-generate-btn" type="button">🎲 生成新卷</button>
+              <span class="match-count" id="paper-status-text">已答 0 / 0 题</span>
+            </div>
+            <div id="paper-result-box" hidden></div>
+            <div class="paper-sheet-nav" id="paper-sheet-nav" aria-label="答题卡快速跳转"></div>
+            <div class="paper-questions" id="paper-questions"></div>
+            <div class="paper-foot" id="paper-foot" hidden>
+              <span class="paper-submit-warn" id="paper-submit-warn" hidden></span>
+              <button class="btn-primary" id="paper-submit-btn" type="button">✅ 提交整卷判分</button>
+            </div>
           </div>
           <div id="quiz-dir-pane" hidden>
             <div class="qdir-toolbar">
@@ -11557,6 +11827,11 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const sel = document.getElementById("motion-mode-select");
     if (sel) sel.value = m;
     updateNavPillInk();
+    const fcHint = document.querySelector("#fc-front .fc-hint");
+    const fcBackFoot = document.querySelector("#fc-back .fc-back-foot");
+    if (fcHint) fcHint.textContent = m === "enhanced" ? "点击或按住左右滑动翻面 · 按 Space 翻转" : "点击卡片任意位置或按 Space 翻面";
+    if (fcBackFoot) fcBackFoot.textContent = m === "enhanced" ? "再次点击或按住左右滑动翻回正面" : "再次点击卡片翻回正面";
+    if (m === "default") cancelFcDragAnim();
   }
 
   function cancelActiveFlip(el) {
@@ -12385,6 +12660,12 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
 
     const mc = document.getElementById("match-count");
     if (mc) mc.textContent = "显示 " + shown + " / " + totalActive + " 条";
+    const tbMc = document.getElementById("tb-match-count");
+    if (tbMc) tbMc.textContent = shown + "/" + totalActive;
+    const tbBox = document.getElementById("tb-search-box");
+    const tbClear = document.getElementById("tb-search-clear");
+    if (tbBox) tbBox.classList.toggle("has-query", q.length > 0);
+    if (tbClear) tbClear.hidden = q.length === 0;
     if (statusBar && statusTxt) {
       if (q) {
         statusBar.classList.add("show");
@@ -12404,6 +12685,9 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     filterMine = false;
     const si = document.getElementById("search-input");
     if (si) si.value = "";
+    const tbSi = document.getElementById("tb-search-input");
+    if (tbSi) tbSi.value = "";
+    document.getElementById("tb-search-box")?.classList.remove("has-query", "is-open");
     syncTypePills();
     document.querySelectorAll("#source-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.sourceFilter === "all"));
     document.querySelectorAll("#attr-pills .pill").forEach((p) => p.classList.remove("active"));
@@ -13126,16 +13410,220 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     return added;
   }
 
+  /* ===== Quiz Exam Paper Mode (10-Question Batch + One-Time Grading, v2.5.0) ===== */
+  let paperQuestions = [];
+  let paperPicks = {};
+  let paperSubmitted = false;
+  let paperStartTime = 0;
+  let paperOnlyWrong = false;
+  let paperLastGrade = null;
+
+  function gradeQuizPaper(questions, picksMap) {
+    let correct = 0;
+    let wrong = 0;
+    let unanswered = 0;
+    const results = (questions || []).map((q, idx) => {
+      const order = q._optOrder || (q.opts || []).map((_, i) => i);
+      const mappedAns = (q.ans || []).map((origIdx) => order.indexOf(origIdx)).sort((a, b) => a - b);
+      const rawPick = picksMap && picksMap[idx];
+      const pickedArr = rawPick ? Array.from(rawPick).sort((a, b) => a - b) : [];
+      const answered = pickedArr.length > 0;
+      const ok = answered && pickedArr.length === mappedAns.length && pickedArr.every((v, i) => v === mappedAns[i]);
+      if (!answered) unanswered++;
+      else if (ok) correct++;
+      else wrong++;
+      return { ok, answered, mappedAns, pickedArr };
+    });
+    const total = results.length;
+    const pct = total ? Math.round((correct / total) * 100) : 0;
+    return { total, correct, wrong, unanswered, pct, results };
+  }
+
+  function updatePaperStatus() {
+    const st = document.getElementById("paper-status-text");
+    const total = paperQuestions.length;
+    const answered = Object.keys(paperPicks).filter((k) => paperPicks[k] && paperPicks[k].size > 0).length;
+    if (st) {
+      st.textContent = paperSubmitted && paperLastGrade
+        ? ("得分 " + paperLastGrade.correct + " / " + total + "（" + paperLastGrade.pct + "%）")
+        : ("已答 " + answered + " / " + total + " 题");
+    }
+    const nav = document.getElementById("paper-sheet-nav");
+    if (nav) {
+      nav.querySelectorAll(".paper-sheet-dot").forEach((dot) => {
+        const idx = Number(dot.dataset.paperJump);
+        const picked = paperPicks[idx] && paperPicks[idx].size > 0;
+        dot.classList.toggle("answered", !paperSubmitted && picked);
+        if (paperSubmitted && paperLastGrade && paperLastGrade.results[idx]) {
+          dot.classList.toggle("ok", paperLastGrade.results[idx].ok);
+          dot.classList.toggle("err", !paperLastGrade.results[idx].ok);
+        } else {
+          dot.classList.remove("ok", "err");
+        }
+      });
+    }
+  }
+
+  function generateQuizPaper() {
+    const scope = document.getElementById("paper-scope-select")?.value || "all";
+    const countVal = document.getElementById("paper-count-select")?.value || "10";
+    const typeVal = document.getElementById("paper-type-select")?.value || "all";
+    const isMock = typeof MOCK_EXAMS === "object" && MOCK_EXAMS && MOCK_EXAMS[scope];
+
+    let pool = [];
+    if (scope === "all") pool = getAllQuestionsFlat();
+    else if (scope === "fav") {
+      const favSet = new Set(state.favQs || []);
+      pool = getAllQuestionsFlat().filter((q) => favSet.has(q.id));
+    } else if (scope === "wrong") {
+      const wrongSet = new Set(state.wrongQs || []);
+      pool = getAllQuestionsFlat().filter((q) => wrongSet.has(q.id));
+    } else if (isMock) {
+      pool = (MOCK_EXAMS[scope].questions || []).map((q) => Object.assign({ mockId: scope }, q));
+    } else {
+      pool = (CHAPTER_QUIZZES[scope] || []).map((q) => Object.assign({ chId: scope }, q));
+    }
+    if (typeVal !== "all") pool = pool.filter((q) => getQuestionKind(q) === typeVal);
+
+    if (!isMock) {
+      pool = pool.slice();
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+    }
+    const limit = countVal === "all" ? pool.length : Math.max(1, Number(countVal) || 10);
+    paperQuestions = pool.slice(0, limit).map((q) => Object.assign({}, q, { _optOrder: buildOptionOrder(q) }));
+    paperPicks = {};
+    paperSubmitted = false;
+    paperOnlyWrong = false;
+    paperLastGrade = null;
+    paperStartTime = Date.now();
+    const resBox = document.getElementById("paper-result-box");
+    if (resBox) { resBox.hidden = true; resBox.innerHTML = ""; }
+    const warn = document.getElementById("paper-submit-warn");
+    if (warn) { warn.hidden = true; warn.textContent = ""; }
+    const subBtn = document.getElementById("paper-submit-btn");
+    if (subBtn) { subBtn.dataset.confirm = ""; subBtn.textContent = "✅ 提交整卷判分"; }
+    renderQuizPaper();
+  }
+
+  function renderQuizPaper() {
+    const navEl = document.getElementById("paper-sheet-nav");
+    const qWrap = document.getElementById("paper-questions");
+    const footEl = document.getElementById("paper-foot");
+    if (!qWrap || !navEl) return;
+
+    if (!paperQuestions.length) {
+      navEl.innerHTML = "";
+      if (footEl) footEl.hidden = true;
+      qWrap.innerHTML = '<div class="qdir-empty">当前筛选条件下没有可组卷的题目，请调整范围或题型后重新点击「生成新卷」。</div>';
+      updatePaperStatus();
+      return;
+    }
+
+    const wrongSet = new Set(state.wrongQs || []);
+    const favSet = new Set(state.favQs || []);
+    navEl.innerHTML = paperQuestions.map((_, idx) =>
+      '<button type="button" class="paper-sheet-dot" data-paper-jump="' + idx + '">' + (idx + 1) + '</button>'
+    ).join("");
+
+    qWrap.innerHTML = paperQuestions.map((q, idx) => {
+      const res = paperSubmitted && paperLastGrade ? paperLastGrade.results[idx] : null;
+      if (paperSubmitted && paperOnlyWrong && res && res.ok) return "";
+      const kind = getQuestionKind(q);
+      const kindLabel = kind === "tf" ? "判断" : kind === "multi" ? "多选" : "单选";
+      const letters = kind === "tf" ? ["✓", "✕"] : ["A", "B", "C", "D", "E", "F"];
+      const order = q._optOrder || q.opts.map((_, i) => i);
+      const pickedSet = paperPicks[idx] || new Set();
+      const inFav = favSet.has(q.id);
+      const inWrong = wrongSet.has(q.id);
+      const cardCls = "paper-q-card" + (res ? (res.ok ? " graded-ok" : " graded-err") : "");
+
+      const optsHtml = order.map((origIdx, oi) => {
+        const opt = q.opts[origIdx];
+        let cls = "quiz-opt";
+        if (!res) {
+          if (pickedSet.has(oi)) cls += " selected";
+        } else {
+          const isAns = res.mappedAns.includes(oi);
+          const isPicked = res.pickedArr.includes(oi);
+          if (isAns) cls += " correct";
+          else if (isPicked && !isAns) cls += " wrong";
+        }
+        const keyTxt = kind === "tf" ? letters[oi] : (letters[oi] + ".");
+        return '<button type="button" class="' + cls + '" data-paper-opt="' + idx + ':' + oi + '"' + (paperSubmitted ? " disabled" : "") + '>' +
+          '<span class="quiz-opt-key">' + keyTxt + '</span><span>' + escapeHtml(opt) + '</span></button>';
+      }).join("");
+
+      let fbHtml = "";
+      if (res) {
+        const ansText = kind === "tf"
+          ? (q.ans[0] === 0 ? "正确（√）" : "错误（×）")
+          : res.mappedAns.map((i) => letters[i]).join("、");
+        fbHtml =
+          '<div class="quiz-feedback ' + (res.ok ? "ok" : "err") + '">' +
+            '<div><strong>' + (res.ok ? "✅ 回答正确" : (res.answered ? "❌ 回答有误，正确答案：" + ansText : "⚠️ 未作答，正确答案：" + ansText)) + '</strong></div>' +
+            (q.exp ? '<div style="margin-top:4px;">' + escapeHtml(q.exp) + '</div>' : '') +
+            (q.card_id ? '<div style="margin-top:6px;"><button type="button" class="mini-btn" data-quiz-jump="' + escapeHtml(q.card_id) + '">🔗 查看对应原文卡片</button></div>' : '') +
+          '</div>';
+      }
+
+      return '<div class="' + cardCls + '" id="paper-q-' + idx + '" data-paper-idx="' + idx + '">' +
+        '<div class="q-badge-row">' +
+          '<span class="paper-q-num">' + (idx + 1) + '</span>' +
+          '<span class="q-kind-badge q-kind-' + kind + '">' + kindLabel + '</span>' +
+          '<span class="q-src-badge">' + escapeHtml(q.src || "教材精编") + '</span>' +
+          '<span style="flex:1;"></span>' +
+          '<button type="button" class="qdir-fav-btn' + (inFav ? ' is-fav' : '') + '" data-paper-fav="' + escapeHtml(q.id) + '">' + (inFav ? '★ 已收藏' : '☆ 收藏') + '</button>' +
+          '<button type="button" class="qdir-wrong-btn' + (inWrong ? ' in-wrong' : '') + '" data-paper-wrong="' + escapeHtml(q.id) + '">' + (inWrong ? '✓ 错题本' : '＋ 错题') + '</button>' +
+        '</div>' +
+        '<p class="quiz-q-text" style="margin:0 0 10px;">' + escapeHtml(q.q) + '</p>' +
+        '<div class="quiz-opts">' + optsHtml + '</div>' +
+        fbHtml +
+      '</div>';
+    }).join("") || '<div class="qdir-empty">🎉 本卷全部答对，没有错题！</div>';
+
+    if (footEl) footEl.hidden = paperSubmitted;
+    updatePaperStatus();
+  }
+
+  function renderPaperResultCard() {
+    const box = document.getElementById("paper-result-box");
+    if (!box || !paperLastGrade) return;
+    const g = paperLastGrade;
+    const secs = Math.max(1, Math.round((Date.now() - paperStartTime) / 1000));
+    const mm = Math.floor(secs / 60);
+    const ss = secs % 60;
+    const timeStr = (mm > 0 ? mm + "分" : "") + ss + "秒";
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="paper-result-card">' +
+        '<div>' +
+          '<div class="paper-result-score">' + g.correct + ' / ' + g.total + '（' + g.pct + '%）</div>' +
+          '<div class="paper-result-meta">答对 ' + g.correct + ' 题 · 答错 ' + g.wrong + ' 题 · 未答 ' + g.unanswered + ' 题 · 用时 ' + timeStr + (g.wrong + g.unanswered > 0 ? '（错题与未答题已自动加入错题本）' : '（满分通关！）') + '</div>' +
+        '</div>' +
+        '<div class="paper-result-acts">' +
+          '<button type="button" class="btn-secondary btn-sm" id="paper-only-wrong-btn">' + (paperOnlyWrong ? '👁 显示全部' : '❌ 仅看错题') + '</button>' +
+          '<button type="button" class="btn-secondary btn-sm" id="paper-redo-btn">↺ 重做本卷</button>' +
+          '<button type="button" class="btn-primary btn-sm" id="paper-new-btn">🎲 重组新卷</button>' +
+        '</div>' +
+      '</div>';
+  }
+
   function switchQuizSubView(view) {
-    quizSubView = view === "directory" ? "directory" : "practice";
+    quizSubView = (view === "directory" || view === "paper") ? view : "practice";
     document.querySelectorAll(".quiz-subtab[data-qview]").forEach((b) => {
       b.classList.toggle("active", b.dataset.qview === quizSubView);
     });
     const pPane = document.getElementById("quiz-practice-pane");
+    const paperPane = document.getElementById("quiz-paper-pane");
     const dPane = document.getElementById("quiz-dir-pane");
     if (pPane) pPane.hidden = quizSubView !== "practice";
+    if (paperPane) paperPane.hidden = quizSubView !== "paper";
     if (dPane) dPane.hidden = quizSubView !== "directory";
     if (quizSubView === "directory") renderQuizDirectory();
+    if (quizSubView === "paper" && !paperQuestions.length) generateQuizPaper();
   }
 
   function startQuizAtQuestion(targetQ) {
@@ -13438,7 +13926,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     }
     const cardEl = document.getElementById("fc-card");
     if (cardEl) {
-      cardEl.classList.remove("is-dragging");
+      cardEl.classList.remove("is-dragging", "is-settling");
       cardEl.style.transform = "";
       cardEl.style.setProperty("--fc-sheen", "0");
     }
@@ -13482,13 +13970,13 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       '<span class="fc-corner">正面 · 考点提问</span>' +
       '<div class="fc-meta"><span>' + escapeHtml(chTitle) + '</span>' + (c.dataset.pages ? '<span class="tag tag-page">' + escapeHtml(c.dataset.pages) + '</span>' : '') + '</div>' +
       '<h3 class="fc-q-title">' + escapeHtml(title) + '</h3>' +
-      '<span class="fc-hint">点击或按住左右滑动翻面 · 按 Space 翻转</span>';
+      '<span class="fc-hint">' + (isEnhancedMotion() ? '点击或按住左右滑动翻面 · 按 Space 翻转' : '点击卡片任意位置或按 Space 翻面') + '</span>';
     back.innerHTML =
       '<span class="fc-corner">背面 · 速背要点</span>' +
       '<div class="fc-meta" style="justify-content:flex-start;margin-top:10px;"><strong>' + escapeHtml(title) + '</strong></div>' +
       '<div class="fc-back-body">' + brief + '</div>' +
       (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
-      '<div class="fc-back-foot">再次点击或按住左右滑动翻回正面</div>';
+      '<div class="fc-back-foot">' + (isEnhancedMotion() ? '再次点击或按住左右滑动翻回正面' : '再次点击卡片翻回正面') + '</div>';
   }
 
   /* ===== Modals ===== */
@@ -13907,9 +14395,37 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       applyFilters();
     });
     const searchInput = document.getElementById("search-input");
-    searchInput?.addEventListener("input", applyFilters);
-    document.getElementById("search-clear")?.addEventListener("click", () => { if (searchInput) searchInput.value = ""; applyFilters(); });
-    document.getElementById("search-status-clear")?.addEventListener("click", () => { if (searchInput) searchInput.value = ""; applyFilters(); });
+    const tbSearchBox = document.getElementById("tb-search-box");
+    const tbSearchInput = document.getElementById("tb-search-input");
+    function setSearchQuery(val) {
+      if (searchInput && searchInput.value !== val) searchInput.value = val;
+      if (tbSearchInput && tbSearchInput.value !== val) tbSearchInput.value = val;
+      applyFilters();
+    }
+    searchInput?.addEventListener("input", () => setSearchQuery(searchInput.value));
+    tbSearchInput?.addEventListener("input", () => setSearchQuery(tbSearchInput.value));
+    document.getElementById("search-clear")?.addEventListener("click", () => setSearchQuery(""));
+    document.getElementById("search-status-clear")?.addEventListener("click", () => setSearchQuery(""));
+    document.getElementById("tb-search-clear")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setSearchQuery("");
+      tbSearchInput?.focus();
+    });
+    tbSearchBox?.addEventListener("click", () => {
+      tbSearchBox.classList.add("is-open");
+      tbSearchInput?.focus();
+    });
+    document.getElementById("tb-search-trigger")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      tbSearchBox?.classList.add("is-open");
+      tbSearchInput?.focus();
+    });
+    tbSearchInput?.addEventListener("focus", () => tbSearchBox?.classList.add("is-open"));
+    tbSearchInput?.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (!tbSearchInput.value.trim()) tbSearchBox?.classList.remove("is-open");
+      }, 120);
+    });
     document.getElementById("empty-reset-btn")?.addEventListener("click", clearAllFilters);
 
     // Hub tabs & collapse
@@ -14905,6 +15421,121 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       if (e.target.closest("#quiz-go-fav-btn")) { startQuiz("fav"); return; }
       if (e.target.closest("#quiz-go-wrong-btn")) { startQuiz("wrong"); return; }
     });
+    // Exam paper bindings (v2.5.0)
+    document.getElementById("paper-generate-btn")?.addEventListener("click", generateQuizPaper);
+    document.getElementById("paper-scope-select")?.addEventListener("change", generateQuizPaper);
+    document.getElementById("paper-count-select")?.addEventListener("change", generateQuizPaper);
+    document.getElementById("paper-type-select")?.addEventListener("change", generateQuizPaper);
+    document.getElementById("paper-questions")?.addEventListener("click", (e) => {
+      const jp = e.target.closest("[data-quiz-jump]");
+      if (jp) { jumpToCard(jp.dataset.quizJump); return; }
+      const fBtn = e.target.closest("[data-paper-fav]");
+      if (fBtn) {
+        const added = toggleFavQuestion(fBtn.dataset.paperFav);
+        fBtn.classList.toggle("is-fav", added);
+        fBtn.textContent = added ? "★ 已收藏" : "☆ 收藏";
+        return;
+      }
+      const wBtn = e.target.closest("[data-paper-wrong]");
+      if (wBtn) {
+        const added = toggleWrongQuestion(wBtn.dataset.paperWrong);
+        wBtn.classList.toggle("in-wrong", added);
+        wBtn.textContent = added ? "✓ 错题本" : "＋ 错题";
+        return;
+      }
+      const optBtn = e.target.closest("[data-paper-opt]");
+      if (!optBtn || paperSubmitted) return;
+      const parts = optBtn.dataset.paperOpt.split(":");
+      const qIdx = Number(parts[0]);
+      const optIdx = Number(parts[1]);
+      const q = paperQuestions[qIdx];
+      if (!q) return;
+      if (!paperPicks[qIdx]) paperPicks[qIdx] = new Set();
+      if (q.multi) {
+        if (paperPicks[qIdx].has(optIdx)) paperPicks[qIdx].delete(optIdx);
+        else paperPicks[qIdx].add(optIdx);
+      } else {
+        paperPicks[qIdx] = new Set([optIdx]);
+      }
+      const card = document.getElementById("paper-q-" + qIdx);
+      card?.querySelectorAll("[data-paper-opt]").forEach((b) => {
+        const oi = Number(b.dataset.paperOpt.split(":")[1]);
+        b.classList.toggle("selected", paperPicks[qIdx].has(oi));
+      });
+      const subBtn = document.getElementById("paper-submit-btn");
+      if (subBtn && subBtn.dataset.confirm === "1") {
+        subBtn.dataset.confirm = "";
+        subBtn.textContent = "✅ 提交整卷判分";
+        const warn = document.getElementById("paper-submit-warn");
+        if (warn) warn.hidden = true;
+      }
+      updatePaperStatus();
+    });
+    document.getElementById("paper-sheet-nav")?.addEventListener("click", (e) => {
+      const dot = e.target.closest("[data-paper-jump]");
+      if (!dot) return;
+      const el = document.getElementById("paper-q-" + dot.dataset.paperJump);
+      el?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+    });
+    document.getElementById("paper-submit-btn")?.addEventListener("click", (e) => {
+      if (paperSubmitted || !paperQuestions.length) return;
+      const btn = e.currentTarget;
+      const preview = gradeQuizPaper(paperQuestions, paperPicks);
+      const warn = document.getElementById("paper-submit-warn");
+      if (preview.unanswered > 0 && btn.dataset.confirm !== "1") {
+        btn.dataset.confirm = "1";
+        btn.textContent = "确认交卷判分";
+        if (warn) {
+          warn.hidden = false;
+          warn.textContent = "⚠️ 还有 " + preview.unanswered + " 题未答，再次点击确认提交";
+        }
+        setTimeout(() => {
+          if (!paperSubmitted && btn.dataset.confirm === "1") {
+            btn.dataset.confirm = "";
+            btn.textContent = "✅ 提交整卷判分";
+            if (warn) warn.hidden = true;
+          }
+        }, 4200);
+        return;
+      }
+      btn.dataset.confirm = "";
+      if (warn) warn.hidden = true;
+      paperSubmitted = true;
+      paperLastGrade = preview;
+      state.wrongQs = Array.isArray(state.wrongQs) ? state.wrongQs : [];
+      paperQuestions.forEach((q, idx) => {
+        if (!preview.results[idx].ok && !state.wrongQs.includes(q.id)) {
+          state.wrongQs.push(q.id);
+        }
+      });
+      safeSaveState();
+      updateWrongBadge();
+      renderPaperResultCard();
+      renderQuizPaper();
+      document.getElementById("paper-result-box")?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+    });
+    document.getElementById("paper-result-box")?.addEventListener("click", (e) => {
+      if (e.target.closest("#paper-only-wrong-btn")) {
+        paperOnlyWrong = !paperOnlyWrong;
+        renderPaperResultCard();
+        renderQuizPaper();
+      } else if (e.target.closest("#paper-redo-btn")) {
+        paperPicks = {};
+        paperSubmitted = false;
+        paperOnlyWrong = false;
+        paperLastGrade = null;
+        paperStartTime = Date.now();
+        paperQuestions.forEach((q) => { q._optOrder = buildOptionOrder(q); });
+        const box = document.getElementById("paper-result-box");
+        if (box) { box.hidden = true; box.innerHTML = ""; }
+        const subBtn = document.getElementById("paper-submit-btn");
+        if (subBtn) { subBtn.dataset.confirm = ""; subBtn.textContent = "✅ 提交整卷判分"; }
+        renderQuizPaper();
+      } else if (e.target.closest("#paper-new-btn")) {
+        generateQuizPaper();
+      }
+    });
+
     document.getElementById("quiz-submit-btn")?.addEventListener("click", submitCurrentQuiz);
     document.getElementById("quiz-prev-btn")?.addEventListener("click", () => {
       if (quizIdx > 0) { quizIdx--; loadQuizQuestionState(quizIdx); renderQuizStage(); }
@@ -14931,6 +15562,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     let fcStartX = 0, fcStartY = 0, fcLastX = 0, fcLastT = 0, fcVelX = 0;
 
     fcCardEl?.addEventListener("pointerdown", (e) => {
+      if (!isEnhancedMotion()) return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (e.target.closest("a, button, input")) return;
       cancelFcDragAnim();
@@ -14989,44 +15621,53 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
 
       fcSuppressClick = true;
       setTimeout(() => { fcSuppressClick = false; }, 120);
-      fcCardEl.classList.remove("is-dragging");
       const isFlipped = fcCardEl.classList.contains("is-flipped");
       const out = computeDragFlipOutcome(dx, fcVelX, fcCardEl.offsetWidth, isFlipped);
       if (e.type === "pointercancel") {
         out.shouldFlip = false;
         out.targetDeg = out.baseDeg;
       }
-      const clearDragStyle = () => {
+      const nextFlipped = out.shouldFlip ? !isFlipped : isFlipped;
+      // Keep transition disabled through settle + class flip to eliminate 1-frame snapback/double-spin
+      fcCardEl.classList.remove("is-dragging");
+      fcCardEl.classList.add("is-settling");
+      const finalizeSettle = (animRef) => {
+        if (animRef && fcDragAnim === animRef) fcDragAnim = null;
         fcCardEl.style.transform = "";
         fcCardEl.style.setProperty("--fc-sheen", "0");
+        fcCardEl.classList.toggle("is-flipped", nextFlipped);
+        if (animRef) { try { animRef.cancel(); } catch (err) {} }
+        void fcCardEl.offsetWidth;
+        fcCardEl.classList.remove("is-settling");
       };
 
       if (typeof fcCardEl.animate === "function") {
         const anim = fcCardEl.animate(
           [
-            { transform: "rotateY(" + out.curDeg.toFixed(1) + "deg) scale(1.01)" },
-            { transform: "rotateY(" + out.targetDeg.toFixed(1) + "deg) scale(1)" }
+            { transform: "rotateY(" + out.curDeg.toFixed(1) + "deg)" },
+            { transform: "rotateY(" + out.targetDeg.toFixed(1) + "deg)" }
           ],
           {
-            duration: out.shouldFlip ? 340 : 280,
-            easing: isEnhancedMotion()
-              ? "cubic-bezier(0.22, 1.06, 0.36, 1)"
-              : "cubic-bezier(0.22, 1, 0.36, 1)"
+            duration: out.shouldFlip ? 320 : 240,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            fill: "forwards"
           }
         );
         fcDragAnim = anim;
         anim.onfinish = () => {
-          if (fcDragAnim === anim) fcDragAnim = null;
-          if (out.shouldFlip) fcCardEl.classList.toggle("is-flipped");
-          clearDragStyle();
+          if (fcDragAnim !== anim) return;
+          finalizeSettle(anim);
         };
         anim.oncancel = () => {
-          if (fcDragAnim === anim) fcDragAnim = null;
-          clearDragStyle();
+          if (fcDragAnim === anim) {
+            fcDragAnim = null;
+            fcCardEl.style.transform = "";
+            fcCardEl.style.setProperty("--fc-sheen", "0");
+            fcCardEl.classList.remove("is-settling");
+          }
         };
       } else {
-        if (out.shouldFlip) fcCardEl.classList.toggle("is-flipped");
-        clearDragStyle();
+        finalizeSettle(null);
       }
     };
     fcCardEl?.addEventListener("pointerup", finishFcDrag);
@@ -15228,6 +15869,16 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       }
       const tag = (document.activeElement?.tagName || "").toLowerCase();
       const isEditable = tag === "input" || tag === "textarea" || tag === "select" || !!document.activeElement?.isContentEditable;
+      if (e.key === "/" && !isEditable && activeView === "study" && !document.querySelector(".modal-backdrop.open")) {
+        e.preventDefault();
+        if (window.innerWidth >= 1200 && tbSearchBox && tbSearchInput) {
+          tbSearchBox.classList.add("is-open");
+          tbSearchInput.focus();
+        } else {
+          searchInput?.focus();
+        }
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !isEditable && undoStack.length > 0) {
         e.preventDefault();
         performUndo();
