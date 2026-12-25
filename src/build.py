@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.5.1.
+"""Portable single-file builder for Xigai Review Guide v2.6.0.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.5（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.6（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -347,7 +347,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.5</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.6</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -600,7 +600,29 @@ def build_html() -> str:
             </select>
             <button class="btn-secondary" id="fc-shuffle-btn" type="button">🔀 打乱顺序</button>
           </div>
-          <div class="fc-scene">
+          <div class="fc-mastery-bar" id="fc-mastery-bar">
+            <div class="fc-ring-wrap" aria-hidden="true">
+              <svg class="fc-ring-svg" viewBox="0 0 56 56">
+                <circle class="fc-ring-bg" cx="28" cy="28" r="24"></circle>
+                <circle class="fc-ring-fg" id="fc-ring-fg" cx="28" cy="28" r="24" stroke-dasharray="150.8" stroke-dashoffset="150.8"></circle>
+              </svg>
+              <span class="fc-ring-pct" id="fc-ring-pct">0%</span>
+            </div>
+            <div class="fc-stats-col">
+              <div class="fc-stat-pills">
+                <span class="fc-stat-pill" id="fc-stat-total">本组 0 张</span>
+                <span class="fc-stat-pill is-done" id="fc-stat-done">✅ 已标熟 0</span>
+                <span class="fc-stat-pill is-left" id="fc-stat-left">⏳ 剩余 0</span>
+              </div>
+              <div class="fc-prog-track"><div class="fc-prog-fill" id="fc-prog-fill"></div></div>
+              <div class="fc-heatmap" id="fc-heatmap" aria-label="闪卡掌握分布（点击格子直达卡片）"></div>
+            </div>
+            <div class="fc-mastery-acts">
+              <button class="btn-secondary btn-sm" id="fc-next-undone-btn" type="button">▶ 下张未熟</button>
+              <button class="btn-secondary btn-sm" id="fc-overview-toggle-btn" type="button" aria-expanded="false">📊 卡片总览 ▼</button>
+            </div>
+          </div>
+          <div class="fc-scene" id="fc-scene">
             <div class="fc-card" id="fc-card" tabindex="0" role="button" aria-label="点击翻转闪卡">
               <div class="fc-face fc-face-front" id="fc-front"></div>
               <div class="fc-face fc-face-back" id="fc-back"></div>
@@ -610,6 +632,18 @@ def build_html() -> str:
             <button class="btn-secondary" id="fc-prev-btn" type="button">← 上一张</button>
             <button class="btn-secondary" id="fc-master-btn" type="button">☑ 标为已掌握</button>
             <button class="btn-primary" id="fc-next-btn" type="button">下一张 →</button>
+          </div>
+          <div class="fc-overview-drawer" id="fc-overview-drawer" hidden>
+            <div class="fc-ov-head">
+              <div class="pill-group" id="fc-ov-filter">
+                <button class="pill active" type="button" data-fc-ov="all">全部</button>
+                <button class="pill" type="button" data-fc-ov="undone">⏳ 剩余未熟</button>
+                <button class="pill" type="button" data-fc-ov="done">✅ 已标熟</button>
+              </div>
+              <input class="search-input fc-ov-search" id="fc-ov-search" type="text" placeholder="搜索闪卡标题或章节...">
+              <span class="match-count" id="fc-ov-count">0 / 0</span>
+            </div>
+            <div class="fc-ov-list" id="fc-ov-list"></div>
           </div>
         </div>
       </section>
@@ -682,7 +716,8 @@ def build_html() -> str:
       <div class="font-credits">
         动效灵感致谢：
         <a href="https://github.com/formkit/auto-animate" target="_blank" rel="noopener">formkit/auto-animate</a> ·
-        <a href="https://github.com/okikio/spring-easing" target="_blank" rel="noopener">okikio/spring-easing</a>
+        <a href="https://github.com/okikio/spring-easing" target="_blank" rel="noopener">okikio/spring-easing</a> ·
+        <a href="https://github.com/nolimits4web/swiper" target="_blank" rel="noopener">nolimits4web/swiper</a>（叠卡切换参考）
       </div>
     </div>
 

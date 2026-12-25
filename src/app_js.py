@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Interactive application engine for Xigai Review Guide v2.5.1."""
+"""Interactive application engine for Xigai Review Guide v2.6.0."""
 
 JS_CONTENT = r"""
 (function () {
@@ -1366,6 +1366,7 @@ JS_CONTENT = r"""
     renderHubPosTable();
     renderHubTimeline();
     if (quizSubView === "directory") renderQuizDirectory();
+    if (fcList.length) renderFlashcardOverview();
   }
 
   /* ===== Selection Popover (Card Reading Mode + Hub Positioning Table / Timeline Spotlight) ===== */
@@ -2456,10 +2457,74 @@ JS_CONTENT = r"""
     renderQuizStage();
   }
 
-  /* ===== 3D Flip Flashcards Engine ===== */
+  /* ===== 3D Flip Flashcards Engine + Deck Nav Transitions & Mastery Overview (v2.6.0) ===== */
   let fcList = [];
   let fcIdx = 0;
   let fcDragAnim = null;
+  let fcNavAnim = null;
+  let fcNavToken = 0;
+  let fcOvFilter = "all";
+  let fcOvQuery = "";
+  const FC_RING_CIRC = 150.8;
+
+  function buildFcNavKeyframes(dir, wasFlipped, enhanced) {
+    if (!enhanced) {
+      return {
+        exitFrames: null,
+        enterFrames: [{ opacity: 0.45 }, { opacity: 1 }],
+        exitMs: 0,
+        enterMs: 140
+      };
+    }
+    const sign = dir >= 0 ? 1 : -1;
+    const flipTail = wasFlipped ? " rotateY(180deg)" : "";
+    const exitX = sign * -78;
+    const exitRot = sign * -4.5;
+    const enterX = sign * 62;
+    const enterRot = sign * 3;
+    // Keep translate3d/rotateZ BEFORE rotateY so screen-space throw direction is never inverted
+    return {
+      exitFrames: [
+        { transform: "translate3d(0px, 0px, 0px) rotateZ(0deg)" + flipTail + " scale(1)", opacity: 1 },
+        { transform: "translate3d(" + exitX + "px, 10px, -40px) rotateZ(" + exitRot + "deg)" + flipTail + " scale(0.93)", opacity: 0 }
+      ],
+      enterFrames: [
+        { transform: "translate3d(" + enterX + "px, 16px, -30px) rotateZ(" + enterRot + "deg) scale(0.94)", opacity: 0 },
+        { transform: "translate3d(0px, 0px, 0px) rotateZ(0deg) scale(1)", opacity: 1 }
+      ],
+      exitMs: 165,
+      enterMs: 300
+    };
+  }
+
+  function computeFlashcardStats(cards, doneMap) {
+    const arr = Array.isArray(cards) ? cards : [];
+    const total = arr.length;
+    let done = 0;
+    for (let i = 0; i < total; i++) {
+      const id = typeof arr[i] === "string" ? arr[i] : (arr[i] && arr[i].dataset ? arr[i].dataset.id : "");
+      if (id && doneMap && doneMap[id]) done++;
+    }
+    const left = Math.max(0, total - done);
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return { total, done, left, pct };
+  }
+
+  function cancelFcNavAnim() {
+    fcNavToken++;
+    if (fcNavAnim) {
+      const a = fcNavAnim;
+      fcNavAnim = null;
+      try { a.cancel(); } catch (e) {}
+    }
+    const cardEl = document.getElementById("fc-card");
+    if (cardEl) {
+      cardEl.classList.remove("is-settling");
+      cardEl.style.transform = "";
+      cardEl.style.opacity = "";
+    }
+    document.getElementById("fc-scene")?.classList.remove("is-deck-shift");
+  }
 
   function cancelFcDragAnim() {
     if (fcDragAnim) {
@@ -2475,6 +2540,138 @@ JS_CONTENT = r"""
     }
   }
 
+  function navigateFlashcard(nextIdx, dir) {
+    if (!fcList.length) return;
+    const targetIdx = ((nextIdx % fcList.length) + fcList.length) % fcList.length;
+    const cardEl = document.getElementById("fc-card");
+    const sceneEl = document.getElementById("fc-scene");
+    if (!cardEl || typeof cardEl.animate !== "function") {
+      fcIdx = targetIdx;
+      renderFlashcard();
+      return;
+    }
+    cancelFcDragAnim();
+    cancelFcNavAnim();
+    const token = fcNavToken;
+    const wasFlipped = cardEl.classList.contains("is-flipped");
+    const enhanced = isEnhancedMotion();
+    const kf = buildFcNavKeyframes(dir, wasFlipped, enhanced);
+
+    const runEnter = () => {
+      if (token !== fcNavToken) return;
+      fcIdx = targetIdx;
+      cardEl.classList.add("is-settling");
+      renderFlashcard();
+      void cardEl.offsetWidth;
+      cardEl.classList.remove("is-settling");
+      if (sceneEl && enhanced) {
+        sceneEl.classList.add("is-deck-shift");
+        setTimeout(() => sceneEl.classList.remove("is-deck-shift"), 260);
+      }
+      const enterAnim = cardEl.animate(kf.enterFrames, {
+        duration: kf.enterMs,
+        easing: enhanced ? "cubic-bezier(0.22, 1.08, 0.36, 1)" : "cubic-bezier(0.22, 1, 0.36, 1)"
+      });
+      fcNavAnim = enterAnim;
+      const clean = () => {
+        if (fcNavAnim !== enterAnim) return;
+        fcNavAnim = null;
+        cardEl.style.transform = "";
+        cardEl.style.opacity = "";
+      };
+      enterAnim.onfinish = clean;
+      enterAnim.oncancel = clean;
+    };
+
+    if (enhanced && kf.exitFrames) {
+      cardEl.classList.add("is-settling");
+      const exitAnim = cardEl.animate(kf.exitFrames, {
+        duration: kf.exitMs,
+        easing: "cubic-bezier(0.4, 0, 1, 1)",
+        fill: "forwards"
+      });
+      fcNavAnim = exitAnim;
+      exitAnim.onfinish = () => {
+        if (fcNavAnim !== exitAnim || token !== fcNavToken) return;
+        fcNavAnim = null;
+        try { exitAnim.cancel(); } catch (e) {}
+        cardEl.style.transform = "";
+        cardEl.style.opacity = "";
+        runEnter();
+      };
+      exitAnim.oncancel = () => {
+        if (fcNavAnim === exitAnim) {
+          fcNavAnim = null;
+          cardEl.classList.remove("is-settling");
+          cardEl.style.transform = "";
+          cardEl.style.opacity = "";
+        }
+      };
+    } else {
+      runEnter();
+    }
+  }
+
+  function renderFlashcardOverview() {
+    const stats = computeFlashcardStats(fcList, state.done || {});
+    const ringFg = document.getElementById("fc-ring-fg");
+    const ringPct = document.getElementById("fc-ring-pct");
+    const stTotal = document.getElementById("fc-stat-total");
+    const stDone = document.getElementById("fc-stat-done");
+    const stLeft = document.getElementById("fc-stat-left");
+    const progFill = document.getElementById("fc-prog-fill");
+    const nextUndoneBtn = document.getElementById("fc-next-undone-btn");
+    if (ringFg) ringFg.style.strokeDashoffset = (FC_RING_CIRC * (1 - stats.pct / 100)).toFixed(2);
+    if (ringPct) ringPct.textContent = stats.pct + "%";
+    if (stTotal) stTotal.textContent = "本组 " + stats.total + " 张";
+    if (stDone) stDone.textContent = "✅ 已标熟 " + stats.done;
+    if (stLeft) stLeft.textContent = "⏳ 剩余 " + stats.left;
+    if (progFill) progFill.style.width = stats.pct + "%";
+    if (nextUndoneBtn) nextUndoneBtn.disabled = stats.left === 0;
+
+    const heat = document.getElementById("fc-heatmap");
+    if (heat) {
+      heat.innerHTML = fcList.map((c, idx) => {
+        const id = c.dataset.id;
+        const isDone = !!(state.done && state.done[id]);
+        const isCur = idx === fcIdx;
+        const title = (c.querySelector('[data-field="title"]')?.textContent || "").trim();
+        const cls = "fc-heat-cell" + (isDone ? " done" : "") + (isCur ? " current" : "");
+        return '<button type="button" class="' + cls + '" data-fc-jump="' + idx + '" title="#' + (idx + 1) + ' ' + escapeHtml(title) + (isDone ? '（已标熟）' : '（未熟）') + '" aria-label="跳到第 ' + (idx + 1) + ' 张"></button>';
+      }).join("");
+    }
+
+    const listEl = document.getElementById("fc-ov-list");
+    const cntEl = document.getElementById("fc-ov-count");
+    if (!listEl) return;
+    const qLower = fcOvQuery.trim().toLowerCase();
+    const items = [];
+    fcList.forEach((c, idx) => {
+      const id = c.dataset.id;
+      const isDone = !!(state.done && state.done[id]);
+      if (fcOvFilter === "undone" && isDone) return;
+      if (fcOvFilter === "done" && !isDone) return;
+      const chTitle = CH_NAMES[c.dataset.ch] || c.dataset.ch || "";
+      const title = (c.querySelector('[data-field="title"]')?.textContent || "").trim();
+      if (qLower && !(title + " " + chTitle).toLowerCase().includes(qLower)) return;
+      items.push({ idx, id, chTitle, title, isDone, isCur: idx === fcIdx });
+    });
+    if (cntEl) cntEl.textContent = items.length + " / " + fcList.length;
+    if (!items.length) {
+      listEl.innerHTML = '<div class="qdir-empty" style="grid-column:1/-1;padding:18px 10px;">' + (fcOvFilter === "undone" && stats.left === 0 ? "🎉 本组闪卡已全部标熟！" : "当前筛选下暂无闪卡。") + '</div>';
+      return;
+    }
+    listEl.innerHTML = items.map((it) =>
+      '<div class="fc-ov-item' + (it.isDone ? ' done' : '') + (it.isCur ? ' current' : '') + '">' +
+        '<button type="button" class="fc-ov-jump" data-fc-ov-jump="' + it.idx + '">' +
+          '<span class="fc-ov-meta"><span>#' + (it.idx + 1) + '</span><span>' + escapeHtml(it.chTitle) + '</span></span>' +
+          '<span class="fc-ov-title">' + escapeHtml(it.title) + '</span>' +
+        '</button>' +
+        '<button type="button" class="fc-ov-toggle' + (it.isDone ? ' is-done' : '') + '" data-fc-ov-master="' + escapeHtml(it.id) + '">' + (it.isDone ? '✓ 已熟' : '标熟') + '</button>' +
+      '</div>'
+    ).join("");
+  }
+
   function buildFlashcards(scope) {
     const all = Array.from(document.querySelectorAll(".card")).filter((c) => c.dataset.userHidden !== "1");
     if (scope === "all") fcList = all;
@@ -2482,6 +2679,7 @@ JS_CONTENT = r"""
     else if (scope === "starred") fcList = all.filter((c) => !!state.starred[c.dataset.id]);
     else fcList = all.filter((c) => c.dataset.ch === scope);
     fcIdx = 0;
+    cancelFcNavAnim();
     renderFlashcard();
   }
 
@@ -2498,6 +2696,7 @@ JS_CONTENT = r"""
       if (counter) counter.textContent = "0 / 0";
       front.innerHTML = '<p class="fc-q-title">当前筛选范围暂无闪卡</p><span class="fc-hint">请切换上方章节或范围</span>';
       back.innerHTML = "";
+      renderFlashcardOverview();
       return;
     }
     const c = fcList[fcIdx];
@@ -2508,7 +2707,7 @@ JS_CONTENT = r"""
     const sum = c.querySelector(".summary-text")?.innerHTML || "";
     const isDone = !!state.done[id];
     if (counter) counter.textContent = (fcIdx + 1) + " / " + fcList.length;
-    if (masterBtn) masterBtn.textContent = isDone ? "✅ 已掌握（点击取消）" : "☑ 标为已掌握";
+    if (masterBtn) masterBtn.textContent = isDone ? "✅ 已标熟（点击取消）" : "☑ 标为已标熟";
     front.innerHTML =
       '<span class="fc-corner">正面 · 考点提问</span>' +
       '<div class="fc-meta"><span>' + escapeHtml(chTitle) + '</span>' + (c.dataset.pages ? '<span class="tag tag-page">' + escapeHtml(c.dataset.pages) + '</span>' : '') + '</div>' +
@@ -2520,6 +2719,7 @@ JS_CONTENT = r"""
       '<div class="fc-back-body">' + brief + '</div>' +
       (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
       '<div class="fc-back-foot">' + (isEnhancedMotion() ? '再次点击或按住左右滑动翻回正面' : '再次点击卡片翻回正面') + '</div>';
+    renderFlashcardOverview();
   }
 
   /* ===== Modals ===== */
@@ -4113,6 +4313,7 @@ JS_CONTENT = r"""
       if (!isEnhancedMotion()) return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (e.target.closest("a, button, input")) return;
+      cancelFcNavAnim();
       cancelFcDragAnim();
       fcPointerDown = true;
       fcPointerId = e.pointerId;
@@ -4223,28 +4424,93 @@ JS_CONTENT = r"""
     fcCardEl?.addEventListener("click", (e) => {
       if (e.target.closest("a, button")) return;
       if (fcSuppressClick) { fcSuppressClick = false; return; }
+      cancelFcNavAnim();
       cancelFcDragAnim();
       fcCardEl.classList.toggle("is-flipped");
     });
+    function toggleCardMasteryById(id) {
+      if (!id) return;
+      if (state.done[id]) delete state.done[id];
+      else state.done[id] = true;
+      const domCard = document.getElementById("card-" + id);
+      if (domCard) {
+        const chk = domCard.querySelector(".prog-chk");
+        if (chk) chk.checked = !!state.done[id];
+        domCard.classList.toggle("is-done", !!state.done[id]);
+      }
+      safeSaveState();
+      updateProgress();
+      const curCard = fcList[fcIdx];
+      const masterBtn = document.getElementById("fc-master-btn");
+      if (curCard && masterBtn && curCard.dataset.id === id) {
+        masterBtn.textContent = state.done[id] ? "✅ 已标熟（点击取消）" : "☑ 标为已标熟";
+      }
+      renderFlashcardOverview();
+    }
+
     document.getElementById("fc-prev-btn")?.addEventListener("click", () => {
       if (!fcList.length) return;
-      fcIdx = (fcIdx - 1 + fcList.length) % fcList.length;
-      renderFlashcard();
+      navigateFlashcard(fcIdx - 1, -1);
     });
     document.getElementById("fc-next-btn")?.addEventListener("click", () => {
       if (!fcList.length) return;
-      fcIdx = (fcIdx + 1) % fcList.length;
-      renderFlashcard();
+      navigateFlashcard(fcIdx + 1, 1);
     });
     document.getElementById("fc-master-btn")?.addEventListener("click", () => {
       const c = fcList[fcIdx];
       if (!c) return;
-      const id = c.dataset.id;
-      if (state.done[id]) delete state.done[id];
-      else state.done[id] = true;
-      safeSaveState();
-      applyStateToDOM();
-      renderFlashcard();
+      toggleCardMasteryById(c.dataset.id);
+    });
+    document.getElementById("fc-next-undone-btn")?.addEventListener("click", () => {
+      if (!fcList.length) return;
+      for (let step = 1; step <= fcList.length; step++) {
+        const idx = (fcIdx + step) % fcList.length;
+        if (!state.done[fcList[idx].dataset.id]) {
+          navigateFlashcard(idx, 1);
+          return;
+        }
+      }
+      showToast("🎉 本组闪卡已全部标熟！");
+    });
+    document.getElementById("fc-overview-toggle-btn")?.addEventListener("click", (e) => {
+      const drawer = document.getElementById("fc-overview-drawer");
+      if (!drawer) return;
+      const willShow = drawer.hidden;
+      e.currentTarget.setAttribute("aria-expanded", String(willShow));
+      e.currentTarget.textContent = willShow ? "📊 收起总览 ▲" : "📊 卡片总览 ▼";
+      animateHiddenToggle(drawer, willShow);
+      if (willShow) renderFlashcardOverview();
+    });
+    document.getElementById("fc-heatmap")?.addEventListener("click", (e) => {
+      const cell = e.target.closest("[data-fc-jump]");
+      if (!cell) return;
+      const target = Number(cell.dataset.fcJump);
+      if (target === fcIdx) return;
+      navigateFlashcard(target, target > fcIdx ? 1 : -1);
+    });
+    document.getElementById("fc-ov-filter")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-fc-ov]");
+      if (!btn) return;
+      fcOvFilter = btn.dataset.fcOv;
+      document.querySelectorAll("#fc-ov-filter [data-fc-ov]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderFlashcardOverview();
+    });
+    document.getElementById("fc-ov-search")?.addEventListener("input", (e) => {
+      fcOvQuery = e.target.value;
+      renderFlashcardOverview();
+    });
+    document.getElementById("fc-ov-list")?.addEventListener("click", (e) => {
+      const mBtn = e.target.closest("[data-fc-ov-master]");
+      if (mBtn) {
+        toggleCardMasteryById(mBtn.dataset.fcOvMaster);
+        return;
+      }
+      const jBtn = e.target.closest("[data-fc-ov-jump]");
+      if (jBtn) {
+        const target = Number(jBtn.dataset.fcOvJump);
+        if (target !== fcIdx) navigateFlashcard(target, target > fcIdx ? 1 : -1);
+        document.getElementById("fc-scene")?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+      }
     });
 
     // Add Custom Card
@@ -4434,7 +4700,7 @@ JS_CONTENT = r"""
         return;
       }
       if (activeView === "flashcard" && !isEditable && !document.querySelector(".modal-backdrop.open")) {
-        if (e.key === " " || e.code === "Space") { e.preventDefault(); cancelFcDragAnim(); fcCardEl?.classList.toggle("is-flipped"); }
+        if (e.key === " " || e.code === "Space") { e.preventDefault(); cancelFcNavAnim(); cancelFcDragAnim(); fcCardEl?.classList.toggle("is-flipped"); }
         else if (e.key === "ArrowLeft") { document.getElementById("fc-prev-btn")?.click(); }
         else if (e.key === "ArrowRight") { document.getElementById("fc-next-btn")?.click(); }
       }

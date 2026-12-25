@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.5（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.6（导论—第十七章）</title>
 <style>
 
 :root {
@@ -2877,6 +2877,229 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
 .fc-back-foot { margin-top: auto; padding-top: 8px; font-size: 11.5px; color: var(--text-3); text-align: right; }
 .fc-nav-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; max-width: 780px; margin: 0 auto; }
 
+/* Flashcard Deck Shift Micro-Lift & Mastery Overview Panel (v2.6.0) */
+.fc-scene::after {
+  transition: transform 0.28s cubic-bezier(0.22, 1.08, 0.36, 1), opacity 0.24s ease;
+}
+.fc-scene.is-deck-shift::after {
+  transform: translateY(-4px) scale(1.01) rotate(0deg);
+  opacity: 1;
+}
+.fc-mastery-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, var(--surface-soft) 0%, color-mix(in srgb, var(--accent-soft) 45%, var(--surface-solid)) 100%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.fc-ring-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.fc-ring-svg { width: 56px; height: 56px; transform: rotate(-90deg); }
+.fc-ring-bg { fill: none; stroke: var(--border); stroke-width: 5; }
+.fc-ring-fg {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 5.2;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fc-ring-pct {
+  position: absolute;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.fc-stats-col {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.fc-stat-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fc-stat-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fc-stat-pill.is-done {
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  color: var(--ok);
+}
+.fc-stat-pill.is-left {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 38%, transparent);
+  color: var(--warn);
+}
+.fc-prog-track {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--border);
+  overflow: hidden;
+}
+.fc-prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--ok), color-mix(in srgb, var(--ok) 72%, var(--accent)));
+  transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fc-heatmap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-height: 44px;
+  overflow-y: auto;
+  padding: 1px 0;
+}
+.fc-heat-cell {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  border: none;
+  padding: 0;
+  background: var(--border-strong);
+  opacity: 0.62;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease, background 0.16s ease;
+}
+.fc-heat-cell:hover { transform: scale(1.45); opacity: 1; }
+.fc-heat-cell.done { background: var(--ok); opacity: 0.92; }
+.fc-heat-cell.current {
+  background: var(--accent);
+  opacity: 1;
+  transform: scale(1.38);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.fc-mastery-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.fc-overview-drawer {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+.fc-overview-drawer[hidden] { display: none !important; }
+.fc-ov-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.fc-ov-search { flex: 1; min-width: 170px; padding: 5px 10px; font-size: 12.5px; }
+.fc-ov-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+.fc-ov-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface-solid);
+  min-width: 0;
+  transition: border-color 0.14s, background 0.14s;
+}
+.fc-ov-item.done {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok-soft) 28%, var(--surface-solid));
+}
+.fc-ov-item.current {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.fc-ov-jump {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fc-ov-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.fc-ov-title {
+  font-size: 12.3px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fc-ov-item.done .fc-ov-title { color: var(--text-2); }
+.fc-ov-toggle {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--text-2);
+  border-radius: 99px;
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.fc-ov-toggle:hover { border-color: var(--ok); color: var(--ok); }
+.fc-ov-toggle.is-done {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+@media (max-width: 900px) {
+  .fc-ov-list { grid-template-columns: 1fr; }
+  .fc-mastery-acts { width: 100%; justify-content: flex-end; }
+}
+
 /* ===== Selection Popover ===== */
 .sel-popover {
   position: fixed; z-index: 95; background: #1e2028; color: #f4f6fb;
@@ -3345,7 +3568,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.5</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.6</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -11107,7 +11330,29 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
             </select>
             <button class="btn-secondary" id="fc-shuffle-btn" type="button">🔀 打乱顺序</button>
           </div>
-          <div class="fc-scene">
+          <div class="fc-mastery-bar" id="fc-mastery-bar">
+            <div class="fc-ring-wrap" aria-hidden="true">
+              <svg class="fc-ring-svg" viewBox="0 0 56 56">
+                <circle class="fc-ring-bg" cx="28" cy="28" r="24"></circle>
+                <circle class="fc-ring-fg" id="fc-ring-fg" cx="28" cy="28" r="24" stroke-dasharray="150.8" stroke-dashoffset="150.8"></circle>
+              </svg>
+              <span class="fc-ring-pct" id="fc-ring-pct">0%</span>
+            </div>
+            <div class="fc-stats-col">
+              <div class="fc-stat-pills">
+                <span class="fc-stat-pill" id="fc-stat-total">本组 0 张</span>
+                <span class="fc-stat-pill is-done" id="fc-stat-done">✅ 已标熟 0</span>
+                <span class="fc-stat-pill is-left" id="fc-stat-left">⏳ 剩余 0</span>
+              </div>
+              <div class="fc-prog-track"><div class="fc-prog-fill" id="fc-prog-fill"></div></div>
+              <div class="fc-heatmap" id="fc-heatmap" aria-label="闪卡掌握分布（点击格子直达卡片）"></div>
+            </div>
+            <div class="fc-mastery-acts">
+              <button class="btn-secondary btn-sm" id="fc-next-undone-btn" type="button">▶ 下张未熟</button>
+              <button class="btn-secondary btn-sm" id="fc-overview-toggle-btn" type="button" aria-expanded="false">📊 卡片总览 ▼</button>
+            </div>
+          </div>
+          <div class="fc-scene" id="fc-scene">
             <div class="fc-card" id="fc-card" tabindex="0" role="button" aria-label="点击翻转闪卡">
               <div class="fc-face fc-face-front" id="fc-front"></div>
               <div class="fc-face fc-face-back" id="fc-back"></div>
@@ -11117,6 +11362,18 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
             <button class="btn-secondary" id="fc-prev-btn" type="button">← 上一张</button>
             <button class="btn-secondary" id="fc-master-btn" type="button">☑ 标为已掌握</button>
             <button class="btn-primary" id="fc-next-btn" type="button">下一张 →</button>
+          </div>
+          <div class="fc-overview-drawer" id="fc-overview-drawer" hidden>
+            <div class="fc-ov-head">
+              <div class="pill-group" id="fc-ov-filter">
+                <button class="pill active" type="button" data-fc-ov="all">全部</button>
+                <button class="pill" type="button" data-fc-ov="undone">⏳ 剩余未熟</button>
+                <button class="pill" type="button" data-fc-ov="done">✅ 已标熟</button>
+              </div>
+              <input class="search-input fc-ov-search" id="fc-ov-search" type="text" placeholder="搜索闪卡标题或章节...">
+              <span class="match-count" id="fc-ov-count">0 / 0</span>
+            </div>
+            <div class="fc-ov-list" id="fc-ov-list"></div>
           </div>
         </div>
       </section>
@@ -11189,7 +11446,8 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
       <div class="font-credits">
         动效灵感致谢：
         <a href="https://github.com/formkit/auto-animate" target="_blank" rel="noopener">formkit/auto-animate</a> ·
-        <a href="https://github.com/okikio/spring-easing" target="_blank" rel="noopener">okikio/spring-easing</a>
+        <a href="https://github.com/okikio/spring-easing" target="_blank" rel="noopener">okikio/spring-easing</a> ·
+        <a href="https://github.com/nolimits4web/swiper" target="_blank" rel="noopener">nolimits4web/swiper</a>（叠卡切换参考）
       </div>
     </div>
 
@@ -12838,6 +13096,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     renderHubPosTable();
     renderHubTimeline();
     if (quizSubView === "directory") renderQuizDirectory();
+    if (fcList.length) renderFlashcardOverview();
   }
 
   /* ===== Selection Popover (Card Reading Mode + Hub Positioning Table / Timeline Spotlight) ===== */
@@ -13928,10 +14187,74 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     renderQuizStage();
   }
 
-  /* ===== 3D Flip Flashcards Engine ===== */
+  /* ===== 3D Flip Flashcards Engine + Deck Nav Transitions & Mastery Overview (v2.6.0) ===== */
   let fcList = [];
   let fcIdx = 0;
   let fcDragAnim = null;
+  let fcNavAnim = null;
+  let fcNavToken = 0;
+  let fcOvFilter = "all";
+  let fcOvQuery = "";
+  const FC_RING_CIRC = 150.8;
+
+  function buildFcNavKeyframes(dir, wasFlipped, enhanced) {
+    if (!enhanced) {
+      return {
+        exitFrames: null,
+        enterFrames: [{ opacity: 0.45 }, { opacity: 1 }],
+        exitMs: 0,
+        enterMs: 140
+      };
+    }
+    const sign = dir >= 0 ? 1 : -1;
+    const flipTail = wasFlipped ? " rotateY(180deg)" : "";
+    const exitX = sign * -78;
+    const exitRot = sign * -4.5;
+    const enterX = sign * 62;
+    const enterRot = sign * 3;
+    // Keep translate3d/rotateZ BEFORE rotateY so screen-space throw direction is never inverted
+    return {
+      exitFrames: [
+        { transform: "translate3d(0px, 0px, 0px) rotateZ(0deg)" + flipTail + " scale(1)", opacity: 1 },
+        { transform: "translate3d(" + exitX + "px, 10px, -40px) rotateZ(" + exitRot + "deg)" + flipTail + " scale(0.93)", opacity: 0 }
+      ],
+      enterFrames: [
+        { transform: "translate3d(" + enterX + "px, 16px, -30px) rotateZ(" + enterRot + "deg) scale(0.94)", opacity: 0 },
+        { transform: "translate3d(0px, 0px, 0px) rotateZ(0deg) scale(1)", opacity: 1 }
+      ],
+      exitMs: 165,
+      enterMs: 300
+    };
+  }
+
+  function computeFlashcardStats(cards, doneMap) {
+    const arr = Array.isArray(cards) ? cards : [];
+    const total = arr.length;
+    let done = 0;
+    for (let i = 0; i < total; i++) {
+      const id = typeof arr[i] === "string" ? arr[i] : (arr[i] && arr[i].dataset ? arr[i].dataset.id : "");
+      if (id && doneMap && doneMap[id]) done++;
+    }
+    const left = Math.max(0, total - done);
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return { total, done, left, pct };
+  }
+
+  function cancelFcNavAnim() {
+    fcNavToken++;
+    if (fcNavAnim) {
+      const a = fcNavAnim;
+      fcNavAnim = null;
+      try { a.cancel(); } catch (e) {}
+    }
+    const cardEl = document.getElementById("fc-card");
+    if (cardEl) {
+      cardEl.classList.remove("is-settling");
+      cardEl.style.transform = "";
+      cardEl.style.opacity = "";
+    }
+    document.getElementById("fc-scene")?.classList.remove("is-deck-shift");
+  }
 
   function cancelFcDragAnim() {
     if (fcDragAnim) {
@@ -13947,6 +14270,138 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     }
   }
 
+  function navigateFlashcard(nextIdx, dir) {
+    if (!fcList.length) return;
+    const targetIdx = ((nextIdx % fcList.length) + fcList.length) % fcList.length;
+    const cardEl = document.getElementById("fc-card");
+    const sceneEl = document.getElementById("fc-scene");
+    if (!cardEl || typeof cardEl.animate !== "function") {
+      fcIdx = targetIdx;
+      renderFlashcard();
+      return;
+    }
+    cancelFcDragAnim();
+    cancelFcNavAnim();
+    const token = fcNavToken;
+    const wasFlipped = cardEl.classList.contains("is-flipped");
+    const enhanced = isEnhancedMotion();
+    const kf = buildFcNavKeyframes(dir, wasFlipped, enhanced);
+
+    const runEnter = () => {
+      if (token !== fcNavToken) return;
+      fcIdx = targetIdx;
+      cardEl.classList.add("is-settling");
+      renderFlashcard();
+      void cardEl.offsetWidth;
+      cardEl.classList.remove("is-settling");
+      if (sceneEl && enhanced) {
+        sceneEl.classList.add("is-deck-shift");
+        setTimeout(() => sceneEl.classList.remove("is-deck-shift"), 260);
+      }
+      const enterAnim = cardEl.animate(kf.enterFrames, {
+        duration: kf.enterMs,
+        easing: enhanced ? "cubic-bezier(0.22, 1.08, 0.36, 1)" : "cubic-bezier(0.22, 1, 0.36, 1)"
+      });
+      fcNavAnim = enterAnim;
+      const clean = () => {
+        if (fcNavAnim !== enterAnim) return;
+        fcNavAnim = null;
+        cardEl.style.transform = "";
+        cardEl.style.opacity = "";
+      };
+      enterAnim.onfinish = clean;
+      enterAnim.oncancel = clean;
+    };
+
+    if (enhanced && kf.exitFrames) {
+      cardEl.classList.add("is-settling");
+      const exitAnim = cardEl.animate(kf.exitFrames, {
+        duration: kf.exitMs,
+        easing: "cubic-bezier(0.4, 0, 1, 1)",
+        fill: "forwards"
+      });
+      fcNavAnim = exitAnim;
+      exitAnim.onfinish = () => {
+        if (fcNavAnim !== exitAnim || token !== fcNavToken) return;
+        fcNavAnim = null;
+        try { exitAnim.cancel(); } catch (e) {}
+        cardEl.style.transform = "";
+        cardEl.style.opacity = "";
+        runEnter();
+      };
+      exitAnim.oncancel = () => {
+        if (fcNavAnim === exitAnim) {
+          fcNavAnim = null;
+          cardEl.classList.remove("is-settling");
+          cardEl.style.transform = "";
+          cardEl.style.opacity = "";
+        }
+      };
+    } else {
+      runEnter();
+    }
+  }
+
+  function renderFlashcardOverview() {
+    const stats = computeFlashcardStats(fcList, state.done || {});
+    const ringFg = document.getElementById("fc-ring-fg");
+    const ringPct = document.getElementById("fc-ring-pct");
+    const stTotal = document.getElementById("fc-stat-total");
+    const stDone = document.getElementById("fc-stat-done");
+    const stLeft = document.getElementById("fc-stat-left");
+    const progFill = document.getElementById("fc-prog-fill");
+    const nextUndoneBtn = document.getElementById("fc-next-undone-btn");
+    if (ringFg) ringFg.style.strokeDashoffset = (FC_RING_CIRC * (1 - stats.pct / 100)).toFixed(2);
+    if (ringPct) ringPct.textContent = stats.pct + "%";
+    if (stTotal) stTotal.textContent = "本组 " + stats.total + " 张";
+    if (stDone) stDone.textContent = "✅ 已标熟 " + stats.done;
+    if (stLeft) stLeft.textContent = "⏳ 剩余 " + stats.left;
+    if (progFill) progFill.style.width = stats.pct + "%";
+    if (nextUndoneBtn) nextUndoneBtn.disabled = stats.left === 0;
+
+    const heat = document.getElementById("fc-heatmap");
+    if (heat) {
+      heat.innerHTML = fcList.map((c, idx) => {
+        const id = c.dataset.id;
+        const isDone = !!(state.done && state.done[id]);
+        const isCur = idx === fcIdx;
+        const title = (c.querySelector('[data-field="title"]')?.textContent || "").trim();
+        const cls = "fc-heat-cell" + (isDone ? " done" : "") + (isCur ? " current" : "");
+        return '<button type="button" class="' + cls + '" data-fc-jump="' + idx + '" title="#' + (idx + 1) + ' ' + escapeHtml(title) + (isDone ? '（已标熟）' : '（未熟）') + '" aria-label="跳到第 ' + (idx + 1) + ' 张"></button>';
+      }).join("");
+    }
+
+    const listEl = document.getElementById("fc-ov-list");
+    const cntEl = document.getElementById("fc-ov-count");
+    if (!listEl) return;
+    const qLower = fcOvQuery.trim().toLowerCase();
+    const items = [];
+    fcList.forEach((c, idx) => {
+      const id = c.dataset.id;
+      const isDone = !!(state.done && state.done[id]);
+      if (fcOvFilter === "undone" && isDone) return;
+      if (fcOvFilter === "done" && !isDone) return;
+      const chTitle = CH_NAMES[c.dataset.ch] || c.dataset.ch || "";
+      const title = (c.querySelector('[data-field="title"]')?.textContent || "").trim();
+      if (qLower && !(title + " " + chTitle).toLowerCase().includes(qLower)) return;
+      items.push({ idx, id, chTitle, title, isDone, isCur: idx === fcIdx });
+    });
+    if (cntEl) cntEl.textContent = items.length + " / " + fcList.length;
+    if (!items.length) {
+      listEl.innerHTML = '<div class="qdir-empty" style="grid-column:1/-1;padding:18px 10px;">' + (fcOvFilter === "undone" && stats.left === 0 ? "🎉 本组闪卡已全部标熟！" : "当前筛选下暂无闪卡。") + '</div>';
+      return;
+    }
+    listEl.innerHTML = items.map((it) =>
+      '<div class="fc-ov-item' + (it.isDone ? ' done' : '') + (it.isCur ? ' current' : '') + '">' +
+        '<button type="button" class="fc-ov-jump" data-fc-ov-jump="' + it.idx + '">' +
+          '<span class="fc-ov-meta"><span>#' + (it.idx + 1) + '</span><span>' + escapeHtml(it.chTitle) + '</span></span>' +
+          '<span class="fc-ov-title">' + escapeHtml(it.title) + '</span>' +
+        '</button>' +
+        '<button type="button" class="fc-ov-toggle' + (it.isDone ? ' is-done' : '') + '" data-fc-ov-master="' + escapeHtml(it.id) + '">' + (it.isDone ? '✓ 已熟' : '标熟') + '</button>' +
+      '</div>'
+    ).join("");
+  }
+
   function buildFlashcards(scope) {
     const all = Array.from(document.querySelectorAll(".card")).filter((c) => c.dataset.userHidden !== "1");
     if (scope === "all") fcList = all;
@@ -13954,6 +14409,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     else if (scope === "starred") fcList = all.filter((c) => !!state.starred[c.dataset.id]);
     else fcList = all.filter((c) => c.dataset.ch === scope);
     fcIdx = 0;
+    cancelFcNavAnim();
     renderFlashcard();
   }
 
@@ -13970,6 +14426,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       if (counter) counter.textContent = "0 / 0";
       front.innerHTML = '<p class="fc-q-title">当前筛选范围暂无闪卡</p><span class="fc-hint">请切换上方章节或范围</span>';
       back.innerHTML = "";
+      renderFlashcardOverview();
       return;
     }
     const c = fcList[fcIdx];
@@ -13980,7 +14437,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const sum = c.querySelector(".summary-text")?.innerHTML || "";
     const isDone = !!state.done[id];
     if (counter) counter.textContent = (fcIdx + 1) + " / " + fcList.length;
-    if (masterBtn) masterBtn.textContent = isDone ? "✅ 已掌握（点击取消）" : "☑ 标为已掌握";
+    if (masterBtn) masterBtn.textContent = isDone ? "✅ 已标熟（点击取消）" : "☑ 标为已标熟";
     front.innerHTML =
       '<span class="fc-corner">正面 · 考点提问</span>' +
       '<div class="fc-meta"><span>' + escapeHtml(chTitle) + '</span>' + (c.dataset.pages ? '<span class="tag tag-page">' + escapeHtml(c.dataset.pages) + '</span>' : '') + '</div>' +
@@ -13992,6 +14449,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       '<div class="fc-back-body">' + brief + '</div>' +
       (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
       '<div class="fc-back-foot">' + (isEnhancedMotion() ? '再次点击或按住左右滑动翻回正面' : '再次点击卡片翻回正面') + '</div>';
+    renderFlashcardOverview();
   }
 
   /* ===== Modals ===== */
@@ -15585,6 +16043,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       if (!isEnhancedMotion()) return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (e.target.closest("a, button, input")) return;
+      cancelFcNavAnim();
       cancelFcDragAnim();
       fcPointerDown = true;
       fcPointerId = e.pointerId;
@@ -15695,28 +16154,93 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     fcCardEl?.addEventListener("click", (e) => {
       if (e.target.closest("a, button")) return;
       if (fcSuppressClick) { fcSuppressClick = false; return; }
+      cancelFcNavAnim();
       cancelFcDragAnim();
       fcCardEl.classList.toggle("is-flipped");
     });
+    function toggleCardMasteryById(id) {
+      if (!id) return;
+      if (state.done[id]) delete state.done[id];
+      else state.done[id] = true;
+      const domCard = document.getElementById("card-" + id);
+      if (domCard) {
+        const chk = domCard.querySelector(".prog-chk");
+        if (chk) chk.checked = !!state.done[id];
+        domCard.classList.toggle("is-done", !!state.done[id]);
+      }
+      safeSaveState();
+      updateProgress();
+      const curCard = fcList[fcIdx];
+      const masterBtn = document.getElementById("fc-master-btn");
+      if (curCard && masterBtn && curCard.dataset.id === id) {
+        masterBtn.textContent = state.done[id] ? "✅ 已标熟（点击取消）" : "☑ 标为已标熟";
+      }
+      renderFlashcardOverview();
+    }
+
     document.getElementById("fc-prev-btn")?.addEventListener("click", () => {
       if (!fcList.length) return;
-      fcIdx = (fcIdx - 1 + fcList.length) % fcList.length;
-      renderFlashcard();
+      navigateFlashcard(fcIdx - 1, -1);
     });
     document.getElementById("fc-next-btn")?.addEventListener("click", () => {
       if (!fcList.length) return;
-      fcIdx = (fcIdx + 1) % fcList.length;
-      renderFlashcard();
+      navigateFlashcard(fcIdx + 1, 1);
     });
     document.getElementById("fc-master-btn")?.addEventListener("click", () => {
       const c = fcList[fcIdx];
       if (!c) return;
-      const id = c.dataset.id;
-      if (state.done[id]) delete state.done[id];
-      else state.done[id] = true;
-      safeSaveState();
-      applyStateToDOM();
-      renderFlashcard();
+      toggleCardMasteryById(c.dataset.id);
+    });
+    document.getElementById("fc-next-undone-btn")?.addEventListener("click", () => {
+      if (!fcList.length) return;
+      for (let step = 1; step <= fcList.length; step++) {
+        const idx = (fcIdx + step) % fcList.length;
+        if (!state.done[fcList[idx].dataset.id]) {
+          navigateFlashcard(idx, 1);
+          return;
+        }
+      }
+      showToast("🎉 本组闪卡已全部标熟！");
+    });
+    document.getElementById("fc-overview-toggle-btn")?.addEventListener("click", (e) => {
+      const drawer = document.getElementById("fc-overview-drawer");
+      if (!drawer) return;
+      const willShow = drawer.hidden;
+      e.currentTarget.setAttribute("aria-expanded", String(willShow));
+      e.currentTarget.textContent = willShow ? "📊 收起总览 ▲" : "📊 卡片总览 ▼";
+      animateHiddenToggle(drawer, willShow);
+      if (willShow) renderFlashcardOverview();
+    });
+    document.getElementById("fc-heatmap")?.addEventListener("click", (e) => {
+      const cell = e.target.closest("[data-fc-jump]");
+      if (!cell) return;
+      const target = Number(cell.dataset.fcJump);
+      if (target === fcIdx) return;
+      navigateFlashcard(target, target > fcIdx ? 1 : -1);
+    });
+    document.getElementById("fc-ov-filter")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-fc-ov]");
+      if (!btn) return;
+      fcOvFilter = btn.dataset.fcOv;
+      document.querySelectorAll("#fc-ov-filter [data-fc-ov]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderFlashcardOverview();
+    });
+    document.getElementById("fc-ov-search")?.addEventListener("input", (e) => {
+      fcOvQuery = e.target.value;
+      renderFlashcardOverview();
+    });
+    document.getElementById("fc-ov-list")?.addEventListener("click", (e) => {
+      const mBtn = e.target.closest("[data-fc-ov-master]");
+      if (mBtn) {
+        toggleCardMasteryById(mBtn.dataset.fcOvMaster);
+        return;
+      }
+      const jBtn = e.target.closest("[data-fc-ov-jump]");
+      if (jBtn) {
+        const target = Number(jBtn.dataset.fcOvJump);
+        if (target !== fcIdx) navigateFlashcard(target, target > fcIdx ? 1 : -1);
+        document.getElementById("fc-scene")?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+      }
     });
 
     // Add Custom Card
@@ -15906,7 +16430,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         return;
       }
       if (activeView === "flashcard" && !isEditable && !document.querySelector(".modal-backdrop.open")) {
-        if (e.key === " " || e.code === "Space") { e.preventDefault(); cancelFcDragAnim(); fcCardEl?.classList.toggle("is-flipped"); }
+        if (e.key === " " || e.code === "Space") { e.preventDefault(); cancelFcNavAnim(); cancelFcDragAnim(); fcCardEl?.classList.toggle("is-flipped"); }
         else if (e.key === "ArrowLeft") { document.getElementById("fc-prev-btn")?.click(); }
         else if (e.key === "ArrowRight") { document.getElementById("fc-next-btn")?.click(); }
       }
