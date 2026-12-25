@@ -170,7 +170,8 @@ description: Build or update single-file offline interactive HTML exam review we
   - 主搜索命中后隐藏 `#chapters-root`，显示 `#search-results-list`，按 `(b.score - a.score) || (a.origIdx - b.origIdx)` 移入真实卡片 DOM（在原位置插入 Comment 锚点并存入 `WeakMap`），并在 `.card-tags` 注入章节 + `直接匹配 / 模糊相关` 徽章；
   - 清空搜索、点击侧栏章节或**导出自包含 HTML（`cloneNode`）前**必须调用 `restoreSearchOrder()` 将卡片无损归位；
   - 闪卡总览 `#fc-ov-search` 与题库目录 `#qdir-search` 同步使用 `scoreTextMatch` 并降序重排（闪卡总览可附 `直接 / 相关` 微标）；
-  - **搜索关键词无损高亮**：主搜索（`applySearchHighlights`）、闪卡总览与题库目录（`highlightMatchHtml`）均将直接命中词包入 `mark.search-hl`（**带实线描边的天青蓝胶囊**，避开黄/绿/粉用户标注色），无直接命中时将中文跳字包入 `mark.search-hl.is-fuzzy`（**靛紫虚线框**）；必须在 `restoreSearchOrder`、`saveCardEdits`、`cleanRichHtml`、`pushUndoSnapshot`、编辑弹窗及导出 HTML 前调用 `stripSearchHighlights` 剥离临时标签，且用户荧光分组排除 `:not(.search-hl)`。
+  - **搜索关键词无损高亮**：主搜索（`applySearchHighlights`）、闪卡总览与题库目录（`highlightMatchHtml`）均将直接命中词包入 `mark.search-hl`（**带实线描边的天青蓝胶囊**，避开黄/绿/粉用户标注色），无直接命中时将中文跳字包入 `mark.search-hl.is-fuzzy`（**靛紫虚线框**）；必须在 `restoreSearchOrder`、`saveCardEdits`、`cleanRichHtml`、`pushUndoSnapshot`、编辑弹窗及导出 HTML 前调用 `stripSearchHighlights` 剥离临时标签，且用户荧光分组排除 `:not(.search-hl)`；
+  - **搜索前位置快照与最近搜索浮层**：进入搜索前快照 `scrollY` + 顶部可见卡片锚点（`capturePreSearchAnchor`），清空/关闭搜索或 `Esc` 后立即还原并经 `rAF` 二次校准 `content-visibility: auto` 高度差（主动点侧栏跳章/跳卡传 `{ restoreScroll: false }`）；展开搜索条或聚焦输入框时在 `<body>` 级弹出 `#search-recent-pop`（最多 8 条去重 MRU，`mousedown` `preventDefault()` 防失焦，支持回填/单条删/清空并持久化）。
 - **宽屏与状态反馈**：跨章节自动搜索、显示命中总数（细分直接匹配与模糊相关条数）与一键「清空搜索」；桌面宽屏与顶栏胶囊 `#tb-search-box` 双向联动；新建闪卡集 `buildFlashcards` 时按 `dataset.origIdx` 排序，避免受当前主搜索顺序影响。
 
 ### 2. 双向速背/原文、原地盲背、多行安全标注与开源字体
@@ -279,6 +280,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | **误触划词染色 / 编辑无法撤销** | 拖拽选中即染色易误染；直接覆盖文本无快照 | 坚持选区浮层触发 + `TreeWalker` 安全拆分文本节点；初始化保存纯净快照保障 `↺ 恢复原版` 与 `Ctrl+Z` |
 | **荧光高亮与波浪线互相覆盖/冲突** | 两者共用 `mark.u-hl` 替换分组、`splitTextOutOfAncestors` 丢弃中间非目标标签、`mark.hl-line` 含 `background: transparent !important`，以及点击已有标注粗暴覆盖 `className` | 将波浪线拆为正交 `span.u-wave.hl-line`（荧光分组排除 `.hl-line`）；`splitTextOutOfAncestors` 保留并重包非目标中间标签；点击已有标注统一走 `formatRangeByTextNodes` 并移除 `background: transparent !important` |
 | **平滑滚轮掉帧 (~30fps) / 首帧停顿 / 与 `scroll-behavior: smooth` 打架** | 每帧 `onScrollUpdate()` 读取 `scrollHeight`/`offsetHeight`/数十次 `getBoundingClientRect()` 触发布局抖动；`wheel` 内用 `performance.now()` 初始化导致首帧 `rAF now < wheelLastTime`；`scrollTo` 后回读 `scrollY` 量化取整；每帧被 CSS `scroll-behavior: smooth` 重启过渡 | 重型 `runScrollSpy()` 改 `100ms` 节流 + `120ms` 尾部校准与 `O(1)` 引用切换；浮点 `wheelCurY` + `wheelLastTime = 0` 首帧保护；滚轮期挂 `html.is-wheel-scrolling { scroll-behavior: auto !important; }`；仅在 `enhanced` 增强模式启用 |
+| **搜索胶囊下拉被裁剪 / 关闭搜索回不到原位置** | `#tb-search-box` 设了 `overflow: hidden` 会截断子级历史下拉；`content-visibility: auto` 在恢复 `scrollY` 时出现高度估算漂移 | `#search-recent-pop` 挂载在 `<body>` 用 `position: fixed` 定位；关闭搜索还原 `savedY` 后再在 `rAF` 里按锚点卡片 `top` 差值执行 `window.scrollBy` 校准 |
 | **Windows 下 Git 代理 TLS 报错 / SHA-256 不一致** | 代理下 HTTP/2 易触发 `TLS connect error`；CRLF 换行与线上 LF 哈希不同 | Git 加 `-c http.proxy=... -c http.version=HTTP/1.1`；比对本地与线上 SHA-256 前先将 `\r\n` 归一化为 `\n` |
 
 ---
