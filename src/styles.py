@@ -1236,6 +1236,46 @@ html[data-mode="dark"] mark.search-hl.is-fuzzy {
   background: color-mix(in srgb, var(--warn) 22%, transparent);
   color: var(--warn);
 }
+/* 2-State Read Mode Toggle Button (⚡ 速背 ↔ 📖 原文) (v2.9.2) */
+.read-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 82px;
+  justify-content: center;
+}
+html[data-motion="enhanced"] .read-mode-btn {
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.2s ease, box-shadow 0.22s ease;
+}
+.rm-icon { display: inline-block; line-height: 1; }
+.rm-label { display: inline-block; font-weight: 700; white-space: nowrap; }
+.ctrl-btn.read-mode-btn[data-read="brief"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ctrl-btn.read-mode-btn[data-read="brief"]:hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-solid));
+  border-color: var(--accent);
+  color: var(--accent-text);
+  filter: none;
+}
+.ctrl-btn.read-mode-btn[data-read="brief"] .rc-dot.active { background: var(--accent); }
+.ctrl-btn.read-mode-btn[data-read="full"] {
+  background: var(--choice-bg);
+  border-color: var(--choice);
+  color: var(--choice);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--choice) 14%, transparent);
+}
+.ctrl-btn.read-mode-btn[data-read="full"]:hover {
+  background: color-mix(in srgb, var(--choice) 20%, var(--surface-solid));
+  border-color: var(--choice);
+  color: var(--choice);
+  filter: none;
+}
+.ctrl-btn.read-mode-btn[data-read="full"] .rc-dot.active { background: var(--choice); }
+
 /* 3-State Recite Cycle Button (关闭 → 挖空 → 盲背) (v2.9.0) */
 .recite-cycle-btn {
   display: inline-flex;

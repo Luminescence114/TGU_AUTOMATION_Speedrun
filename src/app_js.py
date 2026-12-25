@@ -604,6 +604,8 @@ JS_CONTENT = r"""
   let currentReciteMode = "off";
   let reciteBtnAnim = null;
   let reciteTextAnim = null;
+  let readBtnAnim = null;
+  let readTextAnim = null;
   let syncGlobalMindmapBtn = () => {};
 
   function nextReciteMode(mode) {
@@ -777,10 +779,37 @@ JS_CONTENT = r"""
     const isFull = nextMode === "full";
     document.body.classList.toggle("mode-full", isFull);
     document.body.classList.toggle("mode-brief", !isFull);
-    const briefBtn = document.getElementById("mode-brief-btn");
-    const fullBtn = document.getElementById("mode-full-btn");
-    if (briefBtn) briefBtn.classList.toggle("active", !isFull);
-    if (fullBtn) fullBtn.classList.toggle("active", isFull);
+    const readBtn = document.getElementById("read-mode-btn");
+    const rmIcon = document.getElementById("rm-icon");
+    const rmLabel = document.getElementById("rm-label");
+    if (readBtn) {
+      readBtn.dataset.read = nextMode;
+      readBtn.setAttribute("aria-label", isFull ? "当前：原文模式（点击切换速背模式）" : "当前：速背模式（点击切换原文模式）");
+      readBtn.querySelectorAll(".rc-dot[data-rdot]").forEach((d) => d.classList.toggle("active", d.dataset.rdot === nextMode));
+    }
+    if (rmIcon) rmIcon.textContent = isFull ? "📖" : "⚡";
+    if (rmLabel) rmLabel.textContent = isFull ? "原文" : "速背";
+    if (isEnhancedMotion() && readBtn && typeof readBtn.animate === "function") {
+      if (readBtnAnim) { try { readBtnAnim.cancel(); } catch (e) {} }
+      readBtnAnim = readBtn.animate(
+        [
+          { transform: "scale(0.92)" },
+          { transform: "scale(1.06)" },
+          { transform: "scale(1)" }
+        ],
+        { duration: 280, easing: "cubic-bezier(0.22, 1.15, 0.36, 1)" }
+      );
+      if (rmLabel && typeof rmLabel.animate === "function") {
+        if (readTextAnim) { try { readTextAnim.cancel(); } catch (e) {} }
+        readTextAnim = rmLabel.animate(
+          [
+            { opacity: 0, transform: "translateY(5px)" },
+            { opacity: 1, transform: "translateY(0)" }
+          ],
+          { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+      }
+    }
     document.querySelectorAll(".card").forEach((card) => {
       card.classList.remove("force-open", "force-close");
       syncCardPeekBtn(card);
@@ -3704,9 +3733,10 @@ JS_CONTENT = r"""
     });
     document.querySelector(".sidebar-scroll")?.addEventListener("scroll", hideNavTooltip, { passive: true });
 
-    // Reading mode & study toolbar buttons (v2.9.0 merged 3-state recite + per-mode memory)
-    document.getElementById("mode-brief-btn")?.addEventListener("click", () => setGlobalReadingMode("brief"));
-    document.getElementById("mode-full-btn")?.addEventListener("click", () => setGlobalReadingMode("full"));
+    // Reading mode & study toolbar buttons (v2.9.2 merged 2-state read + 3-state recite + per-mode memory)
+    document.getElementById("read-mode-btn")?.addEventListener("click", () => {
+      setGlobalReadingMode(currentReadingMode === "full" ? "brief" : "full");
+    });
     document.getElementById("recite-mode-btn")?.addEventListener("click", () => {
       applyReciteMode(nextReciteMode(currentReciteMode), { animate: true, persist: true, toast: true });
     });

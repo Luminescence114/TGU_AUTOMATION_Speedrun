@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.9.1.
+"""Portable single-file builder for Xigai Review Guide v2.9.2.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.9.1（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.9.2（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -220,11 +220,14 @@ def build_html() -> str:
     </div>
 
     <div class="toolbar-right" role="toolbar" aria-label="快捷学习工具">
-      <div class="seg" role="group" aria-label="阅读模式">
-        <button class="seg-btn active" id="mode-brief-btn" type="button" title="仅显示速背要点（可单卡展开原文）">⚡ 速背</button>
-        <button class="seg-btn" id="mode-full-btn" type="button" title="默认展开全部原文（仍可单卡收起原文）">📖 原文</button>
-      </div>
-      <span class="tb-divider" aria-hidden="true"></span>
+      <button class="ctrl-btn read-mode-btn" id="read-mode-btn" type="button" data-read="brief" aria-label="当前：速背模式（点击切换原文模式）" title="点击切换阅读模式：⚡ 速背 ↔ 📖 原文（各自自动记忆导图/助记与挖空/盲背）">
+        <span class="rm-icon" id="rm-icon" aria-hidden="true">⚡</span>
+        <span class="rm-label" id="rm-label">速背</span>
+        <span class="rc-dots" aria-hidden="true">
+          <i class="rc-dot active" data-rdot="brief"></i>
+          <i class="rc-dot" data-rdot="full"></i>
+        </span>
+      </button>
       <button class="ctrl-btn recite-cycle-btn" id="recite-mode-btn" type="button" data-recite="off" aria-label="背诵遮罩：关闭（点击切换挖空/盲背）" title="点击循环切换背诵遮罩：关闭 → 挖空 → 盲背（速背模式自动记忆）">
         <span class="rc-icon" id="rc-icon" aria-hidden="true">👀</span>
         <span class="rc-label" id="rc-label">背诵：关</span>
@@ -361,7 +364,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.9.1</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.9.2</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>

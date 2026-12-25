@@ -4,6 +4,12 @@
 
 ---
 
+## [v2.9.2] - 2026-12-25
+### 合并「速背 / 原文」为双态单按钮切换
+- 将 `#mode-brief-btn` 与 `#mode-full-btn` 合并为 `#read-mode-btn`（`⚡ 速背 ↔ 📖 原文`），配备两点胶囊指示器、高对比深浅主题悬浮色与增强模式 WAAPI 弹性缩放/文字滑入过渡，顶栏第二行更加紧凑统一。
+
+---
+
 ## [v2.9.1] - 2026-12-25
 ### 悬浮对比度修复、顶栏分组与搜索点击卡片定位退出
 - **修复悬浮白字不可见**：为 `.recite-cycle-btn`（`off/mask/blind`）与 `.tb-star-btn.active` 编写高权重 `:hover` 规则，避免被 `.ctrl-btn.active:hover { color: #fff }` 覆盖。
