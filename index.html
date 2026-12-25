@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.7.2（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.8.0（导论—第十七章）</title>
 <style>
 
 :root {
@@ -256,6 +256,13 @@ html.ambient-off .ambient-orb { display: none; }
 /* ===== Base Reset ===== */
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: var(--bg); }
+html.is-wheel-scrolling { scroll-behavior: auto !important; }
+#fullscreen-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+body.is-fullscreen .content { max-width: 1120px; }
 body {
   margin: 0;
   position: relative;
@@ -1089,6 +1096,26 @@ html[data-motion="enhanced"] .nav-exp-btn {
 }
 .filter-label { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-left: 2px; }
 .pill-group { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+.pill-cnt {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pill[data-attr="starred"].active {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.pill[data-attr="starred"].active .pill-cnt {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--warn);
+}
 .pill {
   display: inline-flex;
   align-items: center;
@@ -3656,6 +3683,10 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
           <div class="clk-date" id="clk-date">--月--日</div>
         </div>
         <button class="icon-btn" id="theme-mode-btn" type="button" title="切换到深色主题" aria-label="日夜主题切换">🌙</button>
+        <button class="icon-btn" id="fullscreen-btn" type="button" title="进入全屏模式" aria-label="切换全屏模式" aria-pressed="false">
+          <svg class="fs-icon-enter" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+          <svg class="fs-icon-exit" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" hidden><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+        </button>
         <button class="icon-btn" id="settings-btn" type="button" title="主题、字体与显示设置" aria-label="打开设置">⚙️</button>
         <button class="icon-btn topbar-toggle-btn" id="topbar-collapse-btn" type="button" title="展开/收起学习工具栏" aria-label="折叠工具栏">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
@@ -3802,6 +3833,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
               <button class="pill" data-source-filter="handwritten" type="button">✍️ 手写版</button>
             </div>
             <div class="pill-group" id="attr-pills">
+              <button class="pill" data-attr="starred" type="button" title="只显示已收藏的考点卡片">⭐ 收藏夹 <span class="pill-cnt" id="starred-filter-cnt">0</span></button>
               <button class="pill" data-attr="note" type="button" title="只看教材划线/笔记重点">★ 笔记</button>
               <button class="pill" data-attr="mine" type="button" title="只看我标注、挖空、收藏或批注的卡片">🖍️ 标记</button>
             </div>
@@ -3813,7 +3845,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.7.2</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.8.0</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -11388,7 +11420,7 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
         </div>
 
         <div class="empty-state" id="empty-state">
-          <p style="margin:0 0 10px;">没有找到符合当前筛选或搜索条件的考点卡片。</p>
+          <p id="empty-state-msg" style="margin:0 0 10px;">没有找到符合当前筛选或搜索条件的考点卡片。</p>
           <button class="btn-secondary" id="empty-reset-btn" type="button">清空全部筛选与搜索</button>
         </div>
       </section>
@@ -11725,6 +11757,13 @@ html[data-motion="enhanced"] .fc-card { cursor: grab; }
           <option value="enhanced">✨ 增强灵动（推荐）</option>
           <option value="default">⚡ 默认简约（快速响应）</option>
         </select>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">丝滑鼠标滚轮优化</div>
+          <div class="setting-desc">消除滚轮一格格跳动，短尾阻尼跟手不拖沓（不影响触控板与弹窗内滚）</div>
+        </div>
+        <label class="switch"><input id="smooth-wheel-toggle" type="checkbox" checked><span class="switch-slider"></span></label>
       </div>
       <div class="font-credits">
         动效灵感致谢：
@@ -12072,6 +12111,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     compactTopbar: false,
     heroCollapsed: false,
     motionMode: "enhanced",
+    smoothWheel: true,
     hubPosRows: null,
     timelineItems: null,
     timelineLayout: "auto",
@@ -13165,6 +13205,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   /* ===== Filters, Progress & DOM Sync ===== */
   const selectedTypes = new Set();
   let selectedSource = "all";
+  let filterStarred = false;
   let filterNote = false;
   let filterMine = false;
 
@@ -13187,6 +13228,9 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     if (tEl) tEl.textContent = done + " / " + total;
     if (bEl) bEl.style.width = pct + "%";
     if (pEl) pEl.textContent = pct + "%";
+    const starredCnt = cards.filter((c) => state.starred && state.starred[c.dataset.id]).length;
+    const sfCntEl = document.getElementById("starred-filter-cnt");
+    if (sfCntEl) sfCntEl.textContent = String(starredCnt);
 
     document.querySelectorAll("[data-ch-cnt]").forEach((cntEl) => {
       const chId = cntEl.dataset.chCnt;
@@ -13282,6 +13326,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         if (selectedTypes.size > 0 && !selectedTypes.has(card.dataset.type)) ok = false;
         const src = card.dataset.source || "textbook";
         if (ok && selectedSource !== "all" && src !== selectedSource) ok = false;
+        if (ok && filterStarred && !(state.starred && state.starred[card.dataset.id])) ok = false;
         if (ok && filterNote && card.dataset.note !== "1") ok = false;
         if (ok && filterMine && !cardHasMyMarks(card)) ok = false;
         if (!ok) {
@@ -13332,6 +13377,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
           if (selectedTypes.size > 0 && !selectedTypes.has(card.dataset.type)) ok = false;
           const src = card.dataset.source || "textbook";
           if (ok && selectedSource !== "all" && src !== selectedSource) ok = false;
+          if (ok && filterStarred && !(state.starred && state.starred[card.dataset.id])) ok = false;
           if (ok && filterNote && card.dataset.note !== "1") ok = false;
           if (ok && filterMine && !cardHasMyMarks(card)) ok = false;
           card.style.display = ok ? "" : "none";
@@ -13363,12 +13409,19 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       }
     }
     const emptyEl = document.getElementById("empty-state");
+    const emptyMsg = document.getElementById("empty-state-msg");
+    if (emptyMsg) {
+      emptyMsg.textContent = (shown === 0 && filterStarred && !q && selectedTypes.size === 0 && selectedSource === "all" && !filterNote && !filterMine)
+        ? "收藏夹暂无考点卡片，点击任意卡片左上角的 ☆ 即可收入收藏夹。"
+        : "没有找到符合当前筛选或搜索条件的考点卡片。";
+    }
     if (emptyEl) emptyEl.classList.toggle("show", shown === 0);
   }
 
   function clearAllFilters() {
     selectedTypes.clear();
     selectedSource = "all";
+    filterStarred = false;
     filterNote = false;
     filterMine = false;
     const si = document.getElementById("search-input");
@@ -13382,7 +13435,9 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     applyFilters();
   }
 
+  let stopSmoothWheel = () => {};
   function jumpToCard(cid) {
+    stopSmoothWheel();
     if (activeView !== "study") switchView("study");
     const card = document.getElementById("card-" + cid);
     if (!card) return;
@@ -13461,6 +13516,8 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     applySidebarWidth(state.sidebarWidth || 268);
     applyHeroCollapsed(!!state.heroCollapsed);
     applyMotionMode(state.motionMode || "enhanced");
+    const swChk = document.getElementById("smooth-wheel-toggle");
+    if (swChk) swChk.checked = state.smoothWheel !== false;
 
     // Restore any reparented search cards before mutating custom cards
     restoreSearchOrder();
@@ -15067,6 +15124,52 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       safeSaveState();
       showToast(e.target.value === "enhanced" ? "已开启 ✨ 增强灵动动效" : "已切换 ⚡ 默认简约动效");
     });
+    document.getElementById("smooth-wheel-toggle")?.addEventListener("change", (e) => {
+      state.smoothWheel = !!e.target.checked;
+      if (!state.smoothWheel) stopSmoothWheel();
+      safeSaveState();
+      showToast(state.smoothWheel ? "已开启丝滑鼠标滚轮优化" : "已恢复浏览器原生滚轮");
+    });
+
+    // Fullscreen Mode Toggle (v2.8.0)
+    const fsBtn = document.getElementById("fullscreen-btn");
+    function getFullscreenElement() {
+      return document.fullscreenElement || document.webkitFullscreenElement || null;
+    }
+    function syncFullscreenUI() {
+      const isFs = !!getFullscreenElement();
+      document.body.classList.toggle("is-fullscreen", isFs);
+      if (fsBtn) {
+        fsBtn.classList.toggle("active", isFs);
+        fsBtn.setAttribute("aria-pressed", isFs ? "true" : "false");
+        fsBtn.title = isFs ? "退出全屏模式 (Esc)" : "进入全屏模式";
+        fsBtn.querySelector(".fs-icon-enter")?.toggleAttribute("hidden", isFs);
+        fsBtn.querySelector(".fs-icon-exit")?.toggleAttribute("hidden", !isFs);
+      }
+      requestAnimationFrame(updateNavPillInk);
+    }
+    function toggleFullscreen() {
+      const rootEl = document.documentElement;
+      const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (!req) { showToast("当前浏览器不支持全屏模式"); return; }
+      try {
+        const res = getFullscreenElement() ? (exit ? exit.call(document) : null) : req.call(rootEl);
+        if (res && typeof res.catch === "function") {
+          res.catch(() => showToast("未能切换全屏模式（请确认未受浏览器限制）"));
+        }
+      } catch (err) {
+        showToast("未能切换全屏模式");
+      }
+    }
+    if (fsBtn) {
+      const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+      if (!canFs) fsBtn.hidden = true;
+      else fsBtn.addEventListener("click", toggleFullscreen);
+    }
+    document.addEventListener("fullscreenchange", syncFullscreenUI);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenUI);
+    syncFullscreenUI();
     document.getElementById("builtin-cloze-toggle")?.addEventListener("change", (e) => {
       applyBuiltinCloze(e.target.checked);
       safeSaveState();
@@ -15211,6 +15314,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     // Sidebar Nav click + Hover Full-Title Tooltip (Issue #6)
     sidebar?.querySelectorAll(".nav-link").forEach((a) => {
       a.addEventListener("click", () => {
+        if (typeof stopSmoothWheel === "function") stopSmoothWheel();
         if (activeView !== "study") switchView("study");
         if ((document.getElementById("search-input")?.value || "").trim()) setSearchQuery("");
         if (a.getAttribute("href") === "#memory-hub" && hubEl && hubEl.classList.contains("collapsed")) {
@@ -15442,6 +15546,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     document.getElementById("attr-pills")?.addEventListener("click", (e) => {
       const btn = e.target.closest(".pill[data-attr]");
       if (!btn) return;
+      if (btn.dataset.attr === "starred") { filterStarred = !filterStarred; btn.classList.toggle("active", filterStarred); }
       if (btn.dataset.attr === "note") { filterNote = !filterNote; btn.classList.toggle("active", filterNote); }
       if (btn.dataset.attr === "mine") { filterMine = !filterMine; btn.classList.toggle("active", filterMine); }
       applyFilters();
@@ -15974,7 +16079,8 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         actEl.textContent = state.starred[id] ? "★" : "☆";
         actEl.classList.toggle("starred", !!state.starred[id]);
         safeSaveState();
-        if (filterMine) applyFilters();
+        updateProgress();
+        if (filterMine || filterStarred) applyFilters();
       } else if (act === "edit") {
         openStructuredEditModal(card);
       } else if (act === "memo") {
@@ -16876,6 +16982,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       if (Array.isArray(parsed.expandedNavChapters)) state.expandedNavChapters = parsed.expandedNavChapters;
       if (typeof parsed.heroCollapsed === "boolean") state.heroCollapsed = parsed.heroCollapsed;
       if (["enhanced", "default"].includes(parsed.motionMode)) state.motionMode = parsed.motionMode;
+      if (typeof parsed.smoothWheel === "boolean") state.smoothWheel = parsed.smoothWheel;
       if (Array.isArray(parsed.hubPosRows)) state.hubPosRows = parsed.hubPosRows;
       if (Array.isArray(parsed.timelineItems)) state.timelineItems = parsed.timelineItems;
       if (["auto", "horizontal", "vertical"].includes(parsed.timelineLayout)) state.timelineLayout = parsed.timelineLayout;
@@ -17143,11 +17250,98 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         }
       }
     }
+    // Snappy Smooth Mouse-Wheel Scrolling (v2.8.0) — discrete wheel only, spares touchpads & inner scrollables
+    function isDiscreteMouseWheel(deltaY, deltaX, deltaMode) {
+      if (deltaMode !== 0) return true;
+      return Math.abs(deltaY) >= 36 && Math.abs(deltaX) < 1;
+    }
+    function normalizeWheelDelta(deltaY, deltaMode, viewportH) {
+      let px = deltaY;
+      if (deltaMode === 1) px = deltaY * 36;
+      else if (deltaMode === 2) px = deltaY * Math.round((viewportH || 800) * 0.85);
+      return Math.max(-320, Math.min(320, px));
+    }
+    function computeSmoothWheelStep(curY, targetY, dtMs) {
+      const diff = targetY - curY;
+      if (Math.abs(diff) < 0.6) return { nextY: targetY, done: true };
+      const dt = Math.max(1, Math.min(32, dtMs || 16.67));
+      const alpha = 1 - Math.exp(-dt / 46);
+      return { nextY: curY + diff * alpha, done: false };
+    }
+    function findScrollableAncestor(startEl, deltaY) {
+      let el = startEl && startEl.nodeType === 1 ? startEl : (startEl ? startEl.parentElement : null);
+      while (el && el !== document.body && el !== document.documentElement) {
+        const cs = window.getComputedStyle(el);
+        const oy = cs ? cs.overflowY : "";
+        if ((oy === "auto" || oy === "scroll" || oy === "overlay") && el.scrollHeight > el.clientHeight + 2) {
+          const canUp = deltaY < 0 && el.scrollTop > 1;
+          const canDown = deltaY > 0 && (el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+          if (canUp || canDown) return el;
+        }
+        el = el.parentElement;
+      }
+      return null;
+    }
+    let wheelRaf = 0;
+    let wheelTargetY = 0;
+    let wheelLastTime = 0;
+    let wheelLastAppliedY = 0;
+    stopSmoothWheel = function() {
+      if (wheelRaf) { cancelAnimationFrame(wheelRaf); wheelRaf = 0; }
+      wheelLastTime = 0;
+      document.documentElement.classList.remove("is-wheel-scrolling");
+    };
+    function tickSmoothWheel(now) {
+      const actualY = window.scrollY || document.documentElement.scrollTop || 0;
+      if (wheelLastTime && Math.abs(actualY - wheelLastAppliedY) > 6) {
+        stopSmoothWheel();
+        return;
+      }
+      const dt = wheelLastTime ? (now - wheelLastTime) : 16.67;
+      wheelLastTime = now;
+      const step = computeSmoothWheelStep(actualY, wheelTargetY, dt);
+      window.scrollTo(0, step.nextY);
+      wheelLastAppliedY = window.scrollY || document.documentElement.scrollTop || step.nextY;
+      if (step.done) stopSmoothWheel();
+      else wheelRaf = requestAnimationFrame(tickSmoothWheel);
+    }
+    window.addEventListener("wheel", (e) => {
+      if (state.smoothWheel === false || e.defaultPrevented) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (document.querySelector(".modal-backdrop.open")) return;
+      if (!isDiscreteMouseWheel(e.deltaY, e.deltaX, e.deltaMode)) return;
+      if (findScrollableAncestor(e.target, e.deltaY)) return;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (maxScroll <= 0) return;
+      const curY = window.scrollY || document.documentElement.scrollTop || 0;
+      const delta = normalizeWheelDelta(e.deltaY, e.deltaMode, window.innerHeight);
+      if (delta === 0) return;
+      const baseTarget = wheelRaf ? wheelTargetY : curY;
+      const nextTarget = Math.max(Math.max(0, curY - 640), Math.min(Math.min(maxScroll, curY + 640), baseTarget + delta));
+      if (Math.abs(nextTarget - curY) < 0.5 && !wheelRaf) return;
+      e.preventDefault();
+      wheelTargetY = nextTarget;
+      document.documentElement.classList.add("is-wheel-scrolling");
+      if (!wheelRaf) {
+        wheelLastTime = performance.now();
+        wheelLastAppliedY = curY;
+        wheelRaf = requestAnimationFrame(tickSmoothWheel);
+      }
+    }, { passive: false });
+    window.addEventListener("mousedown", stopSmoothWheel, { passive: true });
+    window.addEventListener("touchstart", stopSmoothWheel, { passive: true });
+    window.addEventListener("keydown", (e) => {
+      if ([" ", "Spacebar", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        stopSmoothWheel();
+      }
+    }, { passive: true });
+
     window.addEventListener("scroll", () => {
       if (!scrollTick) { scrollTick = true; requestAnimationFrame(onScrollUpdate); }
     }, { passive: true });
     onScrollUpdate();
     bttBtn?.addEventListener("click", () => {
+      stopSmoothWheel();
       const startY = window.scrollY || document.documentElement.scrollTop || 0;
       if (startY <= 0) return;
       const htmlEl = document.documentElement;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.7.2.
+"""Portable single-file builder for Xigai Review Guide v2.8.0.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -168,7 +168,7 @@ def build_html() -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.7.2（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.8.0（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -208,6 +208,10 @@ def build_html() -> str:
           <div class="clk-date" id="clk-date">--月--日</div>
         </div>
         <button class="icon-btn" id="theme-mode-btn" type="button" title="切换到深色主题" aria-label="日夜主题切换">🌙</button>
+        <button class="icon-btn" id="fullscreen-btn" type="button" title="进入全屏模式" aria-label="切换全屏模式" aria-pressed="false">
+          <svg class="fs-icon-enter" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+          <svg class="fs-icon-exit" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" hidden><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+        </button>
         <button class="icon-btn" id="settings-btn" type="button" title="主题、字体与显示设置" aria-label="打开设置">⚙️</button>
         <button class="icon-btn topbar-toggle-btn" id="topbar-collapse-btn" type="button" title="展开/收起学习工具栏" aria-label="折叠工具栏">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
@@ -336,6 +340,7 @@ def build_html() -> str:
               <button class="pill" data-source-filter="handwritten" type="button">✍️ 手写版</button>
             </div>
             <div class="pill-group" id="attr-pills">
+              <button class="pill" data-attr="starred" type="button" title="只显示已收藏的考点卡片">⭐ 收藏夹 <span class="pill-cnt" id="starred-filter-cnt">0</span></button>
               <button class="pill" data-attr="note" type="button" title="只看教材划线/笔记重点">★ 笔记</button>
               <button class="pill" data-attr="mine" type="button" title="只看我标注、挖空、收藏或批注的卡片">🖍️ 标记</button>
             </div>
@@ -347,7 +352,7 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习新思想概论》交互式总复习 · v2.7.2</h2>
+              <h2>《习新思想概论》交互式总复习 · v2.8.0</h2>
               <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
@@ -507,7 +512,7 @@ def build_html() -> str:
         </div>
 
         <div class="empty-state" id="empty-state">
-          <p style="margin:0 0 10px;">没有找到符合当前筛选或搜索条件的考点卡片。</p>
+          <p id="empty-state-msg" style="margin:0 0 10px;">没有找到符合当前筛选或搜索条件的考点卡片。</p>
           <button class="btn-secondary" id="empty-reset-btn" type="button">清空全部筛选与搜索</button>
         </div>
       </section>
@@ -750,6 +755,13 @@ def build_html() -> str:
           <option value="enhanced">✨ 增强灵动（推荐）</option>
           <option value="default">⚡ 默认简约（快速响应）</option>
         </select>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">丝滑鼠标滚轮优化</div>
+          <div class="setting-desc">消除滚轮一格格跳动，短尾阻尼跟手不拖沓（不影响触控板与弹窗内滚）</div>
+        </div>
+        <label class="switch"><input id="smooth-wheel-toggle" type="checkbox" checked><span class="switch-slider"></span></label>
       </div>
       <div class="font-credits">
         动效灵感致谢：

@@ -252,6 +252,13 @@ html.ambient-off .ambient-orb { display: none; }
 /* ===== Base Reset ===== */
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: var(--bg); }
+html.is-wheel-scrolling { scroll-behavior: auto !important; }
+#fullscreen-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+body.is-fullscreen .content { max-width: 1120px; }
 body {
   margin: 0;
   position: relative;
@@ -1085,6 +1092,26 @@ html[data-motion="enhanced"] .nav-exp-btn {
 }
 .filter-label { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-left: 2px; }
 .pill-group { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+.pill-cnt {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pill[data-attr="starred"].active {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.pill[data-attr="starred"].active .pill-cnt {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--warn);
+}
 .pill {
   display: inline-flex;
   align-items: center;
