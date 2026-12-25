@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="crimson" data-mode="light" style="--font-scale: 1; --sidebar-w: 268px;">
+<html lang="zh-CN" data-theme="crimson" data-mode="light" data-motion="enhanced" style="--font-scale: 1; --sidebar-w: 268px;">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.3（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.4（导论—第十七章）</title>
 <style>
 
 :root {
@@ -338,6 +338,7 @@ body.is-resizing, body.is-resizing * {
   text-overflow: ellipsis;
 }
 .nav-pills {
+  position: relative;
   grid-area: nav;
   justify-self: center;
   display: flex;
@@ -349,7 +350,26 @@ body.is-resizing, body.is-resizing * {
   border: 1px solid var(--border);
   min-width: 0;
 }
+.nav-pill-ink {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 7px;
+  background: var(--surface-solid);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transform: translateX(0);
+  width: 0;
+  transition: transform 0.34s cubic-bezier(0.22, 1.08, 0.36, 1), width 0.30s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+html[data-motion="enhanced"] .nav-pill-ink.ready { opacity: 1; }
+html[data-motion="default"] .nav-pill-ink { display: none; }
 .nav-tab {
+  position: relative;
+  z-index: 1;
   border: none;
   background: transparent;
   color: var(--text-2);
@@ -360,13 +380,17 @@ body.is-resizing, body.is-resizing * {
   border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+  transition: background 0.15s, color 0.18s, box-shadow 0.15s;
 }
 .nav-tab:hover { color: var(--text); }
 .nav-tab.active {
   background: var(--surface-solid);
   color: var(--accent-text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+html[data-motion="enhanced"] .nav-pills.has-ink .nav-tab.active {
+  background: transparent;
+  box-shadow: none;
 }
 .topbar-row-right {
   grid-area: right;
@@ -545,7 +569,7 @@ body.is-resizing, body.is-resizing * {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-/* ===== Main Shell & Resizable Sidebar ===== */
+/* ===== Main Shell & Resizable Transparent-Edge Sidebar (v2.4.0) ===== */
 .shell {
   position: relative;
   display: grid;
@@ -554,29 +578,71 @@ body.is-resizing, body.is-resizing * {
   max-width: 1520px;
   margin: 0 auto;
 }
-body.sidebar-collapsed .shell { grid-template-columns: minmax(0, 1fr); }
-body.sidebar-collapsed .sidebar { display: none; }
+html[data-motion="enhanced"] .shell {
+  transition: grid-template-columns 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.is-resizing .shell,
+body.is-resizing .sidebar {
+  transition: none !important;
+}
+body.sidebar-collapsed .shell,
+body.sidebar-auto-hidden .shell { grid-template-columns: 0px minmax(0, 1fr); }
+body.sidebar-collapsed .sidebar,
+body.sidebar-auto-hidden .sidebar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-18px);
+  overflow: hidden;
+  border-right-color: transparent;
+}
+html[data-motion="default"] body.sidebar-collapsed .sidebar,
+html[data-motion="default"] body.sidebar-auto-hidden .sidebar {
+  display: none;
+}
 
 .sidebar {
   position: sticky;
   top: var(--topbar-h);
   height: calc(100vh - var(--topbar-h));
-  background: var(--surface);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--surface) 42%, transparent) 12px,
+    color-mix(in srgb, var(--surface) 88%, transparent) 28px,
+    var(--surface) calc(100% - 10px),
+    color-mix(in srgb, var(--surface) 80%, transparent) 100%
+  );
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border-right: 1px solid var(--border);
+  border-right: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
   display: flex;
   flex-direction: column;
   z-index: 25;
+  min-width: 0;
+}
+.sidebar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -30px;
+  width: 30px;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--surface) 22%, transparent) 100%);
+  pointer-events: none;
+}
+html[data-motion="enhanced"] .sidebar {
+  transition: opacity 0.24s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease;
 }
 .sidebar-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 14px 12px 26px;
+  padding: 14px 12px 28px 18px;
   display: flex;
   flex-direction: column;
   gap: 11px;
   scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
 }
 .sidebar-resizer {
   position: absolute;
@@ -610,23 +676,56 @@ body.is-resizing .sidebar-resizer::after {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 0 4px 8px;
+  padding: 0 2px 8px;
   border-bottom: 1px solid var(--border);
+  min-width: 0;
 }
-.sidebar-head-title { font-size: 13px; font-weight: 800; color: var(--text); }
-.sidebar-head-sub { font-size: 11px; color: var(--muted); }
+.sidebar-head-main { min-width: 0; flex: 1; }
+.sidebar-head-title { font-size: 13px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-head-sub { font-size: 10.8px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidebar-head-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .sidebar-mini-btn {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text-2);
   border-radius: 6px;
-  padding: 2px 7px;
-  font-size: 11.5px;
+  padding: 2px 6.5px;
+  font-size: 11px;
   cursor: pointer;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 .sidebar-mini-btn:hover { color: var(--accent-text); border-color: var(--accent); }
+
+/* Live current-location pill inside sidebar */
+.sidebar-loc-pill {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface-solid));
+  color: var(--accent-text);
+  font-family: inherit;
+  font-size: 11.4px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.sidebar-loc-pill[hidden] { display: none !important; }
+.sidebar-loc-pill:hover { border-color: var(--accent); background: var(--accent-soft); }
+.sidebar-loc-pill .loc-pin { flex-shrink: 0; font-size: 11px; }
+.sidebar-loc-pill .loc-txt {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* Progress Card */
 .prog-card {
@@ -680,6 +779,9 @@ body.is-resizing .sidebar-resizer::after {
 }
 .nav-exp-btn:hover { background: var(--surface-2); color: var(--accent-text); }
 .nav-exp-btn.open { transform: rotate(90deg); color: var(--accent-text); }
+html[data-motion="enhanced"] .nav-exp-btn {
+  transition: transform 0.28s cubic-bezier(0.22, 1.18, 0.36, 1), background 0.14s, color 0.14s;
+}
 .nav-link {
   display: flex;
   align-items: center;
@@ -941,6 +1043,10 @@ body.is-resizing .sidebar-resizer::after {
   transition: border-color 0.15s, background 0.15s;
 }
 .hero-toggle-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.hero.is-collapsed { padding: 10px 16px; }
+.hero.is-collapsed .hero-head { align-items: center; }
+.hero.is-collapsed h2 { margin: 0; font-size: 15.5px; }
+.hero.is-collapsed .hero-sub,
 .hero.is-collapsed .hero-body { display: none; }
 .hero-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
 .h-badge {
@@ -1220,6 +1326,82 @@ html[data-mode="dark"] .demo-hl-sweep {
   font-weight: 700;
   color: var(--text);
 }
+/* Hero micro-demos 5 & 6 (v2.4.0) */
+.guide-demo-quiz {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.demo-pill-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s, background 0.15s, color 0.15s;
+}
+.demo-pill-btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+.demo-pill-btn.is-fav {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.demo-pill-btn.is-wrong {
+  background: var(--err-soft);
+  border-color: var(--err);
+  color: var(--err);
+}
+.demo-quiz-tip { font-size: 11px; color: var(--muted); }
+.guide-demo-tl { display: flex; flex-direction: column; gap: 6px; }
+.demo-tl-rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px;
+}
+.demo-tl-line {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 50%;
+  height: 2.5px;
+  transform: translateY(-50%);
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--choice), var(--accent), var(--short));
+  opacity: 0.58;
+  pointer-events: none;
+}
+.demo-tl-dot {
+  position: relative;
+  z-index: 1;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-solid);
+  color: var(--text-2);
+  border-radius: 99px;
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1.15, 0.36, 1), background 0.15s, color 0.15s, border-color 0.15s;
+}
+.demo-tl-dot.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  transform: scale(1.08);
+}
+.demo-tl-caption {
+  font-size: 11.4px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
 
 /* Memory Hub */
 .hub {
@@ -1277,6 +1459,13 @@ html[data-mode="dark"] .demo-hl-sweep {
 .mnem-code { font-weight: 700; color: var(--accent-text); font-size: calc(13.5px * var(--font-scale)); letter-spacing: 0.04em; }
 .mnem-ans { display: none; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-strong); color: var(--text); font-size: calc(12.3px * var(--font-scale)); line-height: 1.6; }
 .mnem-card.open .mnem-ans { display: block; }
+html[data-motion="enhanced"] .mnem-card.open .mnem-ans {
+  animation: mnemReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes mnemReveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 /* ===== Hub Positioning Table Controls & Mask Mode (v2.3.0) ===== */
 .hub-tool-bar {
   display: flex;
@@ -2283,6 +2472,40 @@ body.show-summaries .summary-drawer,
   border-left-color: var(--err);
   background: color-mix(in srgb, var(--err-soft) 32%, var(--surface-soft));
 }
+.qdir-item.is-fav:not(.is-wrong) {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn-soft) 32%, var(--surface-soft));
+}
+.qdir-pill-cnt {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 99px;
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.qdir-pill-cnt.is-fav { background: var(--warn-soft); color: var(--warn); }
+.qdir-pill-cnt.is-wrong { background: var(--err-soft); color: var(--err); }
+.pill.active .qdir-pill-cnt { background: rgba(255, 255, 255, 0.24); color: inherit; }
+.qdir-fav-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
+  color: var(--text-2);
+  border-radius: 99px;
+  padding: 2px 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.qdir-fav-btn:hover { border-color: var(--warn); color: var(--warn); }
+.qdir-fav-btn.is-fav {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
 .qdir-item-head {
   display: flex;
   align-items: center;
@@ -2369,10 +2592,17 @@ body.show-summaries .summary-drawer,
   min-height: 310px;
   transform-style: preserve-3d;
   transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
-  cursor: pointer;
+  cursor: grab;
   border-radius: 16px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.fc-card:hover:not(.is-flipped) { transform: translateY(-2px) rotateX(1.5deg); }
+.fc-card.is-dragging {
+  transition: none !important;
+  cursor: grabbing;
+}
+.fc-card:hover:not(.is-flipped):not(.is-dragging) { transform: translateY(-2px) rotateX(1.5deg); }
 .fc-card.is-flipped { transform: rotateY(180deg); }
 .fc-face {
   grid-area: 1 / 1;
@@ -2388,6 +2618,21 @@ body.show-summaries .summary-drawer,
   flex-direction: column;
   justify-content: center;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.40);
+  overflow: hidden;
+}
+.fc-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, calc(var(--fc-sheen, 0) * 0.28)) 50%,
+    transparent 80%
+  );
+  opacity: var(--fc-sheen, 0);
+  transition: opacity 0.12s ease;
 }
 .fc-face::before {
   content: "";
@@ -2629,21 +2874,32 @@ body.show-summaries .summary-drawer,
   .toolbar-right > * { flex-shrink: 0; }
   .tb-desktop-only { display: none !important; }
 
-  .shell { grid-template-columns: minmax(0, 1fr); }
+  .shell { grid-template-columns: minmax(0, 1fr) !important; }
   .sidebar {
     position: fixed;
     top: 0;
     left: 0;
     height: 100dvh;
     width: min(84vw, 310px);
-    transform: translateX(-104%);
-    transition: transform 0.22s ease;
+    transform: translateX(-104%) !important;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
     z-index: 85;
     background: var(--surface-solid);
     backdrop-filter: none;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    overflow: visible !important;
+    border-right: 1px solid var(--border) !important;
   }
-  body.sidebar-collapsed .sidebar { display: flex; }
-  .sidebar.open { transform: translateX(0); }
+  .sidebar::before { display: none; }
+  .sidebar-scroll {
+    padding: 14px 12px 26px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  body.sidebar-collapsed .sidebar,
+  body.sidebar-auto-hidden .sidebar { display: flex; }
+  .sidebar.open { transform: translateX(0) !important; }
   .sidebar-overlay.open { display: block; }
   .sidebar-resizer, .nav-tooltip { display: none !important; }
   .fc-face { padding: 26px 18px 18px; max-height: 62dvh; overflow-y: auto; }
@@ -2712,7 +2968,8 @@ body.show-summaries .summary-drawer,
         </div>
       </div>
 
-      <nav class="nav-pills" role="tablist" aria-label="主功能切换">
+      <nav class="nav-pills" id="nav-pills" role="tablist" aria-label="主功能切换">
+        <span class="nav-pill-ink" id="nav-pill-ink" aria-hidden="true"></span>
         <button class="nav-tab active" type="button" data-view="study">📚 考点复习</button>
         <button class="nav-tab" type="button" data-view="quiz">📝 章节刷题</button>
         <button class="nav-tab" type="button" data-view="flashcard">🃏 3D 闪卡</button>
@@ -2769,9 +3026,9 @@ body.show-summaries .summary-drawer,
   <aside class="sidebar" id="sidebar" aria-label="全书章节导航">
     <div class="sidebar-scroll">
       <div class="sidebar-head-row">
-        <div>
+        <div class="sidebar-head-main">
           <div class="sidebar-head-title">全书整体结构图</div>
-          <div class="sidebar-head-sub">拖动调宽 · 点 ▸ 看本章题目</div>
+          <div class="sidebar-head-sub">拖右缘调宽 · 点 ▸ 看题目</div>
         </div>
         <div class="sidebar-head-actions">
           <button class="sidebar-mini-btn" id="sidebar-expand-cards-btn" type="button" title="一键展开或收起各章具体题目目录">展开题目</button>
@@ -2801,6 +3058,10 @@ body.show-summaries .summary-drawer,
 
       <nav class="nav-section" aria-label="章节快速跳转">
         <div class="nav-group-title">快速跳转</div>
+        <button type="button" class="sidebar-loc-pill" id="sidebar-loc-pill" hidden title="点击定位到当前浏览题目">
+          <span class="loc-pin" aria-hidden="true">📍</span>
+          <span class="loc-txt" id="sidebar-loc-txt">导论</span>
+        </button>
         <ul class="nav-list">
           <li class="nav-hub-item"><a class="nav-link" href="#memory-hub" data-full-title="考前速查总舱 · 定位表 / 口诀 / 时间轴 / 笔记索引" title="考前速查总舱 · 定位表 / 口诀 / 时间轴 / 笔记索引"><span class="nav-num">总舱</span><span class="nav-title">定位表·口诀·时间轴</span></a></li>
 <li class="nav-ch-item" data-nav-ch="ch0"><div class="nav-ch-row"><button type="button" class="nav-exp-btn" data-nav-exp="ch0" aria-expanded="false" aria-label="展开或收起本章题目列表" title="展开本章具体题目">▸</button><a class="nav-link active" href="#ch0" data-ch="ch0" data-full-title="导论 · 习近平新时代中国特色社会主义思想概论" title="导论 · 习近平新时代中国特色社会主义思想概论（0/6）"><span class="nav-num">导论</span><span class="nav-title">习近平新时代中国特色社会主义思想概论</span><span class="nav-cnt" data-ch-cnt="ch0">0/6</span></a></div><ul class="nav-sub-list" data-nav-sub="ch0" hidden></ul></li>
@@ -2870,17 +3131,17 @@ body.show-summaries .summary-drawer,
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.3</h2>
-              <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
+              <h2>《习新思想概论》交互式总复习 · v2.4</h2>
+              <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / 443 道去重客观题 + 4 套自测卷（含 7 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
           </div>
           <div class="hero-body" id="hero-body">
             <div class="hero-badges">
-              <span class="h-badge">↔️ 侧栏调宽 &amp; 展开具体题目</span>
-              <span class="h-badge">📋 题库总览 &amp; 手动错题本</span>
-              <span class="h-badge">📅 总舱自定义挖空 &amp; 交互时间轴</span>
-              <span class="h-badge">Aa 开源中文字体 &amp; 8 套主题</span>
+              <span class="h-badge">📍 侧栏实时题号跟随 &amp; 柔边融合</span>
+              <span class="h-badge">⭐ 题库总览、收藏夹 &amp; 错题本</span>
+              <span class="h-badge">🃏 3D 闪卡支持按住左右滑动翻面</span>
+              <span class="h-badge">✨ 可选增强灵动动效 &amp; 开源字体</span>
             </div>
             <div class="guide-grid" aria-label="交互式操作指南与动画演示">
               <div class="guide-card">
@@ -2913,9 +3174,9 @@ body.show-summaries .summary-drawer,
               <div class="guide-card">
                 <div class="guide-card-head">
                   <span class="guide-step">3</span>
-                  <strong>左侧目录树 &amp; 拖拽调宽</strong>
+                  <strong>目录跟随、展开题目 &amp; 调宽</strong>
                 </div>
-                <p class="guide-desc">点章节前的 <code>▸</code> 展开本章具体题目清单；电脑端拖动侧栏右缘可自由调宽，双击复原。</p>
+                <p class="guide-desc">滚动正文时目录自动跟随高亮并显示当前所在题目；点 <code>▸</code> 展开本章题目，拖右缘调宽。</p>
                 <div class="guide-demo guide-demo-sb" aria-hidden="true">
                   <div class="demo-sb-panel">
                     <div class="demo-sb-ch"><span class="demo-sb-caret">▸</span><span>导论 · 概论</span></div>
@@ -2935,14 +3196,14 @@ body.show-summaries .summary-drawer,
               <div class="guide-card">
                 <div class="guide-card-head">
                   <span class="guide-step">4</span>
-                  <strong>3D 闪卡 &amp; 常用快捷键</strong>
+                  <strong>3D 闪卡拖拽翻面 &amp; 快捷键</strong>
                 </div>
-                <p class="guide-desc">直接点击卡片即可翻转，内容自动撑开高度；顶栏「备份」可导出带修改的离线单文件。</p>
+                <p class="guide-desc">直接点击或按住卡片左右滑动即可 3D 翻面；顶栏「备份」可导出带修改的离线单文件。</p>
                 <div class="guide-demo guide-demo-fc-row">
                   <button type="button" class="demo-mini-fc" id="demo-mini-fc" aria-label="点击体验 3D 闪卡翻转">
                     <span class="demo-fc-inner">
-                      <span class="demo-fc-face demo-fc-front">正 · 点我翻转</span>
-                      <span class="demo-fc-face demo-fc-back">背 · 随时再翻</span>
+                      <span class="demo-fc-face demo-fc-front">正 · 点击翻转</span>
+                      <span class="demo-fc-face demo-fc-back">背 · 左右可滑</span>
                     </span>
                   </button>
                   <div class="guide-kbd-list">
@@ -2951,6 +3212,34 @@ body.show-summaries .summary-drawer,
                     <span><kbd>Ctrl+Z</kbd> 撤回</span>
                     <span><kbd>Esc</kbd> 关闭弹窗</span>
                   </div>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">5</span>
+                  <strong>题库总览、收藏夹 &amp; 错题本</strong>
+                </div>
+                <p class="guide-desc">切到「章节刷题 → 题库与错题本」可检索全部 443 题，手动把重点题加入收藏夹或错题本专刷。</p>
+                <div class="guide-demo guide-demo-quiz" id="demo-quiz-box">
+                  <button type="button" class="demo-pill-btn is-fav" data-demo-toggle="fav">★ 已收藏示例</button>
+                  <button type="button" class="demo-pill-btn" data-demo-toggle="wrong">＋ 加入错题本</button>
+                  <span class="demo-quiz-tip" id="demo-quiz-tip">点按钮试试标记状态</span>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">6</span>
+                  <strong>总舱时间轴 &amp; 灵动动效设置</strong>
+                </div>
+                <p class="guide-desc">总舱防混表支持自定义挖空，时间轴支持横/竖切换；在 <code>⚙️ 设置</code> 可切「增强灵动 / 默认简约」动效。</p>
+                <div class="guide-demo guide-demo-tl" id="demo-tl-box">
+                  <div class="demo-tl-rail">
+                    <span class="demo-tl-line" aria-hidden="true"></span>
+                    <button type="button" class="demo-tl-dot active" data-demo-tl="2012.11：首次提出“中国梦”">2012</button>
+                    <button type="button" class="demo-tl-dot" data-demo-tl="2021.7.1：全面建成小康社会">2021</button>
+                    <button type="button" class="demo-tl-dot" data-demo-tl="2035：基本实现社会主义现代化">2035</button>
+                  </div>
+                  <div class="demo-tl-caption" id="demo-tl-caption">2012.11：首次提出“中国梦”</div>
                 </div>
               </div>
             </div>
@@ -10398,10 +10687,11 @@ body.show-summaries .summary-drawer,
           <div id="quiz-practice-pane">
             <div class="quiz-controls">
               <select class="quiz-select" id="quiz-ch-select" aria-label="选择测试范围">
-                <optgroup label="随机抽测与错题本">
+                <optgroup label="随机抽测、收藏夹与错题本">
 <option value="random10">🎲 全书随机抽测（10题）</option>
 <option value="random20">🎲 全书随机抽测（20题）</option>
 <option value="random30">🎲 全书随机抽测（30题）</option>
+<option value="fav">⭐ 收藏夹专刷</option>
 <option value="wrong">❌ 错题本重刷</option>
 </optgroup>
 <optgroup label="2023期末自测卷（含客观题 + 简答核对）">
@@ -10466,7 +10756,8 @@ body.show-summaries .summary-drawer,
               <div class="qdir-row">
                 <div class="pill-group" id="qdir-mode-pills">
                   <button class="pill active" type="button" data-qdir-mode="all">📚 全部题目</button>
-                  <button class="pill" type="button" data-qdir-mode="wrong">❌ 仅看错题本</button>
+                  <button class="pill" type="button" data-qdir-mode="fav">⭐ 仅看收藏夹 <span class="qdir-pill-cnt is-fav" id="qdir-fav-badge">0</span></button>
+                  <button class="pill" type="button" data-qdir-mode="wrong">❌ 仅看错题本 <span class="qdir-pill-cnt is-wrong" id="qdir-wrong-pill-badge">0</span></button>
                 </div>
                 <select class="quiz-select qdir-sel" id="qdir-scope-select" aria-label="按章节或自测卷筛选">
                   <option value="all">全部章节与自测卷</option>
@@ -10500,6 +10791,8 @@ body.show-summaries .summary-drawer,
               <div class="qdir-row">
                 <input class="search-input qdir-search" id="qdir-search" type="text" placeholder="搜索题干关键词、来源或选项...">
                 <span class="match-count" id="qdir-count">0 题</span>
+                <button class="btn-secondary btn-sm" id="qdir-start-fav-btn" type="button">⭐ 去刷收藏夹</button>
+                <button class="btn-danger btn-sm" id="qdir-clear-fav-btn" type="button">清空收藏夹</button>
                 <button class="btn-primary btn-sm" id="qdir-start-wrong-btn" type="button">🚀 去刷错题本</button>
                 <button class="btn-danger btn-sm" id="qdir-clear-wrong-btn" type="button">清空错题本</button>
               </div>
@@ -10610,6 +10903,21 @@ body.show-summaries .summary-drawer,
           <div class="setting-desc">双层流动光影氛围，关闭后回到纯色背景更省电</div>
         </div>
         <label class="switch"><input id="ambient-toggle" type="checkbox" checked><span class="switch-slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">界面展开与切换动效</div>
+          <div class="setting-desc">参考 GitHub 开源思路（Auto-Animate / Spring-Easing），增强版为弹性平滑过渡</div>
+        </div>
+        <select class="setting-select" id="motion-mode-select" aria-label="选择动画模式">
+          <option value="enhanced">✨ 增强灵动（推荐）</option>
+          <option value="default">⚡ 默认简约（快速响应）</option>
+        </select>
+      </div>
+      <div class="font-credits">
+        动效灵感致谢：
+        <a href="https://github.com/formkit/auto-animate" target="_blank" rel="noopener">formkit/auto-animate</a> ·
+        <a href="https://github.com/okikio/spring-easing" target="_blank" rel="noopener">okikio/spring-easing</a>
       </div>
     </div>
 
@@ -10950,11 +11258,13 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     expandedNavChapters: [],
     compactTopbar: false,
     heroCollapsed: false,
+    motionMode: "enhanced",
     hubPosRows: null,
     timelineItems: null,
     timelineLayout: "auto",
     quizScores: {},
-    wrongQs: []
+    wrongQs: [],
+    favQs: []
   };
 
   let state = Object.assign({}, DEFAULT_STATE);
@@ -10984,10 +11294,12 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       state.customCards = Array.isArray(state.customCards) ? state.customCards : [];
       state.quizScores = state.quizScores || {};
       state.wrongQs = Array.isArray(state.wrongQs) ? state.wrongQs : [];
+      state.favQs = Array.isArray(state.favQs) ? state.favQs : [];
       state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
       if (!Array.isArray(state.hubPosRows)) state.hubPosRows = null;
       if (!Array.isArray(state.timelineItems)) state.timelineItems = null;
       if (!["auto", "horizontal", "vertical"].includes(state.timelineLayout)) state.timelineLayout = "auto";
+      if (!["enhanced", "default"].includes(state.motionMode)) state.motionMode = "enhanced";
       state.heroCollapsed = !!state.heroCollapsed;
       if (typeof state.onlineFonts !== "boolean") state.onlineFonts = true;
     }
@@ -11229,16 +11541,211 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     if (dEl) dEl.textContent = (d.getMonth() + 1) + "月" + d.getDate() + "日 · " + WEEKDAYS[d.getDay()];
   }
 
+  /* ===== Open-Source Inspired Motion Engine (Auto-Animate / Spring-Easing WAAPI) ===== */
+  const activeFlipAnims = new WeakMap();
+  const activeViewAnims = new WeakMap();
+  const VIEW_ORDER = ["study", "quiz", "flashcard"];
+
+  function isEnhancedMotion() {
+    return state.motionMode !== "default";
+  }
+
+  function applyMotionMode(mode) {
+    const m = mode === "default" ? "default" : "enhanced";
+    state.motionMode = m;
+    document.documentElement.setAttribute("data-motion", m);
+    const sel = document.getElementById("motion-mode-select");
+    if (sel) sel.value = m;
+    updateNavPillInk();
+  }
+
+  function cancelActiveFlip(el) {
+    const rec = activeFlipAnims.get(el);
+    if (!rec) return;
+    activeFlipAnims.delete(el);
+    try { rec.anim.cancel(); } catch (e) {}
+    rec.cleanup();
+  }
+
+  function animateContainerToggle(container, mutateFn) {
+    if (!container) return;
+    if (!isEnhancedMotion() || typeof container.animate !== "function") {
+      mutateFn();
+      return;
+    }
+    cancelActiveFlip(container);
+    const startH = container.getBoundingClientRect().height;
+    mutateFn();
+    const endH = container.getBoundingClientRect().height;
+    if (Math.abs(endH - startH) < 2) return;
+    const prevOverflow = container.style.overflow;
+    const prevHeight = container.style.height;
+    const cleanup = () => {
+      container.style.overflow = prevOverflow;
+      container.style.height = prevHeight;
+    };
+    container.style.overflow = "hidden";
+    container.style.height = startH + "px";
+    const expanding = endH > startH;
+    const anim = container.animate(
+      [{ height: startH + "px" }, { height: endH + "px" }],
+      {
+        duration: expanding ? 340 : 250,
+        easing: expanding
+          ? "cubic-bezier(0.18, 0.96, 0.32, 1.03)"
+          : "cubic-bezier(0.4, 0, 0.2, 1)"
+      }
+    );
+    const rec = { anim, cleanup };
+    activeFlipAnims.set(container, rec);
+    const done = () => {
+      if (activeFlipAnims.get(container) === rec) {
+        activeFlipAnims.delete(container);
+        cleanup();
+      }
+    };
+    anim.onfinish = done;
+    anim.oncancel = done;
+  }
+
+  function animateHiddenToggle(el, willShow) {
+    if (!el) return;
+    if (!isEnhancedMotion() || typeof el.animate !== "function") {
+      el.hidden = !willShow;
+      return;
+    }
+    cancelActiveFlip(el);
+    const cleanup = () => {
+      el.style.overflow = "";
+      el.style.height = "";
+      el.style.opacity = "";
+      el.style.transform = "";
+    };
+    if (willShow) {
+      el.hidden = false;
+      const endH = el.scrollHeight;
+      if (!endH) return;
+      el.style.overflow = "hidden";
+      const anim = el.animate(
+        [
+          { height: "0px", opacity: 0, transform: "translateY(-4px)" },
+          { height: endH + "px", opacity: 1, transform: "translateY(0px)" }
+        ],
+        { duration: 260, easing: "cubic-bezier(0.18, 0.96, 0.32, 1.03)" }
+      );
+      const rec = { anim, cleanup };
+      activeFlipAnims.set(el, rec);
+      const done = () => {
+        if (activeFlipAnims.get(el) === rec) {
+          activeFlipAnims.delete(el);
+          cleanup();
+        }
+      };
+      anim.onfinish = done;
+      anim.oncancel = done;
+    } else {
+      if (el.hidden) return;
+      const startH = el.getBoundingClientRect().height;
+      el.style.overflow = "hidden";
+      const anim = el.animate(
+        [
+          { height: startH + "px", opacity: 1, transform: "translateY(0px)" },
+          { height: "0px", opacity: 0, transform: "translateY(-4px)" }
+        ],
+        { duration: 200, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }
+      );
+      const rec = { anim, cleanup };
+      activeFlipAnims.set(el, rec);
+      anim.onfinish = () => {
+        if (activeFlipAnims.get(el) === rec) {
+          activeFlipAnims.delete(el);
+          el.hidden = true;
+          cleanup();
+        }
+      };
+      anim.oncancel = () => {
+        if (activeFlipAnims.get(el) === rec) {
+          activeFlipAnims.delete(el);
+          cleanup();
+        }
+      };
+    }
+  }
+
+  function updateNavPillInk() {
+    const wrap = document.getElementById("nav-pills");
+    const ink = document.getElementById("nav-pill-ink");
+    if (!wrap || !ink) return;
+    if (!isEnhancedMotion()) {
+      wrap.classList.remove("has-ink");
+      ink.classList.remove("ready");
+      return;
+    }
+    const activeTab = wrap.querySelector(".nav-tab.active");
+    if (!activeTab) return;
+    const w = activeTab.offsetWidth;
+    if (!w) return;
+    wrap.classList.add("has-ink");
+    ink.style.width = w + "px";
+    ink.style.transform = "translateX(" + activeTab.offsetLeft + "px)";
+    ink.classList.add("ready");
+  }
+
+  function computeDragFlipOutcome(dx, vx, width, isFlipped) {
+    const baseDeg = isFlipped ? 180 : 0;
+    const span = Math.max(180, (width || 400) * 0.65);
+    const rawDelta = (dx / span) * 180;
+    const deltaDeg = Math.max(-195, Math.min(195, rawDelta));
+    const shouldFlip = Math.abs(deltaDeg) >= 58 || (Math.abs(vx) > 0.35 && Math.abs(dx) > 24);
+    const dir = dx >= 0 ? 1 : -1;
+    const curDeg = baseDeg + deltaDeg;
+    const targetDeg = shouldFlip ? baseDeg + dir * 180 : baseDeg;
+    return { baseDeg, deltaDeg, curDeg, targetDeg, shouldFlip };
+  }
+
+  function computeSidebarAutoHidden(view) {
+    return view !== "study";
+  }
+
   /* ===== View Tab Switcher (Study / Quiz / Flashcards) ===== */
   let activeView = "study";
   function switchView(view) {
+    const prevIdx = VIEW_ORDER.indexOf(activeView);
+    const nextIdx = VIEW_ORDER.indexOf(view);
+    const changed = view !== activeView;
     activeView = view;
+
     document.querySelectorAll(".nav-tab[data-view]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === view);
     });
+    updateNavPillInk();
+
+    const targetPane = document.getElementById("view-" + view);
     document.querySelectorAll(".view-pane").forEach((pane) => {
-      pane.classList.toggle("active", pane.id === "view-" + view);
+      pane.classList.toggle("active", pane === targetPane);
     });
+    if (changed && targetPane && isEnhancedMotion() && typeof targetPane.animate === "function") {
+      const oldAnim = activeViewAnims.get(targetPane);
+      if (oldAnim) { try { oldAnim.cancel(); } catch (e) {} }
+      const slideX = nextIdx >= prevIdx ? 18 : -18;
+      const anim = targetPane.animate(
+        [
+          { opacity: 0, transform: "translateX(" + slideX + "px) translateY(4px)" },
+          { opacity: 1, transform: "translateX(0px) translateY(0px)" }
+        ],
+        { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+      activeViewAnims.set(targetPane, anim);
+    }
+
+    // Auto-hide sidebar on Quiz / Flashcard views, restore exact prior state on Study
+    const autoHide = computeSidebarAutoHidden(view);
+    document.body.classList.toggle("sidebar-auto-hidden", autoHide);
+    if (autoHide) {
+      document.getElementById("sidebar")?.classList.remove("open");
+      document.getElementById("sidebar-overlay")?.classList.remove("open");
+    }
+
     const tb = document.getElementById("topbar");
     if (tb) {
       tb.classList.toggle("view-non-study", view !== "study");
@@ -11981,6 +12488,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     applyMaskUserHl(!!state.maskUserHl);
     applySidebarWidth(state.sidebarWidth || 268);
     applyHeroCollapsed(!!state.heroCollapsed);
+    applyMotionMode(state.motionMode || "enhanced");
 
     // Mount custom cards
     document.querySelectorAll('.card[data-custom="1"]').forEach((c) => c.remove());
@@ -12038,6 +12546,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     renderSidebarCardTrees();
     updateProgress();
     updateWrongBadge();
+    updateFavBadge();
     syncQuizBadges();
     applyFilters();
     renderHubPosTable();
@@ -12577,8 +13086,31 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const n = (state.wrongQs || []).length;
     const badge = document.getElementById("qdir-wrong-badge");
     if (badge) badge.textContent = String(n);
+    const pillBadge = document.getElementById("qdir-wrong-pill-badge");
+    if (pillBadge) pillBadge.textContent = String(n);
     const startBtn = document.getElementById("qdir-start-wrong-btn");
     if (startBtn) startBtn.disabled = n === 0;
+  }
+
+  function updateFavBadge() {
+    const n = (state.favQs || []).length;
+    const pillBadge = document.getElementById("qdir-fav-badge");
+    if (pillBadge) pillBadge.textContent = String(n);
+    const startBtn = document.getElementById("qdir-start-fav-btn");
+    if (startBtn) startBtn.disabled = n === 0;
+  }
+
+  function toggleFavQuestion(qid, silent) {
+    if (!qid) return false;
+    state.favQs = Array.isArray(state.favQs) ? state.favQs : [];
+    const idx = state.favQs.indexOf(qid);
+    let added = false;
+    if (idx >= 0) state.favQs.splice(idx, 1);
+    else { state.favQs.push(qid); added = true; }
+    safeSaveState();
+    updateFavBadge();
+    if (!silent) showToast(added ? "⭐ 已收藏本题" : "已取消收藏");
+    return added;
   }
 
   function toggleWrongQuestion(qid, silent) {
@@ -12636,10 +13168,12 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const cntEl = document.getElementById("qdir-count");
     if (!listEl) return;
     const wrongSet = new Set(state.wrongQs || []);
+    const favSet = new Set(state.favQs || []);
     const qLower = qdirQuery.trim().toLowerCase();
     const all = getAllQuestionsFlat();
     const filtered = all.filter((q) => {
       if (qdirMode === "wrong" && !wrongSet.has(q.id)) return false;
+      if (qdirMode === "fav" && !favSet.has(q.id)) return false;
       if (qdirScope === "mock_all" && !q.mockId) return false;
       if (qdirScope !== "all" && qdirScope !== "mock_all" && q.chId !== qdirScope) return false;
       if (qdirType !== "all" && getQuestionKind(q) !== qdirType) return false;
@@ -12651,8 +13185,12 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     });
     if (cntEl) cntEl.textContent = filtered.length + " / " + all.length + " 题";
     updateWrongBadge();
+    updateFavBadge();
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="qdir-empty">' + (qdirMode === "wrong" ? "错题本暂无符合筛选的题目，可以在「全部题目」或刷题界面手动添加。" : "没有找到匹配的题目，请调整筛选条件。") + '</div>';
+      const emptyMsg = qdirMode === "fav"
+        ? "收藏夹暂无符合筛选的题目，点击任意题目的「☆ 收藏」即可收入收藏夹。"
+        : (qdirMode === "wrong" ? "错题本暂无符合筛选的题目，可以在「全部题目」或刷题界面手动添加。" : "没有找到匹配的题目，请调整筛选条件。");
+      listEl.innerHTML = '<div class="qdir-empty">' + emptyMsg + '</div>';
       return;
     }
     const letters = ["A", "B", "C", "D", "E", "F"];
@@ -12661,12 +13199,13 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       const kindLabel = kind === "tf" ? "判断" : kind === "multi" ? "多选" : "单选";
       const scopeLabel = q.mockId ? (MOCK_EXAMS[q.mockId]?.title || "自测卷") : (CH_NAMES[q.chId] || q.chId || "");
       const inWrong = wrongSet.has(q.id);
+      const inFav = favSet.has(q.id);
       const optsHtml = (q.opts || []).map((o, oi) => {
         const isOk = (q.ans || []).includes(oi);
         const keyTxt = kind === "tf" ? (oi === 0 ? "✓" : "✕") : (letters[oi] + ".");
         return '<div class="qdir-opt-row' + (isOk ? ' is-correct' : '') + '">' + keyTxt + ' ' + escapeHtml(o) + (isOk ? ' ✓' : '') + '</div>';
       }).join("");
-      return '<div class="qdir-item' + (inWrong ? ' is-wrong' : '') + '" data-qdir-id="' + escapeHtml(q.id) + '">' +
+      return '<div class="qdir-item' + (inWrong ? ' is-wrong' : '') + (inFav ? ' is-fav' : '') + '" data-qdir-id="' + escapeHtml(q.id) + '">' +
         '<div class="qdir-item-head">' +
           '<div class="qdir-badges">' +
             '<span class="qdir-idx">#' + (idx + 1) + '</span>' +
@@ -12675,6 +13214,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
             (scopeLabel ? '<span class="q-src-badge">' + escapeHtml(scopeLabel) + '</span>' : '') +
           '</div>' +
           '<div class="qdir-item-acts">' +
+            '<button type="button" class="qdir-fav-btn' + (inFav ? ' is-fav' : '') + '" data-qdir-fav="' + escapeHtml(q.id) + '">' + (inFav ? '★ 已收藏' : '☆ 收藏') + '</button>' +
             '<button type="button" class="qdir-wrong-btn' + (inWrong ? ' in-wrong' : '') + '" data-qdir-wrong="' + escapeHtml(q.id) + '">' + (inWrong ? '✓ 移出错题本' : '＋ 加入错题本') + '</button>' +
             '<button type="button" class="mini-btn" data-qdir-ans="' + escapeHtml(q.id) + '">看答案</button>' +
             '<button type="button" class="mini-btn" data-qdir-go="' + escapeHtml(q.id) + '">去做此题</button>' +
@@ -12703,6 +13243,10 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
       }
       rawList = pool.slice(0, limit);
+    } else if (mode === "fav") {
+      const favSet = new Set(state.favQs || []);
+      const pool = getAllQuestionsFlat().filter((q) => favSet.has(q.id));
+      rawList = applyQuizFiltersToPool(pool, false);
     } else if (mode === "wrong") {
       const wrongSet = new Set(state.wrongQs || []);
       const pool = getAllQuestionsFlat().filter((q) => wrongSet.has(q.id));
@@ -12750,9 +13294,11 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       prevBtn.style.display = "none";
       subBtn.style.display = "none";
       nextBtn.style.display = "none";
-      const msg = quizMode === "wrong" && !(state.wrongQs || []).length
-        ? "当前错题本为空，太棒了！可以切换具体章节、自测卷或尝试全书随机抽测。"
-        : "当前筛选条件下没有匹配的题目，请调整上方题型或来源筛选。";
+      const msg = quizMode === "fav" && !(state.favQs || []).length
+        ? "当前收藏夹为空，可以在刷题或题库总览中点击「☆ 收藏本题」把重点题收进来。"
+        : (quizMode === "wrong" && !(state.wrongQs || []).length
+          ? "当前错题本为空，太棒了！可以切换具体章节、自测卷或尝试全书随机抽测。"
+          : "当前筛选条件下没有匹配的题目，请调整上方题型或来源筛选。");
       stage.innerHTML = '<div class="quiz-summary"><p style="color:var(--muted);">' + msg + '</p></div>';
       return;
     }
@@ -12775,7 +13321,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       }
       const modeTitle = isMock
         ? MOCK_EXAMS[quizMode].title
-        : (CH_NAMES[quizMode] || (quizMode === "wrong" ? "错题本重刷" : "全书随机抽测"));
+        : (CH_NAMES[quizMode] || (quizMode === "fav" ? "收藏夹专刷" : quizMode === "wrong" ? "错题本重刷" : "全书随机抽测"));
       stage.innerHTML =
         '<div class="quiz-summary">' +
           '<div style="font-size:13px;color:var(--muted);">' + escapeHtml(modeTitle) + '</div>' +
@@ -12783,6 +13329,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
           '<p style="font-size:13px;color:var(--muted);margin:0 0 14px;">' + (pct === 100 ? "全部答对！本组知识点掌握非常扎实。" : "错题已自动收入“错题本重刷”，可随时针对薄弱点回看。" + (isMock ? " 下方还有本卷简答题参考答案可供核对。" : "")) + '</p>' +
           '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
             '<button type="button" class="btn-primary" id="quiz-again-btn">🔄 再测一次</button>' +
+            ((state.favQs || []).length ? '<button type="button" class="btn-secondary" id="quiz-go-fav-btn">⭐ 刷收藏夹 (' + state.favQs.length + ')</button>' : '') +
             ((state.wrongQs || []).length ? '<button type="button" class="btn-secondary" id="quiz-go-wrong-btn">刷错题本 (' + state.wrongQs.length + ')</button>' : '') +
           '</div>' +
         '</div>';
@@ -12833,6 +13380,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     }
 
     const inWrong = Array.isArray(state.wrongQs) && state.wrongQs.includes(q.id);
+    const inFav = Array.isArray(state.favQs) && state.favQs.includes(q.id);
     stage.innerHTML =
       '<div class="quiz-q-card">' +
         '<div class="q-badge-row">' +
@@ -12842,6 +13390,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         '<div class="quiz-q-head">' +
           '<p class="quiz-q-text">' + escapeHtml(q.q) + '</p>' +
           '<div style="display:flex;gap:5px;flex-wrap:wrap;flex-shrink:0;">' +
+            '<button type="button" class="qdir-fav-btn' + (inFav ? ' is-fav' : '') + '" data-toggle-fav="' + escapeHtml(q.id) + '">' + (inFav ? '★ 已收藏' : '☆ 收藏本题') + '</button>' +
             '<button type="button" class="qdir-wrong-btn' + (inWrong ? ' in-wrong' : '') + '" data-toggle-wrong="' + escapeHtml(q.id) + '">' + (inWrong ? '✓ 已在错题本' : '＋ 加入错题本') + '</button>' +
             (quizAnswered ? '<button type="button" class="mini-btn" id="quiz-retry-one-btn" title="清除本题作答并重新选择">↺ 重做此题</button>' : '') +
           '</div>' +
@@ -12879,6 +13428,21 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
   /* ===== 3D Flip Flashcards Engine ===== */
   let fcList = [];
   let fcIdx = 0;
+  let fcDragAnim = null;
+
+  function cancelFcDragAnim() {
+    if (fcDragAnim) {
+      const a = fcDragAnim;
+      fcDragAnim = null;
+      try { a.cancel(); } catch (e) {}
+    }
+    const cardEl = document.getElementById("fc-card");
+    if (cardEl) {
+      cardEl.classList.remove("is-dragging");
+      cardEl.style.transform = "";
+      cardEl.style.setProperty("--fc-sheen", "0");
+    }
+  }
 
   function buildFlashcards(scope) {
     const all = Array.from(document.querySelectorAll(".card")).filter((c) => c.dataset.userHidden !== "1");
@@ -12897,6 +13461,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     const counter = document.getElementById("fc-counter");
     const masterBtn = document.getElementById("fc-master-btn");
     if (!front || !back || !cardEl) return;
+    cancelFcDragAnim();
     cardEl.classList.remove("is-flipped");
     if (!fcList.length) {
       if (counter) counter.textContent = "0 / 0";
@@ -12917,13 +13482,13 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       '<span class="fc-corner">正面 · 考点提问</span>' +
       '<div class="fc-meta"><span>' + escapeHtml(chTitle) + '</span>' + (c.dataset.pages ? '<span class="tag tag-page">' + escapeHtml(c.dataset.pages) + '</span>' : '') + '</div>' +
       '<h3 class="fc-q-title">' + escapeHtml(title) + '</h3>' +
-      '<span class="fc-hint">点击卡片任意位置或按 Space 翻面</span>';
+      '<span class="fc-hint">点击或按住左右滑动翻面 · 按 Space 翻转</span>';
     back.innerHTML =
       '<span class="fc-corner">背面 · 速背要点</span>' +
       '<div class="fc-meta" style="justify-content:flex-start;margin-top:10px;"><strong>' + escapeHtml(title) + '</strong></div>' +
       '<div class="fc-back-body">' + brief + '</div>' +
       (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
-      '<div class="fc-back-foot">再次点击卡片翻回正面</div>';
+      '<div class="fc-back-foot">再次点击或按住左右滑动翻回正面</div>';
   }
 
   /* ===== Modals ===== */
@@ -12990,7 +13555,14 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       updateTopbarHeightVar();
     }
     setTopbarCompact(window.innerWidth <= 900 ? true : !!state.compactTopbar);
-    window.addEventListener("resize", updateTopbarHeightVar);
+    window.addEventListener("resize", () => {
+      updateTopbarHeightVar();
+      updateNavPillInk();
+    });
+    updateNavPillInk();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => requestAnimationFrame(updateNavPillInk)).catch(() => {});
+    }
     if (tbToggle) tbToggle.addEventListener("click", () => { setTopbarCompact(!topbar.classList.contains("is-compact")); safeSaveState(); });
 
     // Topbar main tabs
@@ -13031,6 +13603,11 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       applyAmbient(e.target.checked);
       safeSaveState();
     });
+    document.getElementById("motion-mode-select")?.addEventListener("change", (e) => {
+      applyMotionMode(e.target.value);
+      safeSaveState();
+      showToast(e.target.value === "enhanced" ? "已开启 ✨ 增强灵动动效" : "已切换 ⚡ 默认简约动效");
+    });
     document.getElementById("builtin-cloze-toggle")?.addEventListener("change", (e) => {
       applyBuiltinCloze(e.target.checked);
       safeSaveState();
@@ -13065,7 +13642,12 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         sidebar.classList.toggle("open", willOpen);
         overlay.classList.toggle("open", willOpen);
       } else {
-        document.body.classList.toggle("sidebar-collapsed");
+        if (document.body.classList.contains("sidebar-auto-hidden")) {
+          document.body.classList.remove("sidebar-auto-hidden");
+          document.body.classList.remove("sidebar-collapsed");
+        } else {
+          document.body.classList.toggle("sidebar-collapsed");
+        }
       }
       hideNavTooltip();
     });
@@ -13083,9 +13665,23 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         const cid = expBtn.dataset.navExp;
         state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
         const idx = state.expandedNavChapters.indexOf(cid);
-        if (idx >= 0) state.expandedNavChapters.splice(idx, 1);
-        else state.expandedNavChapters.push(cid);
-        syncSidebarExpandState();
+        const willOpen = idx < 0;
+        if (willOpen) state.expandedNavChapters.push(cid);
+        else state.expandedNavChapters.splice(idx, 1);
+        const li = expBtn.closest(".nav-ch-item");
+        const sub = li?.querySelector(".nav-sub-list");
+        expBtn.classList.toggle("open", willOpen);
+        expBtn.setAttribute("aria-expanded", String(willOpen));
+        expBtn.title = willOpen ? "收起本章题目列表" : "展开本章具体题目";
+        if (sub) animateHiddenToggle(sub, willOpen);
+        const expAllBtn = document.getElementById("sidebar-expand-cards-btn");
+        if (expAllBtn) {
+          const expSet = new Set(state.expandedNavChapters);
+          const allItems = Array.from(document.querySelectorAll(".nav-ch-item[data-nav-ch]"));
+          const allOpen = allItems.length > 0 && allItems.every((x) => expSet.has(x.dataset.navCh));
+          expAllBtn.textContent = allOpen ? "收起题目" : "展开题目";
+          expAllBtn.title = allOpen ? "一键收起各章具体题目目录" : "一键展开各章具体题目目录";
+        }
         safeSaveState();
         hideNavTooltip();
         return;
@@ -13194,10 +13790,32 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       const on = document.body.classList.toggle("show-summaries");
       e.currentTarget.classList.toggle("active", on);
     });
-    // Hero collapsible guide + interactive micro-demos (v2.3.0)
+    // Hero collapsible guide + interactive micro-demos (v2.4.0)
     document.getElementById("hero-toggle-btn")?.addEventListener("click", () => {
-      applyHeroCollapsed(!state.heroCollapsed);
+      const heroEl = document.getElementById("hero-guide");
+      animateContainerToggle(heroEl, () => applyHeroCollapsed(!state.heroCollapsed));
       safeSaveState();
+    });
+    document.getElementById("demo-quiz-box")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-demo-toggle]");
+      if (!btn) return;
+      const tip = document.getElementById("demo-quiz-tip");
+      if (btn.dataset.demoToggle === "fav") {
+        const on = btn.classList.toggle("is-fav");
+        btn.textContent = on ? "★ 已收藏示例" : "☆ 收藏本题";
+        if (tip) tip.textContent = on ? "已加入收藏夹示例" : "已从收藏夹移除";
+      } else {
+        const on = btn.classList.toggle("is-wrong");
+        btn.textContent = on ? "✓ 已在错题本" : "＋ 加入错题本";
+        if (tip) tip.textContent = on ? "已加入错题本示例" : "已移出错题本示例";
+      }
+    });
+    document.getElementById("demo-tl-box")?.addEventListener("click", (e) => {
+      const dot = e.target.closest("[data-demo-tl]");
+      if (!dot) return;
+      document.querySelectorAll("#demo-tl-box .demo-tl-dot").forEach((d) => d.classList.toggle("active", d === dot));
+      const cap = document.getElementById("demo-tl-caption");
+      if (cap) cap.textContent = dot.dataset.demoTl || "";
     });
     document.getElementById("demo-cloze-box")?.addEventListener("click", (e) => {
       const chip = e.target.closest(".demo-cloze-chip");
@@ -13296,18 +13914,24 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
 
     // Hub tabs & collapse
     hubTog?.addEventListener("click", () => {
-      const collapsed = hubEl.classList.toggle("collapsed");
-      hubTog.textContent = collapsed ? "展开速查总舱 ▼" : "收起速查总舱 ▲";
+      animateContainerToggle(hubEl, () => {
+        const collapsed = hubEl.classList.toggle("collapsed");
+        hubTog.textContent = collapsed ? "展开速查总舱 ▼" : "收起速查总舱 ▲";
+      });
     });
     document.querySelectorAll(".hub-tab[data-pane]").forEach((tab) => {
       tab.addEventListener("click", () => {
-        document.querySelectorAll(".hub-tab").forEach((x) => x.classList.remove("active"));
-        tab.classList.add("active");
-        document.querySelectorAll(".hub-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + tab.dataset.pane));
-        if (hubEl.classList.contains("collapsed")) {
-          hubEl.classList.remove("collapsed");
-          if (hubTog) hubTog.textContent = "收起速查总舱 ▲";
-        }
+        const mutate = () => {
+          document.querySelectorAll(".hub-tab").forEach((x) => x.classList.remove("active"));
+          tab.classList.add("active");
+          document.querySelectorAll(".hub-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + tab.dataset.pane));
+          if (hubEl.classList.contains("collapsed")) {
+            hubEl.classList.remove("collapsed");
+            if (hubTog) hubTog.textContent = "收起速查总舱 ▲";
+          }
+        };
+        if (hubEl && hubEl.classList.contains("collapsed")) animateContainerToggle(hubEl, mutate);
+        else mutate();
       });
     });
     document.getElementById("toggle-all-mnem")?.addEventListener("click", () => {
@@ -13652,8 +14276,10 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       const mmTog = e.target.closest(".mm-toggle-btn");
       if (mmTog) {
         const box = mmTog.closest(".mindmap-box");
-        const col = box.classList.toggle("collapsed");
-        mmTog.textContent = col ? "展开导图 ▼" : "收起导图 ▲";
+        animateContainerToggle(box, () => {
+          const col = box.classList.toggle("collapsed");
+          mmTog.textContent = col ? "展开导图 ▼" : "收起导图 ▲";
+        });
         syncGlobalMindmapBtn();
         return;
       }
@@ -13720,7 +14346,8 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       // Card title collapse
       const titleEl = e.target.closest(".card-title");
       if (titleEl) {
-        titleEl.closest(".card")?.classList.toggle("is-collapsed");
+        const cardEl = titleEl.closest(".card");
+        animateContainerToggle(cardEl, () => cardEl?.classList.toggle("is-collapsed"));
         return;
       }
 
@@ -13747,21 +14374,27 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         applyInPlaceBlind(card, !card.classList.contains("is-blind"));
       } else if (act === "peek") {
         const isGlobalFull = document.body.classList.contains("mode-full");
-        if (isGlobalFull) {
-          card.classList.remove("force-open");
-          card.classList.toggle("force-close");
-        } else {
-          card.classList.remove("force-close");
-          card.classList.toggle("force-open");
-        }
-        syncCardPeekBtn(card);
+        animateContainerToggle(card, () => {
+          if (isGlobalFull) {
+            card.classList.remove("force-open");
+            card.classList.toggle("force-close");
+          } else {
+            card.classList.remove("force-close");
+            card.classList.toggle("force-open");
+          }
+          syncCardPeekBtn(card);
+        });
         if (card.classList.contains("is-blind")) applyInPlaceBlind(card, true);
       } else if (act === "viz") {
-        const on = card.classList.toggle("show-viz");
-        actEl.classList.toggle("active", on);
+        animateContainerToggle(card, () => {
+          const on = card.classList.toggle("show-viz");
+          actEl.classList.toggle("active", on);
+        });
       } else if (act === "summary") {
-        const on = card.classList.toggle("show-summary");
-        actEl.classList.toggle("active", on);
+        animateContainerToggle(card, () => {
+          const on = card.classList.toggle("show-summary");
+          actEl.classList.toggle("active", on);
+        });
       } else if (act === "star") {
         if (state.starred[id]) delete state.starred[id];
         else state.starred[id] = true;
@@ -13774,9 +14407,10 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       } else if (act === "memo") {
         const box = card.querySelector(".user-memo-box");
         if (box) {
-          box.hidden = !box.hidden;
-          actEl.classList.toggle("active", !box.hidden);
-          if (!box.hidden) box.querySelector(".user-memo-editor")?.focus();
+          const willShow = box.hidden;
+          actEl.classList.toggle("active", willShow);
+          animateHiddenToggle(box, willShow);
+          if (willShow) setTimeout(() => box.querySelector(".user-memo-editor")?.focus(), 40);
         }
       } else if (act === "clear-memo") {
         const ed = card.querySelector(".user-memo-editor");
@@ -14121,6 +14755,27 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
     document.getElementById("qdir-scope-select")?.addEventListener("change", (e) => { qdirScope = e.target.value; renderQuizDirectory(); });
     document.getElementById("qdir-type-select")?.addEventListener("change", (e) => { qdirType = e.target.value; renderQuizDirectory(); });
     document.getElementById("qdir-search")?.addEventListener("input", (e) => { qdirQuery = e.target.value; renderQuizDirectory(); });
+    document.getElementById("qdir-start-fav-btn")?.addEventListener("click", () => {
+      switchQuizSubView("practice");
+      startQuiz("fav");
+    });
+    document.getElementById("qdir-clear-fav-btn")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      if (!(state.favQs || []).length) { showToast("收藏夹已经是空的"); return; }
+      if (btn.dataset.confirm !== "1") {
+        btn.dataset.confirm = "1";
+        btn.textContent = "确认清空?";
+        setTimeout(() => { btn.dataset.confirm = ""; btn.textContent = "清空收藏夹"; }, 3000);
+        return;
+      }
+      btn.dataset.confirm = "";
+      btn.textContent = "清空收藏夹";
+      state.favQs = [];
+      safeSaveState();
+      updateFavBadge();
+      renderQuizDirectory();
+      showToast("已清空收藏夹");
+    });
     document.getElementById("qdir-start-wrong-btn")?.addEventListener("click", () => {
       switchQuizSubView("practice");
       startQuiz("wrong");
@@ -14143,6 +14798,12 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       showToast("已清空错题本");
     });
     document.getElementById("qdir-list")?.addEventListener("click", (e) => {
+      const fBtn = e.target.closest("[data-qdir-fav]");
+      if (fBtn) {
+        toggleFavQuestion(fBtn.dataset.qdirFav);
+        renderQuizDirectory();
+        return;
+      }
       const wBtn = e.target.closest("[data-qdir-wrong]");
       if (wBtn) {
         toggleWrongQuestion(wBtn.dataset.qdirWrong);
@@ -14153,8 +14814,9 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       if (aBtn) {
         const box = aBtn.closest(".qdir-item")?.querySelector(".qdir-ans-box");
         if (box) {
-          box.hidden = !box.hidden;
-          aBtn.textContent = box.hidden ? "看答案" : "收起答案";
+          const willShow = box.hidden;
+          aBtn.textContent = willShow ? "收起答案" : "看答案";
+          animateHiddenToggle(box, willShow);
         }
         return;
       }
@@ -14194,8 +14856,10 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       const btn = e.target.closest("[data-sa-toggle]");
       if (!btn) return;
       const item = btn.closest(".mock-sa-item");
-      const open = item.classList.toggle("open");
-      btn.textContent = open ? "🙈 收起答案" : "👁 查看参考答案";
+      animateContainerToggle(item, () => {
+        const open = item.classList.toggle("open");
+        btn.textContent = open ? "🙈 收起答案" : "👁 查看参考答案";
+      });
     });
     document.getElementById("quiz-restart-btn")?.addEventListener("click", () => {
       startQuiz(quizMode);
@@ -14223,6 +14887,12 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         renderQuizStage();
         return;
       }
+      const toggleFavBtn = e.target.closest("[data-toggle-fav]");
+      if (toggleFavBtn) {
+        toggleFavQuestion(toggleFavBtn.dataset.toggleFav);
+        renderQuizStage();
+        return;
+      }
       const toggleWrongBtn = e.target.closest("[data-toggle-wrong]");
       if (toggleWrongBtn) {
         toggleWrongQuestion(toggleWrongBtn.dataset.toggleWrong);
@@ -14232,6 +14902,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       const jp = e.target.closest("[data-quiz-jump]");
       if (jp) { jumpToCard(jp.dataset.quizJump); return; }
       if (e.target.closest("#quiz-again-btn")) { startQuiz(quizMode); return; }
+      if (e.target.closest("#quiz-go-fav-btn")) { startQuiz("fav"); return; }
       if (e.target.closest("#quiz-go-wrong-btn")) { startQuiz("wrong"); return; }
     });
     document.getElementById("quiz-submit-btn")?.addEventListener("click", submitCurrentQuiz);
@@ -14256,8 +14927,114 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       showToast("已打乱闪卡顺序");
     });
     const fcCardEl = document.getElementById("fc-card");
+    let fcPointerDown = false, fcPointerId = null, fcLockedHoriz = false, fcSuppressClick = false;
+    let fcStartX = 0, fcStartY = 0, fcLastX = 0, fcLastT = 0, fcVelX = 0;
+
+    fcCardEl?.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target.closest("a, button, input")) return;
+      cancelFcDragAnim();
+      fcPointerDown = true;
+      fcPointerId = e.pointerId;
+      fcLockedHoriz = false;
+      fcStartX = fcLastX = e.clientX;
+      fcStartY = e.clientY;
+      fcLastT = performance.now();
+      fcVelX = 0;
+    });
+    fcCardEl?.addEventListener("pointermove", (e) => {
+      if (!fcPointerDown || e.pointerId !== fcPointerId) return;
+      const dx = e.clientX - fcStartX;
+      const dy = e.clientY - fcStartY;
+      if (!fcLockedHoriz) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          fcLockedHoriz = true;
+          fcCardEl.classList.add("is-dragging");
+          try { fcCardEl.setPointerCapture(e.pointerId); } catch (err) {}
+        } else {
+          return;
+        }
+      }
+      const now = performance.now();
+      const dt = Math.max(1, now - fcLastT);
+      fcVelX = (e.clientX - fcLastX) / dt;
+      fcLastX = e.clientX;
+      fcLastT = now;
+
+      const isFlipped = fcCardEl.classList.contains("is-flipped");
+      const out = computeDragFlipOutcome(dx, fcVelX, fcCardEl.offsetWidth, isFlipped);
+      const lift = 1 + Math.min(0.025, Math.abs(out.deltaDeg) / 4000);
+      fcCardEl.style.transform = "rotateY(" + out.curDeg.toFixed(1) + "deg) scale(" + lift.toFixed(3) + ")";
+      const sheen = Math.min(1, Math.abs(Math.sin((out.deltaDeg * Math.PI) / 180)));
+      fcCardEl.style.setProperty("--fc-sheen", sheen.toFixed(2));
+    });
+    const finishFcDrag = (e) => {
+      if (!fcPointerDown || (e.pointerId !== undefined && e.pointerId !== fcPointerId)) return;
+      const wasLocked = fcLockedHoriz;
+      const dx = e.clientX - fcStartX;
+      const dy = e.clientY - fcStartY;
+      fcPointerDown = false;
+      fcLockedHoriz = false;
+      try { if (fcPointerId !== null) fcCardEl.releasePointerCapture(fcPointerId); } catch (err) {}
+      fcPointerId = null;
+
+      if (!wasLocked) {
+        if (e.type !== "pointercancel" && Math.hypot(dx, dy) < 8) {
+          fcCardEl.classList.toggle("is-flipped");
+          fcSuppressClick = true;
+          setTimeout(() => { fcSuppressClick = false; }, 120);
+        }
+        return;
+      }
+
+      fcSuppressClick = true;
+      setTimeout(() => { fcSuppressClick = false; }, 120);
+      fcCardEl.classList.remove("is-dragging");
+      const isFlipped = fcCardEl.classList.contains("is-flipped");
+      const out = computeDragFlipOutcome(dx, fcVelX, fcCardEl.offsetWidth, isFlipped);
+      if (e.type === "pointercancel") {
+        out.shouldFlip = false;
+        out.targetDeg = out.baseDeg;
+      }
+      const clearDragStyle = () => {
+        fcCardEl.style.transform = "";
+        fcCardEl.style.setProperty("--fc-sheen", "0");
+      };
+
+      if (typeof fcCardEl.animate === "function") {
+        const anim = fcCardEl.animate(
+          [
+            { transform: "rotateY(" + out.curDeg.toFixed(1) + "deg) scale(1.01)" },
+            { transform: "rotateY(" + out.targetDeg.toFixed(1) + "deg) scale(1)" }
+          ],
+          {
+            duration: out.shouldFlip ? 340 : 280,
+            easing: isEnhancedMotion()
+              ? "cubic-bezier(0.22, 1.06, 0.36, 1)"
+              : "cubic-bezier(0.22, 1, 0.36, 1)"
+          }
+        );
+        fcDragAnim = anim;
+        anim.onfinish = () => {
+          if (fcDragAnim === anim) fcDragAnim = null;
+          if (out.shouldFlip) fcCardEl.classList.toggle("is-flipped");
+          clearDragStyle();
+        };
+        anim.oncancel = () => {
+          if (fcDragAnim === anim) fcDragAnim = null;
+          clearDragStyle();
+        };
+      } else {
+        if (out.shouldFlip) fcCardEl.classList.toggle("is-flipped");
+        clearDragStyle();
+      }
+    };
+    fcCardEl?.addEventListener("pointerup", finishFcDrag);
+    fcCardEl?.addEventListener("pointercancel", finishFcDrag);
     fcCardEl?.addEventListener("click", (e) => {
       if (e.target.closest("a, button")) return;
+      if (fcSuppressClick) { fcSuppressClick = false; return; }
+      cancelFcDragAnim();
       fcCardEl.classList.toggle("is-flipped");
     });
     document.getElementById("fc-prev-btn")?.addEventListener("click", () => {
@@ -14322,6 +15099,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       state.quizScores = Object.assign({}, state.quizScores, parsed.quizScores || {});
       state.hidden = Array.from(new Set([].concat(state.hidden || [], parsed.hidden || [])));
       state.wrongQs = Array.from(new Set([].concat(state.wrongQs || [], parsed.wrongQs || [])));
+      state.favQs = Array.from(new Set([].concat(state.favQs || [], parsed.favQs || [])));
       const ids = new Set((state.customCards || []).map((c) => c.id));
       (parsed.customCards || []).forEach((c) => {
         if (c && c.id && !ids.has(c.id)) { state.customCards.push(c); ids.add(c.id); }
@@ -14333,6 +15111,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       if (parsed.sidebarWidth) state.sidebarWidth = parsed.sidebarWidth;
       if (Array.isArray(parsed.expandedNavChapters)) state.expandedNavChapters = parsed.expandedNavChapters;
       if (typeof parsed.heroCollapsed === "boolean") state.heroCollapsed = parsed.heroCollapsed;
+      if (["enhanced", "default"].includes(parsed.motionMode)) state.motionMode = parsed.motionMode;
       if (Array.isArray(parsed.hubPosRows)) state.hubPosRows = parsed.hubPosRows;
       if (Array.isArray(parsed.timelineItems)) state.timelineItems = parsed.timelineItems;
       if (["auto", "horizontal", "vertical"].includes(parsed.timelineLayout)) state.timelineLayout = parsed.timelineLayout;
@@ -14420,7 +15199,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       });
       state = Object.assign({}, DEFAULT_STATE, {
         done: {}, starred: {}, edits: {}, memos: {}, quizScores: {},
-        expandedNavChapters: [], hidden: [], customCards: [], wrongQs: []
+        expandedNavChapters: [], hidden: [], customCards: [], wrongQs: [], favQs: []
       });
       posMaskOn = false;
       tlMaskOn = false;
@@ -14455,7 +15234,7 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
         return;
       }
       if (activeView === "flashcard" && !isEditable && !document.querySelector(".modal-backdrop.open")) {
-        if (e.key === " " || e.code === "Space") { e.preventDefault(); fcCardEl?.classList.toggle("is-flipped"); }
+        if (e.key === " " || e.code === "Space") { e.preventDefault(); cancelFcDragAnim(); fcCardEl?.classList.toggle("is-flipped"); }
         else if (e.key === "ArrowLeft") { document.getElementById("fc-prev-btn")?.click(); }
         else if (e.key === "ArrowRight") { document.getElementById("fc-next-btn")?.click(); }
       }
@@ -14471,12 +15250,54 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       }
     });
 
-    // Scroll-spy & silky back-to-top ring
+    // Detailed Scroll-Spy (chapter + exact card) + Sidebar Auto-Follow + Silky Back-to-Top Ring
     const bttBtn = document.getElementById("back-to-top");
     const bttRing = document.getElementById("btt-ring-fg");
     const RING_CIRC = 125.66;
     const chSections = Array.from(document.querySelectorAll(".chapter"));
     const allNavLinks = Array.from(document.querySelectorAll(".nav-link"));
+    const sbScrollEl = document.querySelector(".sidebar-scroll");
+    const locPill = document.getElementById("sidebar-loc-pill");
+    const locTxt = document.getElementById("sidebar-loc-txt");
+    let sidebarManualScrollUntil = 0;
+    let lastSpyHref = "";
+    let lastSpyCardId = "";
+    ["wheel", "touchstart", "pointerdown"].forEach((ev) => {
+      sbScrollEl?.addEventListener(ev, () => { sidebarManualScrollUntil = Date.now() + 1400; }, { passive: true });
+    });
+    locPill?.addEventListener("click", () => {
+      const targetId = locPill.dataset.targetCard;
+      const targetCh = locPill.dataset.targetCh;
+      if (targetCh) {
+        state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
+        if (!state.expandedNavChapters.includes(targetCh)) {
+          state.expandedNavChapters.push(targetCh);
+          syncSidebarExpandState();
+          safeSaveState();
+        }
+      }
+      if (targetId) {
+        const subBtn = sidebar?.querySelector('.nav-sub-btn[data-nav-card="' + targetId + '"]');
+        subBtn?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+      }
+    });
+
+    function autoFollowSidebarTarget(targetEl) {
+      if (!sbScrollEl || !targetEl || window.innerWidth <= 900) return;
+      if (Date.now() < sidebarManualScrollUntil) return;
+      if (document.body.classList.contains("sidebar-collapsed") || document.body.classList.contains("sidebar-auto-hidden")) return;
+      const sr = sbScrollEl.getBoundingClientRect();
+      const tr = targetEl.getBoundingClientRect();
+      const pad = 44;
+      if (tr.top < sr.top + pad || tr.bottom > sr.bottom - pad) {
+        const desired = sbScrollEl.scrollTop + (tr.top - sr.top) - (sr.height * 0.36);
+        sbScrollEl.scrollTo({
+          top: Math.max(0, desired),
+          behavior: isEnhancedMotion() ? "smooth" : "auto"
+        });
+      }
+    }
+
     let scrollTick = false;
     function onScrollUpdate() {
       scrollTick = false;
@@ -14486,21 +15307,68 @@ const CH_NAMES = {"ch0": "导论 · 习近平新时代中国特色社会主义�
       bttBtn?.classList.toggle("show", scrollTop > 220);
       if (bttRing) bttRing.style.strokeDashoffset = (RING_CIRC * (1 - ratio)).toFixed(2);
       if (activeView === "study") {
+        const tbH = (document.getElementById("topbar")?.offsetHeight || 96) + 96;
         let activeHref = "";
-        if (hubEl && hubEl.getBoundingClientRect().top <= 180) activeHref = "#memory-hub";
+        let activeChEl = null;
+        if (hubEl && hubEl.getBoundingClientRect().top <= tbH) activeHref = "#memory-hub";
         for (let i = 0; i < chSections.length; i++) {
           if (chSections[i].style.display === "none") continue;
-          if (chSections[i].getBoundingClientRect().top <= 180) activeHref = "#" + chSections[i].id;
-          else break;
+          if (chSections[i].getBoundingClientRect().top <= tbH) {
+            activeHref = "#" + chSections[i].id;
+            activeChEl = chSections[i];
+          } else break;
         }
+        let activeCardEl = null;
+        if (activeChEl) {
+          const visCards = Array.from(activeChEl.querySelectorAll(".card"))
+            .filter((c) => c.dataset.userHidden !== "1" && c.style.display !== "none");
+          for (let j = 0; j < visCards.length; j++) {
+            if (visCards[j].getBoundingClientRect().top <= tbH + 40) activeCardEl = visCards[j];
+            else break;
+          }
+          if (!activeCardEl && visCards.length) activeCardEl = visCards[0];
+        }
+        const activeCardId = activeCardEl ? activeCardEl.dataset.id : "";
         if (activeHref) {
           allNavLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === activeHref));
+        }
+        if (activeCardId !== activeSubCardId) {
+          activeSubCardId = activeCardId;
+          document.querySelectorAll(".nav-sub-btn[data-nav-card]").forEach((b) => {
+            b.classList.toggle("active", b.dataset.navCard === activeCardId);
+          });
+        }
+        if (locPill && locTxt) {
+          if (activeHref === "#memory-hub") {
+            locPill.hidden = false;
+            locTxt.textContent = "考前速查总舱";
+            locPill.dataset.targetCh = "";
+            locPill.dataset.targetCard = "";
+          } else if (activeChEl && activeCardEl) {
+            const chNum = activeChEl.querySelector(".ch-num")?.textContent.trim() || "";
+            const cTitle = activeCardEl.querySelector('[data-field="title"]')?.textContent.trim() || "";
+            locPill.hidden = false;
+            locTxt.textContent = (chNum ? chNum + " · " : "") + cTitle;
+            locPill.dataset.targetCh = activeChEl.id;
+            locPill.dataset.targetCard = activeCardId;
+          } else {
+            locPill.hidden = true;
+          }
+        }
+        if (activeHref !== lastSpyHref || activeCardId !== lastSpyCardId) {
+          lastSpyHref = activeHref;
+          lastSpyCardId = activeCardId;
+          const activeSub = activeCardId ? sidebar?.querySelector('.nav-sub-btn[data-nav-card="' + activeCardId + '"]') : null;
+          const subVisible = activeSub && !activeSub.closest(".nav-sub-list")?.hidden;
+          const activeChLink = activeHref ? sidebar?.querySelector('.nav-link[href="' + activeHref + '"]') : null;
+          autoFollowSidebarTarget(subVisible ? activeSub : activeChLink);
         }
       }
     }
     window.addEventListener("scroll", () => {
       if (!scrollTick) { scrollTick = true; requestAnimationFrame(onScrollUpdate); }
     }, { passive: true });
+    onScrollUpdate();
     bttBtn?.addEventListener("click", () => {
       const startY = window.scrollY || document.documentElement.scrollTop || 0;
       if (startY <= 0) return;

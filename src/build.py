@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Portable single-file builder for Xigai Review Guide v2.3.0.
+"""Portable single-file builder for Xigai Review Guide v2.4.0.
 
 Pure Python 3 standard library. Uses paths relative to this script so it runs
 anywhere. Outputs both:
@@ -106,10 +106,11 @@ def build_quiz_scope_options(nav_data: list[dict], ch_qz: dict, mock_ex: dict) -
         cnt = len(ch_qz.get(ch["id"], []))
         ch_opts.append(f'<option value="{cid}">{num} · {title}（{cnt}题）</option>')
     return (
-        '<optgroup label="随机抽测与错题本">\n'
+        '<optgroup label="随机抽测、收藏夹与错题本">\n'
         '<option value="random10">🎲 全书随机抽测（10题）</option>\n'
         '<option value="random20">🎲 全书随机抽测（20题）</option>\n'
         '<option value="random30">🎲 全书随机抽测（30题）</option>\n'
+        '<option value="fav">⭐ 收藏夹专刷</option>\n'
         '<option value="wrong">❌ 错题本重刷</option>\n'
         '</optgroup>\n'
         '<optgroup label="2023期末自测卷（含客观题 + 简答核对）">\n'
@@ -137,11 +138,11 @@ def build_html() -> str:
     quiz_scope_options = build_quiz_scope_options(nav_data, ch_qz, mock_ex)
 
     return f"""<!DOCTYPE html>
-<html lang="zh-CN" data-theme="crimson" data-mode="light" style="--font-scale: 1; --sidebar-w: 268px;">
+<html lang="zh-CN" data-theme="crimson" data-mode="light" data-motion="enhanced" style="--font-scale: 1; --sidebar-w: 268px;">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>习概全书总复习 · 互动背诵版 v2.3（导论—第十七章）</title>
+<title>习概全书总复习 · 互动背诵版 v2.4（导论—第十七章）</title>
 <style>
 {CSS_CONTENT}
 </style>
@@ -168,7 +169,8 @@ def build_html() -> str:
         </div>
       </div>
 
-      <nav class="nav-pills" role="tablist" aria-label="主功能切换">
+      <nav class="nav-pills" id="nav-pills" role="tablist" aria-label="主功能切换">
+        <span class="nav-pill-ink" id="nav-pill-ink" aria-hidden="true"></span>
         <button class="nav-tab active" type="button" data-view="study">📚 考点复习</button>
         <button class="nav-tab" type="button" data-view="quiz">📝 章节刷题</button>
         <button class="nav-tab" type="button" data-view="flashcard">🃏 3D 闪卡</button>
@@ -225,9 +227,9 @@ def build_html() -> str:
   <aside class="sidebar" id="sidebar" aria-label="全书章节导航">
     <div class="sidebar-scroll">
       <div class="sidebar-head-row">
-        <div>
+        <div class="sidebar-head-main">
           <div class="sidebar-head-title">全书整体结构图</div>
-          <div class="sidebar-head-sub">拖动调宽 · 点 ▸ 看本章题目</div>
+          <div class="sidebar-head-sub">拖右缘调宽 · 点 ▸ 看题目</div>
         </div>
         <div class="sidebar-head-actions">
           <button class="sidebar-mini-btn" id="sidebar-expand-cards-btn" type="button" title="一键展开或收起各章具体题目目录">展开题目</button>
@@ -257,6 +259,10 @@ def build_html() -> str:
 
       <nav class="nav-section" aria-label="章节快速跳转">
         <div class="nav-group-title">快速跳转</div>
+        <button type="button" class="sidebar-loc-pill" id="sidebar-loc-pill" hidden title="点击定位到当前浏览题目">
+          <span class="loc-pin" aria-hidden="true">📍</span>
+          <span class="loc-txt" id="sidebar-loc-txt">导论</span>
+        </button>
         <ul class="nav-list">
           {sidebar_links}
         </ul>
@@ -308,17 +314,17 @@ def build_html() -> str:
         <section class="hero" id="hero-guide">
           <div class="hero-head">
             <div class="hero-head-main">
-              <h2>《习近平新时代中国特色社会主义思想概论》交互式总复习 · v2.3</h2>
-              <p>覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
+              <h2>《习新思想概论》交互式总复习 · v2.4</h2>
+              <p class="hero-sub">覆盖 2023 版教材导论—第十七章（18 章 / 119 张考点卡片 / {unique_total} 道去重客观题 + {mock_count} 套自测卷（含 {mock_sa} 道简答核对） / 19 幅逻辑图解）。</p>
             </div>
             <button class="hero-toggle-btn" id="hero-toggle-btn" type="button" aria-expanded="true" title="展开或收起使用指南">收起指南 ▲</button>
           </div>
           <div class="hero-body" id="hero-body">
             <div class="hero-badges">
-              <span class="h-badge">↔️ 侧栏调宽 &amp; 展开具体题目</span>
-              <span class="h-badge">📋 题库总览 &amp; 手动错题本</span>
-              <span class="h-badge">📅 总舱自定义挖空 &amp; 交互时间轴</span>
-              <span class="h-badge">Aa 开源中文字体 &amp; 8 套主题</span>
+              <span class="h-badge">📍 侧栏实时题号跟随 &amp; 柔边融合</span>
+              <span class="h-badge">⭐ 题库总览、收藏夹 &amp; 错题本</span>
+              <span class="h-badge">🃏 3D 闪卡支持按住左右滑动翻面</span>
+              <span class="h-badge">✨ 可选增强灵动动效 &amp; 开源字体</span>
             </div>
             <div class="guide-grid" aria-label="交互式操作指南与动画演示">
               <div class="guide-card">
@@ -351,9 +357,9 @@ def build_html() -> str:
               <div class="guide-card">
                 <div class="guide-card-head">
                   <span class="guide-step">3</span>
-                  <strong>左侧目录树 &amp; 拖拽调宽</strong>
+                  <strong>目录跟随、展开题目 &amp; 调宽</strong>
                 </div>
-                <p class="guide-desc">点章节前的 <code>▸</code> 展开本章具体题目清单；电脑端拖动侧栏右缘可自由调宽，双击复原。</p>
+                <p class="guide-desc">滚动正文时目录自动跟随高亮并显示当前所在题目；点 <code>▸</code> 展开本章题目，拖右缘调宽。</p>
                 <div class="guide-demo guide-demo-sb" aria-hidden="true">
                   <div class="demo-sb-panel">
                     <div class="demo-sb-ch"><span class="demo-sb-caret">▸</span><span>导论 · 概论</span></div>
@@ -373,14 +379,14 @@ def build_html() -> str:
               <div class="guide-card">
                 <div class="guide-card-head">
                   <span class="guide-step">4</span>
-                  <strong>3D 闪卡 &amp; 常用快捷键</strong>
+                  <strong>3D 闪卡拖拽翻面 &amp; 快捷键</strong>
                 </div>
-                <p class="guide-desc">直接点击卡片即可翻转，内容自动撑开高度；顶栏「备份」可导出带修改的离线单文件。</p>
+                <p class="guide-desc">直接点击或按住卡片左右滑动即可 3D 翻面；顶栏「备份」可导出带修改的离线单文件。</p>
                 <div class="guide-demo guide-demo-fc-row">
                   <button type="button" class="demo-mini-fc" id="demo-mini-fc" aria-label="点击体验 3D 闪卡翻转">
                     <span class="demo-fc-inner">
-                      <span class="demo-fc-face demo-fc-front">正 · 点我翻转</span>
-                      <span class="demo-fc-face demo-fc-back">背 · 随时再翻</span>
+                      <span class="demo-fc-face demo-fc-front">正 · 点击翻转</span>
+                      <span class="demo-fc-face demo-fc-back">背 · 左右可滑</span>
                     </span>
                   </button>
                   <div class="guide-kbd-list">
@@ -389,6 +395,34 @@ def build_html() -> str:
                     <span><kbd>Ctrl+Z</kbd> 撤回</span>
                     <span><kbd>Esc</kbd> 关闭弹窗</span>
                   </div>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">5</span>
+                  <strong>题库总览、收藏夹 &amp; 错题本</strong>
+                </div>
+                <p class="guide-desc">切到「章节刷题 → 题库与错题本」可检索全部 {unique_total} 题，手动把重点题加入收藏夹或错题本专刷。</p>
+                <div class="guide-demo guide-demo-quiz" id="demo-quiz-box">
+                  <button type="button" class="demo-pill-btn is-fav" data-demo-toggle="fav">★ 已收藏示例</button>
+                  <button type="button" class="demo-pill-btn" data-demo-toggle="wrong">＋ 加入错题本</button>
+                  <span class="demo-quiz-tip" id="demo-quiz-tip">点按钮试试标记状态</span>
+                </div>
+              </div>
+              <div class="guide-card">
+                <div class="guide-card-head">
+                  <span class="guide-step">6</span>
+                  <strong>总舱时间轴 &amp; 灵动动效设置</strong>
+                </div>
+                <p class="guide-desc">总舱防混表支持自定义挖空，时间轴支持横/竖切换；在 <code>⚙️ 设置</code> 可切「增强灵动 / 默认简约」动效。</p>
+                <div class="guide-demo guide-demo-tl" id="demo-tl-box">
+                  <div class="demo-tl-rail">
+                    <span class="demo-tl-line" aria-hidden="true"></span>
+                    <button type="button" class="demo-tl-dot active" data-demo-tl="2012.11：首次提出“中国梦”">2012</button>
+                    <button type="button" class="demo-tl-dot" data-demo-tl="2021.7.1：全面建成小康社会">2021</button>
+                    <button type="button" class="demo-tl-dot" data-demo-tl="2035：基本实现社会主义现代化">2035</button>
+                  </div>
+                  <div class="demo-tl-caption" id="demo-tl-caption">2012.11：首次提出“中国梦”</div>
                 </div>
               </div>
             </div>
@@ -458,7 +492,8 @@ def build_html() -> str:
               <div class="qdir-row">
                 <div class="pill-group" id="qdir-mode-pills">
                   <button class="pill active" type="button" data-qdir-mode="all">📚 全部题目</button>
-                  <button class="pill" type="button" data-qdir-mode="wrong">❌ 仅看错题本</button>
+                  <button class="pill" type="button" data-qdir-mode="fav">⭐ 仅看收藏夹 <span class="qdir-pill-cnt is-fav" id="qdir-fav-badge">0</span></button>
+                  <button class="pill" type="button" data-qdir-mode="wrong">❌ 仅看错题本 <span class="qdir-pill-cnt is-wrong" id="qdir-wrong-pill-badge">0</span></button>
                 </div>
                 <select class="quiz-select qdir-sel" id="qdir-scope-select" aria-label="按章节或自测卷筛选">
                   <option value="all">全部章节与自测卷</option>
@@ -475,6 +510,8 @@ def build_html() -> str:
               <div class="qdir-row">
                 <input class="search-input qdir-search" id="qdir-search" type="text" placeholder="搜索题干关键词、来源或选项...">
                 <span class="match-count" id="qdir-count">0 题</span>
+                <button class="btn-secondary btn-sm" id="qdir-start-fav-btn" type="button">⭐ 去刷收藏夹</button>
+                <button class="btn-danger btn-sm" id="qdir-clear-fav-btn" type="button">清空收藏夹</button>
                 <button class="btn-primary btn-sm" id="qdir-start-wrong-btn" type="button">🚀 去刷错题本</button>
                 <button class="btn-danger btn-sm" id="qdir-clear-wrong-btn" type="button">清空错题本</button>
               </div>
@@ -568,6 +605,21 @@ def build_html() -> str:
           <div class="setting-desc">双层流动光影氛围，关闭后回到纯色背景更省电</div>
         </div>
         <label class="switch"><input id="ambient-toggle" type="checkbox" checked><span class="switch-slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">界面展开与切换动效</div>
+          <div class="setting-desc">参考 GitHub 开源思路（Auto-Animate / Spring-Easing），增强版为弹性平滑过渡</div>
+        </div>
+        <select class="setting-select" id="motion-mode-select" aria-label="选择动画模式">
+          <option value="enhanced">✨ 增强灵动（推荐）</option>
+          <option value="default">⚡ 默认简约（快速响应）</option>
+        </select>
+      </div>
+      <div class="font-credits">
+        动效灵感致谢：
+        <a href="https://github.com/formkit/auto-animate" target="_blank" rel="noopener">formkit/auto-animate</a> ·
+        <a href="https://github.com/okikio/spring-easing" target="_blank" rel="noopener">okikio/spring-easing</a>
       </div>
     </div>
 

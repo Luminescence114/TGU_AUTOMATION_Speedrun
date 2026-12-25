@@ -1,8 +1,16 @@
-# 《习新思想概论》交互式全书总复习网页（v2.3.0）
+# 《习新思想概论》交互式全书总复习网页（v2.4.0）
 
 零外部强依赖、单文件离线可用（并支持默认联网按需加载 GitHub 开源中文字体分片）的互动复习应用，完整覆盖 2023 版教材 **导论—第十七章（共 18 章）**，包含 **119 张考点卡片**、**443 道去重客观题**（原 110 道教材精编 + 314 道分章练习 + 4 套 2023 期末自测卷及 7 道简答核对）、**19 幅核心逻辑图解** 与 **18 章思维导图**。
 
 v2.0.0 已对齐《工业控制网络》复习指南的视觉规范与 `interactive-study-web-guide` Skill 规范，升级为模块化构建工程并修复全部 7 项交互体验问题。
+
+## v2.4.0 核心升级
+
+- **侧栏实时定位跟随与柔边透明融合**：滚动正文时侧栏实时高亮当前章节与具体题目，并顶部悬浮显示当前浏览位置条（`📍 章节 · 题目`）；侧栏本身自动平滑跟随滚动（手动滚动 1.4s 内不抢占）；桌面宽屏左侧边缘增加透明渐变羽化与上下滚动渐隐遮罩，自然融入动态渐变背景。
+- **单行极简折叠导览 + 6 张柔和交互演示卡**：收起使用指南时仅保留第一行标题与按钮（隐藏副标题），展开后提供 6 张直观微演示卡（新增题库收藏/错题本标记卡与迷你时间轴/动效设置卡）。
+- **章节刷题收藏夹（`favQs`）**：支持在刷题页与全量题库目录中手动收藏/取消收藏特定题目，提供「仅看收藏夹」「收藏夹专刷」与两步确认清空，并纳入 JSON/HTML 备份合并。
+- **3D 闪卡按住左右滑动翻面**：支持鼠标按住或手指左右滑动实时随手跟转 3D 角度并附带动态高光，超过阈值或快甩即可弹性翻面（兼容手机端垂直滚动、`pointercancel` 安全回弹）。
+- **可选「增强灵动 / 默认简约」动效引擎 & 栏目切换自动收放侧栏**：参考 GitHub 开源项目 [formkit/auto-animate](https://github.com/formkit/auto-animate) 与 [okikio/spring-easing](https://github.com/okikio/spring-easing) 思路，基于原生 WAAPI 实现零依赖弹性展开/收起过渡（覆盖指南、总舱、单章导图、卡片折叠/展开原文/图解/助记/批注、侧栏单章题目树、题库答案预览与简答自测，快速连点自动安全取消无残留）；顶栏三栏新增滑动底块与方向感知淡入过渡，切到刷题/闪卡时自动收回侧栏，切回考点复习自动恢复原状态。
 
 ## v2.3.0 核心升级
 
@@ -52,13 +60,17 @@ xigai-review-guide/
 └── .gitignore
 ```
 
-## 开源字体致谢
+## 开源字体与动效灵感致谢
 
 联网字体默认开启（按需分片加载，离线自动无感回退到系统/本地字体，可在 `⚙️ 设置` 中关闭实现严格零外部请求）：
 - [LXGW WenKai](https://github.com/lxgw/LxgwWenKai)（霞鹜文楷）
 - [Source Han Serif](https://github.com/adobe-fonts/source-han-serif)（思源宋体 / Noto Serif CJK）
 - [Maple Mono](https://github.com/subframe7536/maple-font)（Maple Mono NF CN）
 - [中文网字计划](https://github.com/KonghaYao/chinese-free-web-font-storage)
+
+动效引擎灵感来源（零运行时外部依赖，纯原生 WAAPI 离线实现）：
+- [formkit/auto-animate](https://github.com/formkit/auto-animate)（DOM 高度变化 FLIP 自动过渡思路）
+- [okikio/spring-easing](https://github.com/okikio/spring-easing)（弹性物理缓动曲线）
 
 ## 常用快捷键
 

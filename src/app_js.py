@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Interactive application engine for Xigai Review Guide v2.3.0."""
+"""Interactive application engine for Xigai Review Guide v2.4.0."""
 
 JS_CONTENT = r"""
 (function () {
@@ -58,11 +58,13 @@ JS_CONTENT = r"""
     expandedNavChapters: [],
     compactTopbar: false,
     heroCollapsed: false,
+    motionMode: "enhanced",
     hubPosRows: null,
     timelineItems: null,
     timelineLayout: "auto",
     quizScores: {},
-    wrongQs: []
+    wrongQs: [],
+    favQs: []
   };
 
   let state = Object.assign({}, DEFAULT_STATE);
@@ -92,10 +94,12 @@ JS_CONTENT = r"""
       state.customCards = Array.isArray(state.customCards) ? state.customCards : [];
       state.quizScores = state.quizScores || {};
       state.wrongQs = Array.isArray(state.wrongQs) ? state.wrongQs : [];
+      state.favQs = Array.isArray(state.favQs) ? state.favQs : [];
       state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
       if (!Array.isArray(state.hubPosRows)) state.hubPosRows = null;
       if (!Array.isArray(state.timelineItems)) state.timelineItems = null;
       if (!["auto", "horizontal", "vertical"].includes(state.timelineLayout)) state.timelineLayout = "auto";
+      if (!["enhanced", "default"].includes(state.motionMode)) state.motionMode = "enhanced";
       state.heroCollapsed = !!state.heroCollapsed;
       if (typeof state.onlineFonts !== "boolean") state.onlineFonts = true;
     }
@@ -337,16 +341,211 @@ JS_CONTENT = r"""
     if (dEl) dEl.textContent = (d.getMonth() + 1) + "月" + d.getDate() + "日 · " + WEEKDAYS[d.getDay()];
   }
 
+  /* ===== Open-Source Inspired Motion Engine (Auto-Animate / Spring-Easing WAAPI) ===== */
+  const activeFlipAnims = new WeakMap();
+  const activeViewAnims = new WeakMap();
+  const VIEW_ORDER = ["study", "quiz", "flashcard"];
+
+  function isEnhancedMotion() {
+    return state.motionMode !== "default";
+  }
+
+  function applyMotionMode(mode) {
+    const m = mode === "default" ? "default" : "enhanced";
+    state.motionMode = m;
+    document.documentElement.setAttribute("data-motion", m);
+    const sel = document.getElementById("motion-mode-select");
+    if (sel) sel.value = m;
+    updateNavPillInk();
+  }
+
+  function cancelActiveFlip(el) {
+    const rec = activeFlipAnims.get(el);
+    if (!rec) return;
+    activeFlipAnims.delete(el);
+    try { rec.anim.cancel(); } catch (e) {}
+    rec.cleanup();
+  }
+
+  function animateContainerToggle(container, mutateFn) {
+    if (!container) return;
+    if (!isEnhancedMotion() || typeof container.animate !== "function") {
+      mutateFn();
+      return;
+    }
+    cancelActiveFlip(container);
+    const startH = container.getBoundingClientRect().height;
+    mutateFn();
+    const endH = container.getBoundingClientRect().height;
+    if (Math.abs(endH - startH) < 2) return;
+    const prevOverflow = container.style.overflow;
+    const prevHeight = container.style.height;
+    const cleanup = () => {
+      container.style.overflow = prevOverflow;
+      container.style.height = prevHeight;
+    };
+    container.style.overflow = "hidden";
+    container.style.height = startH + "px";
+    const expanding = endH > startH;
+    const anim = container.animate(
+      [{ height: startH + "px" }, { height: endH + "px" }],
+      {
+        duration: expanding ? 340 : 250,
+        easing: expanding
+          ? "cubic-bezier(0.18, 0.96, 0.32, 1.03)"
+          : "cubic-bezier(0.4, 0, 0.2, 1)"
+      }
+    );
+    const rec = { anim, cleanup };
+    activeFlipAnims.set(container, rec);
+    const done = () => {
+      if (activeFlipAnims.get(container) === rec) {
+        activeFlipAnims.delete(container);
+        cleanup();
+      }
+    };
+    anim.onfinish = done;
+    anim.oncancel = done;
+  }
+
+  function animateHiddenToggle(el, willShow) {
+    if (!el) return;
+    if (!isEnhancedMotion() || typeof el.animate !== "function") {
+      el.hidden = !willShow;
+      return;
+    }
+    cancelActiveFlip(el);
+    const cleanup = () => {
+      el.style.overflow = "";
+      el.style.height = "";
+      el.style.opacity = "";
+      el.style.transform = "";
+    };
+    if (willShow) {
+      el.hidden = false;
+      const endH = el.scrollHeight;
+      if (!endH) return;
+      el.style.overflow = "hidden";
+      const anim = el.animate(
+        [
+          { height: "0px", opacity: 0, transform: "translateY(-4px)" },
+          { height: endH + "px", opacity: 1, transform: "translateY(0px)" }
+        ],
+        { duration: 260, easing: "cubic-bezier(0.18, 0.96, 0.32, 1.03)" }
+      );
+      const rec = { anim, cleanup };
+      activeFlipAnims.set(el, rec);
+      const done = () => {
+        if (activeFlipAnims.get(el) === rec) {
+          activeFlipAnims.delete(el);
+          cleanup();
+        }
+      };
+      anim.onfinish = done;
+      anim.oncancel = done;
+    } else {
+      if (el.hidden) return;
+      const startH = el.getBoundingClientRect().height;
+      el.style.overflow = "hidden";
+      const anim = el.animate(
+        [
+          { height: startH + "px", opacity: 1, transform: "translateY(0px)" },
+          { height: "0px", opacity: 0, transform: "translateY(-4px)" }
+        ],
+        { duration: 200, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }
+      );
+      const rec = { anim, cleanup };
+      activeFlipAnims.set(el, rec);
+      anim.onfinish = () => {
+        if (activeFlipAnims.get(el) === rec) {
+          activeFlipAnims.delete(el);
+          el.hidden = true;
+          cleanup();
+        }
+      };
+      anim.oncancel = () => {
+        if (activeFlipAnims.get(el) === rec) {
+          activeFlipAnims.delete(el);
+          cleanup();
+        }
+      };
+    }
+  }
+
+  function updateNavPillInk() {
+    const wrap = document.getElementById("nav-pills");
+    const ink = document.getElementById("nav-pill-ink");
+    if (!wrap || !ink) return;
+    if (!isEnhancedMotion()) {
+      wrap.classList.remove("has-ink");
+      ink.classList.remove("ready");
+      return;
+    }
+    const activeTab = wrap.querySelector(".nav-tab.active");
+    if (!activeTab) return;
+    const w = activeTab.offsetWidth;
+    if (!w) return;
+    wrap.classList.add("has-ink");
+    ink.style.width = w + "px";
+    ink.style.transform = "translateX(" + activeTab.offsetLeft + "px)";
+    ink.classList.add("ready");
+  }
+
+  function computeDragFlipOutcome(dx, vx, width, isFlipped) {
+    const baseDeg = isFlipped ? 180 : 0;
+    const span = Math.max(180, (width || 400) * 0.65);
+    const rawDelta = (dx / span) * 180;
+    const deltaDeg = Math.max(-195, Math.min(195, rawDelta));
+    const shouldFlip = Math.abs(deltaDeg) >= 58 || (Math.abs(vx) > 0.35 && Math.abs(dx) > 24);
+    const dir = dx >= 0 ? 1 : -1;
+    const curDeg = baseDeg + deltaDeg;
+    const targetDeg = shouldFlip ? baseDeg + dir * 180 : baseDeg;
+    return { baseDeg, deltaDeg, curDeg, targetDeg, shouldFlip };
+  }
+
+  function computeSidebarAutoHidden(view) {
+    return view !== "study";
+  }
+
   /* ===== View Tab Switcher (Study / Quiz / Flashcards) ===== */
   let activeView = "study";
   function switchView(view) {
+    const prevIdx = VIEW_ORDER.indexOf(activeView);
+    const nextIdx = VIEW_ORDER.indexOf(view);
+    const changed = view !== activeView;
     activeView = view;
+
     document.querySelectorAll(".nav-tab[data-view]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === view);
     });
+    updateNavPillInk();
+
+    const targetPane = document.getElementById("view-" + view);
     document.querySelectorAll(".view-pane").forEach((pane) => {
-      pane.classList.toggle("active", pane.id === "view-" + view);
+      pane.classList.toggle("active", pane === targetPane);
     });
+    if (changed && targetPane && isEnhancedMotion() && typeof targetPane.animate === "function") {
+      const oldAnim = activeViewAnims.get(targetPane);
+      if (oldAnim) { try { oldAnim.cancel(); } catch (e) {} }
+      const slideX = nextIdx >= prevIdx ? 18 : -18;
+      const anim = targetPane.animate(
+        [
+          { opacity: 0, transform: "translateX(" + slideX + "px) translateY(4px)" },
+          { opacity: 1, transform: "translateX(0px) translateY(0px)" }
+        ],
+        { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+      activeViewAnims.set(targetPane, anim);
+    }
+
+    // Auto-hide sidebar on Quiz / Flashcard views, restore exact prior state on Study
+    const autoHide = computeSidebarAutoHidden(view);
+    document.body.classList.toggle("sidebar-auto-hidden", autoHide);
+    if (autoHide) {
+      document.getElementById("sidebar")?.classList.remove("open");
+      document.getElementById("sidebar-overlay")?.classList.remove("open");
+    }
+
     const tb = document.getElementById("topbar");
     if (tb) {
       tb.classList.toggle("view-non-study", view !== "study");
@@ -1089,6 +1288,7 @@ JS_CONTENT = r"""
     applyMaskUserHl(!!state.maskUserHl);
     applySidebarWidth(state.sidebarWidth || 268);
     applyHeroCollapsed(!!state.heroCollapsed);
+    applyMotionMode(state.motionMode || "enhanced");
 
     // Mount custom cards
     document.querySelectorAll('.card[data-custom="1"]').forEach((c) => c.remove());
@@ -1146,6 +1346,7 @@ JS_CONTENT = r"""
     renderSidebarCardTrees();
     updateProgress();
     updateWrongBadge();
+    updateFavBadge();
     syncQuizBadges();
     applyFilters();
     renderHubPosTable();
@@ -1685,8 +1886,31 @@ JS_CONTENT = r"""
     const n = (state.wrongQs || []).length;
     const badge = document.getElementById("qdir-wrong-badge");
     if (badge) badge.textContent = String(n);
+    const pillBadge = document.getElementById("qdir-wrong-pill-badge");
+    if (pillBadge) pillBadge.textContent = String(n);
     const startBtn = document.getElementById("qdir-start-wrong-btn");
     if (startBtn) startBtn.disabled = n === 0;
+  }
+
+  function updateFavBadge() {
+    const n = (state.favQs || []).length;
+    const pillBadge = document.getElementById("qdir-fav-badge");
+    if (pillBadge) pillBadge.textContent = String(n);
+    const startBtn = document.getElementById("qdir-start-fav-btn");
+    if (startBtn) startBtn.disabled = n === 0;
+  }
+
+  function toggleFavQuestion(qid, silent) {
+    if (!qid) return false;
+    state.favQs = Array.isArray(state.favQs) ? state.favQs : [];
+    const idx = state.favQs.indexOf(qid);
+    let added = false;
+    if (idx >= 0) state.favQs.splice(idx, 1);
+    else { state.favQs.push(qid); added = true; }
+    safeSaveState();
+    updateFavBadge();
+    if (!silent) showToast(added ? "⭐ 已收藏本题" : "已取消收藏");
+    return added;
   }
 
   function toggleWrongQuestion(qid, silent) {
@@ -1744,10 +1968,12 @@ JS_CONTENT = r"""
     const cntEl = document.getElementById("qdir-count");
     if (!listEl) return;
     const wrongSet = new Set(state.wrongQs || []);
+    const favSet = new Set(state.favQs || []);
     const qLower = qdirQuery.trim().toLowerCase();
     const all = getAllQuestionsFlat();
     const filtered = all.filter((q) => {
       if (qdirMode === "wrong" && !wrongSet.has(q.id)) return false;
+      if (qdirMode === "fav" && !favSet.has(q.id)) return false;
       if (qdirScope === "mock_all" && !q.mockId) return false;
       if (qdirScope !== "all" && qdirScope !== "mock_all" && q.chId !== qdirScope) return false;
       if (qdirType !== "all" && getQuestionKind(q) !== qdirType) return false;
@@ -1759,8 +1985,12 @@ JS_CONTENT = r"""
     });
     if (cntEl) cntEl.textContent = filtered.length + " / " + all.length + " 题";
     updateWrongBadge();
+    updateFavBadge();
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="qdir-empty">' + (qdirMode === "wrong" ? "错题本暂无符合筛选的题目，可以在「全部题目」或刷题界面手动添加。" : "没有找到匹配的题目，请调整筛选条件。") + '</div>';
+      const emptyMsg = qdirMode === "fav"
+        ? "收藏夹暂无符合筛选的题目，点击任意题目的「☆ 收藏」即可收入收藏夹。"
+        : (qdirMode === "wrong" ? "错题本暂无符合筛选的题目，可以在「全部题目」或刷题界面手动添加。" : "没有找到匹配的题目，请调整筛选条件。");
+      listEl.innerHTML = '<div class="qdir-empty">' + emptyMsg + '</div>';
       return;
     }
     const letters = ["A", "B", "C", "D", "E", "F"];
@@ -1769,12 +1999,13 @@ JS_CONTENT = r"""
       const kindLabel = kind === "tf" ? "判断" : kind === "multi" ? "多选" : "单选";
       const scopeLabel = q.mockId ? (MOCK_EXAMS[q.mockId]?.title || "自测卷") : (CH_NAMES[q.chId] || q.chId || "");
       const inWrong = wrongSet.has(q.id);
+      const inFav = favSet.has(q.id);
       const optsHtml = (q.opts || []).map((o, oi) => {
         const isOk = (q.ans || []).includes(oi);
         const keyTxt = kind === "tf" ? (oi === 0 ? "✓" : "✕") : (letters[oi] + ".");
         return '<div class="qdir-opt-row' + (isOk ? ' is-correct' : '') + '">' + keyTxt + ' ' + escapeHtml(o) + (isOk ? ' ✓' : '') + '</div>';
       }).join("");
-      return '<div class="qdir-item' + (inWrong ? ' is-wrong' : '') + '" data-qdir-id="' + escapeHtml(q.id) + '">' +
+      return '<div class="qdir-item' + (inWrong ? ' is-wrong' : '') + (inFav ? ' is-fav' : '') + '" data-qdir-id="' + escapeHtml(q.id) + '">' +
         '<div class="qdir-item-head">' +
           '<div class="qdir-badges">' +
             '<span class="qdir-idx">#' + (idx + 1) + '</span>' +
@@ -1783,6 +2014,7 @@ JS_CONTENT = r"""
             (scopeLabel ? '<span class="q-src-badge">' + escapeHtml(scopeLabel) + '</span>' : '') +
           '</div>' +
           '<div class="qdir-item-acts">' +
+            '<button type="button" class="qdir-fav-btn' + (inFav ? ' is-fav' : '') + '" data-qdir-fav="' + escapeHtml(q.id) + '">' + (inFav ? '★ 已收藏' : '☆ 收藏') + '</button>' +
             '<button type="button" class="qdir-wrong-btn' + (inWrong ? ' in-wrong' : '') + '" data-qdir-wrong="' + escapeHtml(q.id) + '">' + (inWrong ? '✓ 移出错题本' : '＋ 加入错题本') + '</button>' +
             '<button type="button" class="mini-btn" data-qdir-ans="' + escapeHtml(q.id) + '">看答案</button>' +
             '<button type="button" class="mini-btn" data-qdir-go="' + escapeHtml(q.id) + '">去做此题</button>' +
@@ -1811,6 +2043,10 @@ JS_CONTENT = r"""
         const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
       }
       rawList = pool.slice(0, limit);
+    } else if (mode === "fav") {
+      const favSet = new Set(state.favQs || []);
+      const pool = getAllQuestionsFlat().filter((q) => favSet.has(q.id));
+      rawList = applyQuizFiltersToPool(pool, false);
     } else if (mode === "wrong") {
       const wrongSet = new Set(state.wrongQs || []);
       const pool = getAllQuestionsFlat().filter((q) => wrongSet.has(q.id));
@@ -1858,9 +2094,11 @@ JS_CONTENT = r"""
       prevBtn.style.display = "none";
       subBtn.style.display = "none";
       nextBtn.style.display = "none";
-      const msg = quizMode === "wrong" && !(state.wrongQs || []).length
-        ? "当前错题本为空，太棒了！可以切换具体章节、自测卷或尝试全书随机抽测。"
-        : "当前筛选条件下没有匹配的题目，请调整上方题型或来源筛选。";
+      const msg = quizMode === "fav" && !(state.favQs || []).length
+        ? "当前收藏夹为空，可以在刷题或题库总览中点击「☆ 收藏本题」把重点题收进来。"
+        : (quizMode === "wrong" && !(state.wrongQs || []).length
+          ? "当前错题本为空，太棒了！可以切换具体章节、自测卷或尝试全书随机抽测。"
+          : "当前筛选条件下没有匹配的题目，请调整上方题型或来源筛选。");
       stage.innerHTML = '<div class="quiz-summary"><p style="color:var(--muted);">' + msg + '</p></div>';
       return;
     }
@@ -1883,7 +2121,7 @@ JS_CONTENT = r"""
       }
       const modeTitle = isMock
         ? MOCK_EXAMS[quizMode].title
-        : (CH_NAMES[quizMode] || (quizMode === "wrong" ? "错题本重刷" : "全书随机抽测"));
+        : (CH_NAMES[quizMode] || (quizMode === "fav" ? "收藏夹专刷" : quizMode === "wrong" ? "错题本重刷" : "全书随机抽测"));
       stage.innerHTML =
         '<div class="quiz-summary">' +
           '<div style="font-size:13px;color:var(--muted);">' + escapeHtml(modeTitle) + '</div>' +
@@ -1891,6 +2129,7 @@ JS_CONTENT = r"""
           '<p style="font-size:13px;color:var(--muted);margin:0 0 14px;">' + (pct === 100 ? "全部答对！本组知识点掌握非常扎实。" : "错题已自动收入“错题本重刷”，可随时针对薄弱点回看。" + (isMock ? " 下方还有本卷简答题参考答案可供核对。" : "")) + '</p>' +
           '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
             '<button type="button" class="btn-primary" id="quiz-again-btn">🔄 再测一次</button>' +
+            ((state.favQs || []).length ? '<button type="button" class="btn-secondary" id="quiz-go-fav-btn">⭐ 刷收藏夹 (' + state.favQs.length + ')</button>' : '') +
             ((state.wrongQs || []).length ? '<button type="button" class="btn-secondary" id="quiz-go-wrong-btn">刷错题本 (' + state.wrongQs.length + ')</button>' : '') +
           '</div>' +
         '</div>';
@@ -1941,6 +2180,7 @@ JS_CONTENT = r"""
     }
 
     const inWrong = Array.isArray(state.wrongQs) && state.wrongQs.includes(q.id);
+    const inFav = Array.isArray(state.favQs) && state.favQs.includes(q.id);
     stage.innerHTML =
       '<div class="quiz-q-card">' +
         '<div class="q-badge-row">' +
@@ -1950,6 +2190,7 @@ JS_CONTENT = r"""
         '<div class="quiz-q-head">' +
           '<p class="quiz-q-text">' + escapeHtml(q.q) + '</p>' +
           '<div style="display:flex;gap:5px;flex-wrap:wrap;flex-shrink:0;">' +
+            '<button type="button" class="qdir-fav-btn' + (inFav ? ' is-fav' : '') + '" data-toggle-fav="' + escapeHtml(q.id) + '">' + (inFav ? '★ 已收藏' : '☆ 收藏本题') + '</button>' +
             '<button type="button" class="qdir-wrong-btn' + (inWrong ? ' in-wrong' : '') + '" data-toggle-wrong="' + escapeHtml(q.id) + '">' + (inWrong ? '✓ 已在错题本' : '＋ 加入错题本') + '</button>' +
             (quizAnswered ? '<button type="button" class="mini-btn" id="quiz-retry-one-btn" title="清除本题作答并重新选择">↺ 重做此题</button>' : '') +
           '</div>' +
@@ -1987,6 +2228,21 @@ JS_CONTENT = r"""
   /* ===== 3D Flip Flashcards Engine ===== */
   let fcList = [];
   let fcIdx = 0;
+  let fcDragAnim = null;
+
+  function cancelFcDragAnim() {
+    if (fcDragAnim) {
+      const a = fcDragAnim;
+      fcDragAnim = null;
+      try { a.cancel(); } catch (e) {}
+    }
+    const cardEl = document.getElementById("fc-card");
+    if (cardEl) {
+      cardEl.classList.remove("is-dragging");
+      cardEl.style.transform = "";
+      cardEl.style.setProperty("--fc-sheen", "0");
+    }
+  }
 
   function buildFlashcards(scope) {
     const all = Array.from(document.querySelectorAll(".card")).filter((c) => c.dataset.userHidden !== "1");
@@ -2005,6 +2261,7 @@ JS_CONTENT = r"""
     const counter = document.getElementById("fc-counter");
     const masterBtn = document.getElementById("fc-master-btn");
     if (!front || !back || !cardEl) return;
+    cancelFcDragAnim();
     cardEl.classList.remove("is-flipped");
     if (!fcList.length) {
       if (counter) counter.textContent = "0 / 0";
@@ -2025,13 +2282,13 @@ JS_CONTENT = r"""
       '<span class="fc-corner">正面 · 考点提问</span>' +
       '<div class="fc-meta"><span>' + escapeHtml(chTitle) + '</span>' + (c.dataset.pages ? '<span class="tag tag-page">' + escapeHtml(c.dataset.pages) + '</span>' : '') + '</div>' +
       '<h3 class="fc-q-title">' + escapeHtml(title) + '</h3>' +
-      '<span class="fc-hint">点击卡片任意位置或按 Space 翻面</span>';
+      '<span class="fc-hint">点击或按住左右滑动翻面 · 按 Space 翻转</span>';
     back.innerHTML =
       '<span class="fc-corner">背面 · 速背要点</span>' +
       '<div class="fc-meta" style="justify-content:flex-start;margin-top:10px;"><strong>' + escapeHtml(title) + '</strong></div>' +
       '<div class="fc-back-body">' + brief + '</div>' +
       (sum ? '<div class="fc-back-sum">💡 ' + sum + '</div>' : '') +
-      '<div class="fc-back-foot">再次点击卡片翻回正面</div>';
+      '<div class="fc-back-foot">再次点击或按住左右滑动翻回正面</div>';
   }
 
   /* ===== Modals ===== */
@@ -2098,7 +2355,14 @@ JS_CONTENT = r"""
       updateTopbarHeightVar();
     }
     setTopbarCompact(window.innerWidth <= 900 ? true : !!state.compactTopbar);
-    window.addEventListener("resize", updateTopbarHeightVar);
+    window.addEventListener("resize", () => {
+      updateTopbarHeightVar();
+      updateNavPillInk();
+    });
+    updateNavPillInk();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => requestAnimationFrame(updateNavPillInk)).catch(() => {});
+    }
     if (tbToggle) tbToggle.addEventListener("click", () => { setTopbarCompact(!topbar.classList.contains("is-compact")); safeSaveState(); });
 
     // Topbar main tabs
@@ -2139,6 +2403,11 @@ JS_CONTENT = r"""
       applyAmbient(e.target.checked);
       safeSaveState();
     });
+    document.getElementById("motion-mode-select")?.addEventListener("change", (e) => {
+      applyMotionMode(e.target.value);
+      safeSaveState();
+      showToast(e.target.value === "enhanced" ? "已开启 ✨ 增强灵动动效" : "已切换 ⚡ 默认简约动效");
+    });
     document.getElementById("builtin-cloze-toggle")?.addEventListener("change", (e) => {
       applyBuiltinCloze(e.target.checked);
       safeSaveState();
@@ -2173,7 +2442,12 @@ JS_CONTENT = r"""
         sidebar.classList.toggle("open", willOpen);
         overlay.classList.toggle("open", willOpen);
       } else {
-        document.body.classList.toggle("sidebar-collapsed");
+        if (document.body.classList.contains("sidebar-auto-hidden")) {
+          document.body.classList.remove("sidebar-auto-hidden");
+          document.body.classList.remove("sidebar-collapsed");
+        } else {
+          document.body.classList.toggle("sidebar-collapsed");
+        }
       }
       hideNavTooltip();
     });
@@ -2191,9 +2465,23 @@ JS_CONTENT = r"""
         const cid = expBtn.dataset.navExp;
         state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
         const idx = state.expandedNavChapters.indexOf(cid);
-        if (idx >= 0) state.expandedNavChapters.splice(idx, 1);
-        else state.expandedNavChapters.push(cid);
-        syncSidebarExpandState();
+        const willOpen = idx < 0;
+        if (willOpen) state.expandedNavChapters.push(cid);
+        else state.expandedNavChapters.splice(idx, 1);
+        const li = expBtn.closest(".nav-ch-item");
+        const sub = li?.querySelector(".nav-sub-list");
+        expBtn.classList.toggle("open", willOpen);
+        expBtn.setAttribute("aria-expanded", String(willOpen));
+        expBtn.title = willOpen ? "收起本章题目列表" : "展开本章具体题目";
+        if (sub) animateHiddenToggle(sub, willOpen);
+        const expAllBtn = document.getElementById("sidebar-expand-cards-btn");
+        if (expAllBtn) {
+          const expSet = new Set(state.expandedNavChapters);
+          const allItems = Array.from(document.querySelectorAll(".nav-ch-item[data-nav-ch]"));
+          const allOpen = allItems.length > 0 && allItems.every((x) => expSet.has(x.dataset.navCh));
+          expAllBtn.textContent = allOpen ? "收起题目" : "展开题目";
+          expAllBtn.title = allOpen ? "一键收起各章具体题目目录" : "一键展开各章具体题目目录";
+        }
         safeSaveState();
         hideNavTooltip();
         return;
@@ -2302,10 +2590,32 @@ JS_CONTENT = r"""
       const on = document.body.classList.toggle("show-summaries");
       e.currentTarget.classList.toggle("active", on);
     });
-    // Hero collapsible guide + interactive micro-demos (v2.3.0)
+    // Hero collapsible guide + interactive micro-demos (v2.4.0)
     document.getElementById("hero-toggle-btn")?.addEventListener("click", () => {
-      applyHeroCollapsed(!state.heroCollapsed);
+      const heroEl = document.getElementById("hero-guide");
+      animateContainerToggle(heroEl, () => applyHeroCollapsed(!state.heroCollapsed));
       safeSaveState();
+    });
+    document.getElementById("demo-quiz-box")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-demo-toggle]");
+      if (!btn) return;
+      const tip = document.getElementById("demo-quiz-tip");
+      if (btn.dataset.demoToggle === "fav") {
+        const on = btn.classList.toggle("is-fav");
+        btn.textContent = on ? "★ 已收藏示例" : "☆ 收藏本题";
+        if (tip) tip.textContent = on ? "已加入收藏夹示例" : "已从收藏夹移除";
+      } else {
+        const on = btn.classList.toggle("is-wrong");
+        btn.textContent = on ? "✓ 已在错题本" : "＋ 加入错题本";
+        if (tip) tip.textContent = on ? "已加入错题本示例" : "已移出错题本示例";
+      }
+    });
+    document.getElementById("demo-tl-box")?.addEventListener("click", (e) => {
+      const dot = e.target.closest("[data-demo-tl]");
+      if (!dot) return;
+      document.querySelectorAll("#demo-tl-box .demo-tl-dot").forEach((d) => d.classList.toggle("active", d === dot));
+      const cap = document.getElementById("demo-tl-caption");
+      if (cap) cap.textContent = dot.dataset.demoTl || "";
     });
     document.getElementById("demo-cloze-box")?.addEventListener("click", (e) => {
       const chip = e.target.closest(".demo-cloze-chip");
@@ -2404,18 +2714,24 @@ JS_CONTENT = r"""
 
     // Hub tabs & collapse
     hubTog?.addEventListener("click", () => {
-      const collapsed = hubEl.classList.toggle("collapsed");
-      hubTog.textContent = collapsed ? "展开速查总舱 ▼" : "收起速查总舱 ▲";
+      animateContainerToggle(hubEl, () => {
+        const collapsed = hubEl.classList.toggle("collapsed");
+        hubTog.textContent = collapsed ? "展开速查总舱 ▼" : "收起速查总舱 ▲";
+      });
     });
     document.querySelectorAll(".hub-tab[data-pane]").forEach((tab) => {
       tab.addEventListener("click", () => {
-        document.querySelectorAll(".hub-tab").forEach((x) => x.classList.remove("active"));
-        tab.classList.add("active");
-        document.querySelectorAll(".hub-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + tab.dataset.pane));
-        if (hubEl.classList.contains("collapsed")) {
-          hubEl.classList.remove("collapsed");
-          if (hubTog) hubTog.textContent = "收起速查总舱 ▲";
-        }
+        const mutate = () => {
+          document.querySelectorAll(".hub-tab").forEach((x) => x.classList.remove("active"));
+          tab.classList.add("active");
+          document.querySelectorAll(".hub-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + tab.dataset.pane));
+          if (hubEl.classList.contains("collapsed")) {
+            hubEl.classList.remove("collapsed");
+            if (hubTog) hubTog.textContent = "收起速查总舱 ▲";
+          }
+        };
+        if (hubEl && hubEl.classList.contains("collapsed")) animateContainerToggle(hubEl, mutate);
+        else mutate();
       });
     });
     document.getElementById("toggle-all-mnem")?.addEventListener("click", () => {
@@ -2760,8 +3076,10 @@ JS_CONTENT = r"""
       const mmTog = e.target.closest(".mm-toggle-btn");
       if (mmTog) {
         const box = mmTog.closest(".mindmap-box");
-        const col = box.classList.toggle("collapsed");
-        mmTog.textContent = col ? "展开导图 ▼" : "收起导图 ▲";
+        animateContainerToggle(box, () => {
+          const col = box.classList.toggle("collapsed");
+          mmTog.textContent = col ? "展开导图 ▼" : "收起导图 ▲";
+        });
         syncGlobalMindmapBtn();
         return;
       }
@@ -2828,7 +3146,8 @@ JS_CONTENT = r"""
       // Card title collapse
       const titleEl = e.target.closest(".card-title");
       if (titleEl) {
-        titleEl.closest(".card")?.classList.toggle("is-collapsed");
+        const cardEl = titleEl.closest(".card");
+        animateContainerToggle(cardEl, () => cardEl?.classList.toggle("is-collapsed"));
         return;
       }
 
@@ -2855,21 +3174,27 @@ JS_CONTENT = r"""
         applyInPlaceBlind(card, !card.classList.contains("is-blind"));
       } else if (act === "peek") {
         const isGlobalFull = document.body.classList.contains("mode-full");
-        if (isGlobalFull) {
-          card.classList.remove("force-open");
-          card.classList.toggle("force-close");
-        } else {
-          card.classList.remove("force-close");
-          card.classList.toggle("force-open");
-        }
-        syncCardPeekBtn(card);
+        animateContainerToggle(card, () => {
+          if (isGlobalFull) {
+            card.classList.remove("force-open");
+            card.classList.toggle("force-close");
+          } else {
+            card.classList.remove("force-close");
+            card.classList.toggle("force-open");
+          }
+          syncCardPeekBtn(card);
+        });
         if (card.classList.contains("is-blind")) applyInPlaceBlind(card, true);
       } else if (act === "viz") {
-        const on = card.classList.toggle("show-viz");
-        actEl.classList.toggle("active", on);
+        animateContainerToggle(card, () => {
+          const on = card.classList.toggle("show-viz");
+          actEl.classList.toggle("active", on);
+        });
       } else if (act === "summary") {
-        const on = card.classList.toggle("show-summary");
-        actEl.classList.toggle("active", on);
+        animateContainerToggle(card, () => {
+          const on = card.classList.toggle("show-summary");
+          actEl.classList.toggle("active", on);
+        });
       } else if (act === "star") {
         if (state.starred[id]) delete state.starred[id];
         else state.starred[id] = true;
@@ -2882,9 +3207,10 @@ JS_CONTENT = r"""
       } else if (act === "memo") {
         const box = card.querySelector(".user-memo-box");
         if (box) {
-          box.hidden = !box.hidden;
-          actEl.classList.toggle("active", !box.hidden);
-          if (!box.hidden) box.querySelector(".user-memo-editor")?.focus();
+          const willShow = box.hidden;
+          actEl.classList.toggle("active", willShow);
+          animateHiddenToggle(box, willShow);
+          if (willShow) setTimeout(() => box.querySelector(".user-memo-editor")?.focus(), 40);
         }
       } else if (act === "clear-memo") {
         const ed = card.querySelector(".user-memo-editor");
@@ -3229,6 +3555,27 @@ JS_CONTENT = r"""
     document.getElementById("qdir-scope-select")?.addEventListener("change", (e) => { qdirScope = e.target.value; renderQuizDirectory(); });
     document.getElementById("qdir-type-select")?.addEventListener("change", (e) => { qdirType = e.target.value; renderQuizDirectory(); });
     document.getElementById("qdir-search")?.addEventListener("input", (e) => { qdirQuery = e.target.value; renderQuizDirectory(); });
+    document.getElementById("qdir-start-fav-btn")?.addEventListener("click", () => {
+      switchQuizSubView("practice");
+      startQuiz("fav");
+    });
+    document.getElementById("qdir-clear-fav-btn")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      if (!(state.favQs || []).length) { showToast("收藏夹已经是空的"); return; }
+      if (btn.dataset.confirm !== "1") {
+        btn.dataset.confirm = "1";
+        btn.textContent = "确认清空?";
+        setTimeout(() => { btn.dataset.confirm = ""; btn.textContent = "清空收藏夹"; }, 3000);
+        return;
+      }
+      btn.dataset.confirm = "";
+      btn.textContent = "清空收藏夹";
+      state.favQs = [];
+      safeSaveState();
+      updateFavBadge();
+      renderQuizDirectory();
+      showToast("已清空收藏夹");
+    });
     document.getElementById("qdir-start-wrong-btn")?.addEventListener("click", () => {
       switchQuizSubView("practice");
       startQuiz("wrong");
@@ -3251,6 +3598,12 @@ JS_CONTENT = r"""
       showToast("已清空错题本");
     });
     document.getElementById("qdir-list")?.addEventListener("click", (e) => {
+      const fBtn = e.target.closest("[data-qdir-fav]");
+      if (fBtn) {
+        toggleFavQuestion(fBtn.dataset.qdirFav);
+        renderQuizDirectory();
+        return;
+      }
       const wBtn = e.target.closest("[data-qdir-wrong]");
       if (wBtn) {
         toggleWrongQuestion(wBtn.dataset.qdirWrong);
@@ -3261,8 +3614,9 @@ JS_CONTENT = r"""
       if (aBtn) {
         const box = aBtn.closest(".qdir-item")?.querySelector(".qdir-ans-box");
         if (box) {
-          box.hidden = !box.hidden;
-          aBtn.textContent = box.hidden ? "看答案" : "收起答案";
+          const willShow = box.hidden;
+          aBtn.textContent = willShow ? "收起答案" : "看答案";
+          animateHiddenToggle(box, willShow);
         }
         return;
       }
@@ -3302,8 +3656,10 @@ JS_CONTENT = r"""
       const btn = e.target.closest("[data-sa-toggle]");
       if (!btn) return;
       const item = btn.closest(".mock-sa-item");
-      const open = item.classList.toggle("open");
-      btn.textContent = open ? "🙈 收起答案" : "👁 查看参考答案";
+      animateContainerToggle(item, () => {
+        const open = item.classList.toggle("open");
+        btn.textContent = open ? "🙈 收起答案" : "👁 查看参考答案";
+      });
     });
     document.getElementById("quiz-restart-btn")?.addEventListener("click", () => {
       startQuiz(quizMode);
@@ -3331,6 +3687,12 @@ JS_CONTENT = r"""
         renderQuizStage();
         return;
       }
+      const toggleFavBtn = e.target.closest("[data-toggle-fav]");
+      if (toggleFavBtn) {
+        toggleFavQuestion(toggleFavBtn.dataset.toggleFav);
+        renderQuizStage();
+        return;
+      }
       const toggleWrongBtn = e.target.closest("[data-toggle-wrong]");
       if (toggleWrongBtn) {
         toggleWrongQuestion(toggleWrongBtn.dataset.toggleWrong);
@@ -3340,6 +3702,7 @@ JS_CONTENT = r"""
       const jp = e.target.closest("[data-quiz-jump]");
       if (jp) { jumpToCard(jp.dataset.quizJump); return; }
       if (e.target.closest("#quiz-again-btn")) { startQuiz(quizMode); return; }
+      if (e.target.closest("#quiz-go-fav-btn")) { startQuiz("fav"); return; }
       if (e.target.closest("#quiz-go-wrong-btn")) { startQuiz("wrong"); return; }
     });
     document.getElementById("quiz-submit-btn")?.addEventListener("click", submitCurrentQuiz);
@@ -3364,8 +3727,114 @@ JS_CONTENT = r"""
       showToast("已打乱闪卡顺序");
     });
     const fcCardEl = document.getElementById("fc-card");
+    let fcPointerDown = false, fcPointerId = null, fcLockedHoriz = false, fcSuppressClick = false;
+    let fcStartX = 0, fcStartY = 0, fcLastX = 0, fcLastT = 0, fcVelX = 0;
+
+    fcCardEl?.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target.closest("a, button, input")) return;
+      cancelFcDragAnim();
+      fcPointerDown = true;
+      fcPointerId = e.pointerId;
+      fcLockedHoriz = false;
+      fcStartX = fcLastX = e.clientX;
+      fcStartY = e.clientY;
+      fcLastT = performance.now();
+      fcVelX = 0;
+    });
+    fcCardEl?.addEventListener("pointermove", (e) => {
+      if (!fcPointerDown || e.pointerId !== fcPointerId) return;
+      const dx = e.clientX - fcStartX;
+      const dy = e.clientY - fcStartY;
+      if (!fcLockedHoriz) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          fcLockedHoriz = true;
+          fcCardEl.classList.add("is-dragging");
+          try { fcCardEl.setPointerCapture(e.pointerId); } catch (err) {}
+        } else {
+          return;
+        }
+      }
+      const now = performance.now();
+      const dt = Math.max(1, now - fcLastT);
+      fcVelX = (e.clientX - fcLastX) / dt;
+      fcLastX = e.clientX;
+      fcLastT = now;
+
+      const isFlipped = fcCardEl.classList.contains("is-flipped");
+      const out = computeDragFlipOutcome(dx, fcVelX, fcCardEl.offsetWidth, isFlipped);
+      const lift = 1 + Math.min(0.025, Math.abs(out.deltaDeg) / 4000);
+      fcCardEl.style.transform = "rotateY(" + out.curDeg.toFixed(1) + "deg) scale(" + lift.toFixed(3) + ")";
+      const sheen = Math.min(1, Math.abs(Math.sin((out.deltaDeg * Math.PI) / 180)));
+      fcCardEl.style.setProperty("--fc-sheen", sheen.toFixed(2));
+    });
+    const finishFcDrag = (e) => {
+      if (!fcPointerDown || (e.pointerId !== undefined && e.pointerId !== fcPointerId)) return;
+      const wasLocked = fcLockedHoriz;
+      const dx = e.clientX - fcStartX;
+      const dy = e.clientY - fcStartY;
+      fcPointerDown = false;
+      fcLockedHoriz = false;
+      try { if (fcPointerId !== null) fcCardEl.releasePointerCapture(fcPointerId); } catch (err) {}
+      fcPointerId = null;
+
+      if (!wasLocked) {
+        if (e.type !== "pointercancel" && Math.hypot(dx, dy) < 8) {
+          fcCardEl.classList.toggle("is-flipped");
+          fcSuppressClick = true;
+          setTimeout(() => { fcSuppressClick = false; }, 120);
+        }
+        return;
+      }
+
+      fcSuppressClick = true;
+      setTimeout(() => { fcSuppressClick = false; }, 120);
+      fcCardEl.classList.remove("is-dragging");
+      const isFlipped = fcCardEl.classList.contains("is-flipped");
+      const out = computeDragFlipOutcome(dx, fcVelX, fcCardEl.offsetWidth, isFlipped);
+      if (e.type === "pointercancel") {
+        out.shouldFlip = false;
+        out.targetDeg = out.baseDeg;
+      }
+      const clearDragStyle = () => {
+        fcCardEl.style.transform = "";
+        fcCardEl.style.setProperty("--fc-sheen", "0");
+      };
+
+      if (typeof fcCardEl.animate === "function") {
+        const anim = fcCardEl.animate(
+          [
+            { transform: "rotateY(" + out.curDeg.toFixed(1) + "deg) scale(1.01)" },
+            { transform: "rotateY(" + out.targetDeg.toFixed(1) + "deg) scale(1)" }
+          ],
+          {
+            duration: out.shouldFlip ? 340 : 280,
+            easing: isEnhancedMotion()
+              ? "cubic-bezier(0.22, 1.06, 0.36, 1)"
+              : "cubic-bezier(0.22, 1, 0.36, 1)"
+          }
+        );
+        fcDragAnim = anim;
+        anim.onfinish = () => {
+          if (fcDragAnim === anim) fcDragAnim = null;
+          if (out.shouldFlip) fcCardEl.classList.toggle("is-flipped");
+          clearDragStyle();
+        };
+        anim.oncancel = () => {
+          if (fcDragAnim === anim) fcDragAnim = null;
+          clearDragStyle();
+        };
+      } else {
+        if (out.shouldFlip) fcCardEl.classList.toggle("is-flipped");
+        clearDragStyle();
+      }
+    };
+    fcCardEl?.addEventListener("pointerup", finishFcDrag);
+    fcCardEl?.addEventListener("pointercancel", finishFcDrag);
     fcCardEl?.addEventListener("click", (e) => {
       if (e.target.closest("a, button")) return;
+      if (fcSuppressClick) { fcSuppressClick = false; return; }
+      cancelFcDragAnim();
       fcCardEl.classList.toggle("is-flipped");
     });
     document.getElementById("fc-prev-btn")?.addEventListener("click", () => {
@@ -3430,6 +3899,7 @@ JS_CONTENT = r"""
       state.quizScores = Object.assign({}, state.quizScores, parsed.quizScores || {});
       state.hidden = Array.from(new Set([].concat(state.hidden || [], parsed.hidden || [])));
       state.wrongQs = Array.from(new Set([].concat(state.wrongQs || [], parsed.wrongQs || [])));
+      state.favQs = Array.from(new Set([].concat(state.favQs || [], parsed.favQs || [])));
       const ids = new Set((state.customCards || []).map((c) => c.id));
       (parsed.customCards || []).forEach((c) => {
         if (c && c.id && !ids.has(c.id)) { state.customCards.push(c); ids.add(c.id); }
@@ -3441,6 +3911,7 @@ JS_CONTENT = r"""
       if (parsed.sidebarWidth) state.sidebarWidth = parsed.sidebarWidth;
       if (Array.isArray(parsed.expandedNavChapters)) state.expandedNavChapters = parsed.expandedNavChapters;
       if (typeof parsed.heroCollapsed === "boolean") state.heroCollapsed = parsed.heroCollapsed;
+      if (["enhanced", "default"].includes(parsed.motionMode)) state.motionMode = parsed.motionMode;
       if (Array.isArray(parsed.hubPosRows)) state.hubPosRows = parsed.hubPosRows;
       if (Array.isArray(parsed.timelineItems)) state.timelineItems = parsed.timelineItems;
       if (["auto", "horizontal", "vertical"].includes(parsed.timelineLayout)) state.timelineLayout = parsed.timelineLayout;
@@ -3528,7 +3999,7 @@ JS_CONTENT = r"""
       });
       state = Object.assign({}, DEFAULT_STATE, {
         done: {}, starred: {}, edits: {}, memos: {}, quizScores: {},
-        expandedNavChapters: [], hidden: [], customCards: [], wrongQs: []
+        expandedNavChapters: [], hidden: [], customCards: [], wrongQs: [], favQs: []
       });
       posMaskOn = false;
       tlMaskOn = false;
@@ -3563,7 +4034,7 @@ JS_CONTENT = r"""
         return;
       }
       if (activeView === "flashcard" && !isEditable && !document.querySelector(".modal-backdrop.open")) {
-        if (e.key === " " || e.code === "Space") { e.preventDefault(); fcCardEl?.classList.toggle("is-flipped"); }
+        if (e.key === " " || e.code === "Space") { e.preventDefault(); cancelFcDragAnim(); fcCardEl?.classList.toggle("is-flipped"); }
         else if (e.key === "ArrowLeft") { document.getElementById("fc-prev-btn")?.click(); }
         else if (e.key === "ArrowRight") { document.getElementById("fc-next-btn")?.click(); }
       }
@@ -3579,12 +4050,54 @@ JS_CONTENT = r"""
       }
     });
 
-    // Scroll-spy & silky back-to-top ring
+    // Detailed Scroll-Spy (chapter + exact card) + Sidebar Auto-Follow + Silky Back-to-Top Ring
     const bttBtn = document.getElementById("back-to-top");
     const bttRing = document.getElementById("btt-ring-fg");
     const RING_CIRC = 125.66;
     const chSections = Array.from(document.querySelectorAll(".chapter"));
     const allNavLinks = Array.from(document.querySelectorAll(".nav-link"));
+    const sbScrollEl = document.querySelector(".sidebar-scroll");
+    const locPill = document.getElementById("sidebar-loc-pill");
+    const locTxt = document.getElementById("sidebar-loc-txt");
+    let sidebarManualScrollUntil = 0;
+    let lastSpyHref = "";
+    let lastSpyCardId = "";
+    ["wheel", "touchstart", "pointerdown"].forEach((ev) => {
+      sbScrollEl?.addEventListener(ev, () => { sidebarManualScrollUntil = Date.now() + 1400; }, { passive: true });
+    });
+    locPill?.addEventListener("click", () => {
+      const targetId = locPill.dataset.targetCard;
+      const targetCh = locPill.dataset.targetCh;
+      if (targetCh) {
+        state.expandedNavChapters = Array.isArray(state.expandedNavChapters) ? state.expandedNavChapters : [];
+        if (!state.expandedNavChapters.includes(targetCh)) {
+          state.expandedNavChapters.push(targetCh);
+          syncSidebarExpandState();
+          safeSaveState();
+        }
+      }
+      if (targetId) {
+        const subBtn = sidebar?.querySelector('.nav-sub-btn[data-nav-card="' + targetId + '"]');
+        subBtn?.scrollIntoView({ behavior: isEnhancedMotion() ? "smooth" : "auto", block: "center" });
+      }
+    });
+
+    function autoFollowSidebarTarget(targetEl) {
+      if (!sbScrollEl || !targetEl || window.innerWidth <= 900) return;
+      if (Date.now() < sidebarManualScrollUntil) return;
+      if (document.body.classList.contains("sidebar-collapsed") || document.body.classList.contains("sidebar-auto-hidden")) return;
+      const sr = sbScrollEl.getBoundingClientRect();
+      const tr = targetEl.getBoundingClientRect();
+      const pad = 44;
+      if (tr.top < sr.top + pad || tr.bottom > sr.bottom - pad) {
+        const desired = sbScrollEl.scrollTop + (tr.top - sr.top) - (sr.height * 0.36);
+        sbScrollEl.scrollTo({
+          top: Math.max(0, desired),
+          behavior: isEnhancedMotion() ? "smooth" : "auto"
+        });
+      }
+    }
+
     let scrollTick = false;
     function onScrollUpdate() {
       scrollTick = false;
@@ -3594,21 +4107,68 @@ JS_CONTENT = r"""
       bttBtn?.classList.toggle("show", scrollTop > 220);
       if (bttRing) bttRing.style.strokeDashoffset = (RING_CIRC * (1 - ratio)).toFixed(2);
       if (activeView === "study") {
+        const tbH = (document.getElementById("topbar")?.offsetHeight || 96) + 96;
         let activeHref = "";
-        if (hubEl && hubEl.getBoundingClientRect().top <= 180) activeHref = "#memory-hub";
+        let activeChEl = null;
+        if (hubEl && hubEl.getBoundingClientRect().top <= tbH) activeHref = "#memory-hub";
         for (let i = 0; i < chSections.length; i++) {
           if (chSections[i].style.display === "none") continue;
-          if (chSections[i].getBoundingClientRect().top <= 180) activeHref = "#" + chSections[i].id;
-          else break;
+          if (chSections[i].getBoundingClientRect().top <= tbH) {
+            activeHref = "#" + chSections[i].id;
+            activeChEl = chSections[i];
+          } else break;
         }
+        let activeCardEl = null;
+        if (activeChEl) {
+          const visCards = Array.from(activeChEl.querySelectorAll(".card"))
+            .filter((c) => c.dataset.userHidden !== "1" && c.style.display !== "none");
+          for (let j = 0; j < visCards.length; j++) {
+            if (visCards[j].getBoundingClientRect().top <= tbH + 40) activeCardEl = visCards[j];
+            else break;
+          }
+          if (!activeCardEl && visCards.length) activeCardEl = visCards[0];
+        }
+        const activeCardId = activeCardEl ? activeCardEl.dataset.id : "";
         if (activeHref) {
           allNavLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === activeHref));
+        }
+        if (activeCardId !== activeSubCardId) {
+          activeSubCardId = activeCardId;
+          document.querySelectorAll(".nav-sub-btn[data-nav-card]").forEach((b) => {
+            b.classList.toggle("active", b.dataset.navCard === activeCardId);
+          });
+        }
+        if (locPill && locTxt) {
+          if (activeHref === "#memory-hub") {
+            locPill.hidden = false;
+            locTxt.textContent = "考前速查总舱";
+            locPill.dataset.targetCh = "";
+            locPill.dataset.targetCard = "";
+          } else if (activeChEl && activeCardEl) {
+            const chNum = activeChEl.querySelector(".ch-num")?.textContent.trim() || "";
+            const cTitle = activeCardEl.querySelector('[data-field="title"]')?.textContent.trim() || "";
+            locPill.hidden = false;
+            locTxt.textContent = (chNum ? chNum + " · " : "") + cTitle;
+            locPill.dataset.targetCh = activeChEl.id;
+            locPill.dataset.targetCard = activeCardId;
+          } else {
+            locPill.hidden = true;
+          }
+        }
+        if (activeHref !== lastSpyHref || activeCardId !== lastSpyCardId) {
+          lastSpyHref = activeHref;
+          lastSpyCardId = activeCardId;
+          const activeSub = activeCardId ? sidebar?.querySelector('.nav-sub-btn[data-nav-card="' + activeCardId + '"]') : null;
+          const subVisible = activeSub && !activeSub.closest(".nav-sub-list")?.hidden;
+          const activeChLink = activeHref ? sidebar?.querySelector('.nav-link[href="' + activeHref + '"]') : null;
+          autoFollowSidebarTarget(subVisible ? activeSub : activeChLink);
         }
       }
     }
     window.addEventListener("scroll", () => {
       if (!scrollTick) { scrollTick = true; requestAnimationFrame(onScrollUpdate); }
     }, { passive: true });
+    onScrollUpdate();
     bttBtn?.addEventListener("click", () => {
       const startY = window.scrollY || document.documentElement.scrollTop || 0;
       if (startY <= 0) return;
