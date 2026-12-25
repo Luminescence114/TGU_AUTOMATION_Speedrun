@@ -179,6 +179,7 @@ description: Build or update single-file offline interactive HTML exam review we
 - **自定义挖空与自带挖空解耦**：用户挖空使用 `.u-cloze`，内置高亮/关键词使用 `.kw` / `.diff-kw`；设置页支持单独开关 `html.builtin-cloze-off`。
 - **多行安全划词浮层工具条（绝不拖拽即染色）**：
   - 使用 `TreeWalker` 实现 `formatRangeByTextNodes`，逐个安全拆分文本节点，跨多行/跨 `<p>`/`<li>`/`①②③` 标注绝不破坏排版结构；
+  - **荧光高亮与波浪线必须正交不冲突**：荧光底色使用 `mark.u-hl.hl-*`（替换分组 `mark.u-hl:not(.hl-line), mark:not(.hl-line)`），波浪线使用独立通道 `span.u-wave.hl-line`（分组 `span.u-wave, mark.hl-line` 兼容旧版存档）；`splitTextOutOfAncestors` 剥离目标外层祖先时**必须暂存并按原层级重包非匹配的中间内联包裹标签**；波浪线 CSS **禁止**写 `background: transparent !important`；点击已有标注同样走 `formatRangeByTextNodes`（再次点 `〰️ 波浪线` 执行 `clear-wave` 保留荧光底色）；
   - `mousedown` 阶段锁存选区，禁止嵌套标签；初始化前保存每张卡纯净快照，确保 `↺ 恢复原版` 与 `Ctrl+Z` 多步撤销；
   - 新增自定义卡片支持 `{{关键词}}` 快捷挖空语法。
 - **5 套开源中文字体（默认联网开启 + 离线静默回退）**：
@@ -270,6 +271,7 @@ description: Build or update single-file offline interactive HTML exam review we
 | **手机端宽图小到看不清** | 多子图 SVG 套用 `max-width: 100%` 被压到 320px 宽 | 自动识别宽图保留 `min-width: 580px` 单指横滑 + 全站点击图片打开全屏缩放与 `↻ 横屏` 灯箱 |
 | **手机端搜索放大 / 按钮太矮难按** | `.search-input` 字号 `< 16px` 触发系统放大；筛选标签折多行；选项太矮 | 手机端 `.search-input` 固定 `16px`；`.filter-row` 单行横滑；`.quiz-opt` 保持 `min-height: 44px`；弹窗加 `max-height: 86vh; overflow-y: auto` |
 | **误触划词染色 / 编辑无法撤销** | 拖拽选中即染色易误染；直接覆盖文本无快照 | 坚持选区浮层触发 + `TreeWalker` 安全拆分文本节点；初始化保存纯净快照保障 `↺ 恢复原版` 与 `Ctrl+Z` |
+| **荧光高亮与波浪线互相覆盖/冲突** | 两者共用 `mark.u-hl` 替换分组、`splitTextOutOfAncestors` 丢弃中间非目标标签、`mark.hl-line` 含 `background: transparent !important`，以及点击已有标注粗暴覆盖 `className` | 将波浪线拆为正交 `span.u-wave.hl-line`（荧光分组排除 `.hl-line`）；`splitTextOutOfAncestors` 保留并重包非目标中间标签；点击已有标注统一走 `formatRangeByTextNodes` 并移除 `background: transparent !important` |
 | **Windows 下 Git 代理 TLS 报错 / SHA-256 不一致** | 代理下 HTTP/2 易触发 `TLS connect error`；CRLF 换行与线上 LF 哈希不同 | Git 加 `-c http.proxy=... -c http.version=HTTP/1.1`；比对本地与线上 SHA-256 前先将 `\r\n` 归一化为 `\n` |
 
 ---
