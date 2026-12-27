@@ -1,38 +1,5 @@
 [
   {
-    "slug": "icn",
-    "branch": "icn",
-    "visibility": "public",
-    "title": "工业控制网络",
-    "subtitle": "CH1–CH6（36 卡 / 19 SVG / 3D 轿车 CAN / 6 实验 / 30 题 / 22 闪卡 / 4 模拟卷）：默认全章与章节大标题、防混表划词标注、公式卡片网格、左上目录开关与无卡顿切换",
-    "version": "v2.1.0",
-    "tag": "专业课",
-    "category": "专业课",
-    "semester": "专业核心",
-    "icon": "ICN",
-    "downloadName": "工业控制网络期末复习指南.html",
-    "accent": "#2563eb",
-    "keywords": [
-      "CAN总线",
-      "CRC计算",
-      "OSI七层",
-      "CSMA/CD",
-      "3D拓扑"
-    ],
-    "stats": {
-      "chapters": 5,
-      "cards": 36,
-      "quizzes": 30,
-      "flashcards": 22
-    },
-    "storage": {
-      "key": "icn_review_guide_v3_state",
-      "masteredField": "mastered",
-      "starredField": "starred",
-      "wrongField": "wrongQuizIds"
-    }
-  },
-  {
     "slug": "xigai",
     "branch": "xigai",
     "visibility": "public",
