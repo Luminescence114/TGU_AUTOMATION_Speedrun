@@ -1142,6 +1142,7 @@ const SKILL_URL = {skill_url_json};
   let assetsFolders = new Set();
   let assetsFiles = [];
   let assetsLoaded = false;
+  let isUploadingAssets = false;
   let currentFolder = "";
   let fileSearchQuery = "";
   let fileTypeFilter = "all";
@@ -1759,7 +1760,7 @@ const SKILL_URL = {skill_url_json};
       mount.innerHTML = `<div class="empty-state">⏳ 正在加载私有库 <code>${{ASSETS_BRANCH}}</code> 文件树…</div>`;
     }}
     try {{
-      const r = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/git/trees/${{encodeURIComponent(ASSETS_BRANCH)}}?recursive=1`, {{
+      const r = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/git/trees/${{encodeURIComponent(ASSETS_BRANCH)}}?recursive=1&_t=${{Date.now()}}`, {{
         headers: ghHeaders(false),
         cache: "no-store"
       }});
@@ -1928,57 +1929,123 @@ const SKILL_URL = {skill_url_json};
     `).join("");
   }}
 
+  function xhrPutJson(url, token, payloadObj, onUploadPct) {{
+    return new Promise((resolve, reject) => {{
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", url, true);
+      xhr.setRequestHeader("Authorization", `Bearer ${{token}}`);
+      xhr.setRequestHeader("Accept", "application/vnd.github+json");
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.upload.onprogress = ev => {{
+        if (ev.lengthComputable && typeof onUploadPct === "function") {{
+          onUploadPct(Math.min(100, Math.round((ev.loaded / ev.total) * 100)));
+        }}
+      }};
+      xhr.onload = () => {{
+        let json = null;
+        try {{ json = JSON.parse(xhr.responseText || "null"); }} catch (e) {{}}
+        resolve({{ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, json }});
+      }};
+      xhr.onerror = () => reject(new Error("网络请求失败，请检查代理或连接"));
+      xhr.send(JSON.stringify(payloadObj));
+    }});
+  }}
+
   async function uploadFilesToFolder(fileList, targetFolder) {{
     const tok = getToken();
     if (!tok) {{ switchPane("settings"); toast("请先配置 GitHub Token"); return; }}
+    if (isUploadingAssets) {{ toast("正在上传中，请稍候…"); return; }}
     const files = Array.from(fileList || []);
     if (!files.length) return;
+
+    isUploadingAssets = true;
+    const triggerBtn = $("#uploadTriggerBtn");
+    if (triggerBtn) triggerBtn.disabled = true;
     showBanner("#filesOkBanner", ""); showBanner("#filesErrBanner", "");
     const prog = $("#uploadProgressBox");
     const progTxt = $("#uploadProgressText");
     const progFill = $("#uploadProgressFill");
     prog.classList.add("show");
+    progFill.style.width = "4%";
 
-    const headers = {{ Authorization: `Bearer ${{tok}}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }};
+    const setFileBar = (fileIdx, filePct, label) => {{
+      const overall = Math.round(((fileIdx + filePct / 100) / files.length) * 100);
+      progFill.style.width = `${{Math.max(4, Math.min(100, overall))}}%`;
+      progTxt.textContent = label;
+    }};
+
     let okCount = 0;
     const errs = [];
-    for (let i = 0; i < files.length; i++) {{
-      const file = files[i];
-      progFill.style.width = `${{Math.round((i / files.length) * 100)}}%`;
-      progTxt.textContent = `正在上传 ${{i + 1}} / ${{files.length}}：${{file.name}}（${{fmtSize(file.size)}}）…`;
-      const safeName = file.name.trim();
-      if (!safeName || safeName.includes("/") || safeName.includes("\\\\") || safeName.includes("..")) {{
-        errs.push(`${{file.name}}：文件名不合法`);
-        continue;
+    try {{
+      for (let i = 0; i < files.length; i++) {{
+        const file = files[i];
+        const safeName = file.name.trim();
+        if (!safeName || safeName.includes("/") || safeName.includes("\\\\") || safeName.includes("..")) {{
+          errs.push(`${{file.name}}：文件名不合法`);
+          continue;
+        }}
+        if (file.size > MAX_UPLOAD_BYTES) {{
+          errs.push(`${{file.name}}：超过 25 MB 上限（${{fmtSize(file.size)}}）`);
+          continue;
+        }}
+        try {{
+          setFileBar(i, 10, `正在读取 ${{i + 1}} / ${{files.length}}：${{file.name}}（${{fmtSize(file.size)}}）…`);
+          const b64 = await fileToBase64(file);
+          const fullPath = targetFolder ? `${{targetFolder}}/${{safeName}}` : safeName;
+          const putUrl = `https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(fullPath)}}`;
+          const existing = assetsFiles.find(x => x.path === fullPath);
+          const body = {{
+            message: `chore(assets): upload ${{fullPath}}`,
+            content: b64,
+            branch: ASSETS_BRANCH
+          }};
+          if (existing && existing.sha) body.sha = existing.sha;
+
+          const sendPut = payload => xhrPutJson(putUrl, tok, payload, pct => {{
+            const mapped = 15 + Math.round(pct * 0.77);
+            setFileBar(
+              i,
+              mapped,
+              pct < 100
+                ? `正在上传 ${{i + 1}} / ${{files.length}}：${{file.name}}（${{pct}}%）…`
+                : `等待 GitHub 写入提交：${{file.name}}…`
+            );
+          }});
+
+          let res = await sendPut(body);
+          if (!res.ok && (res.status === 422 || res.status === 409)) {{
+            setFileBar(i, 92, `检测到同名文件或状态冲突，正在拉取最新 SHA 并自动重试：${{file.name}}…`);
+            const metaRes = await fetch(`${{putUrl}}?ref=${{encodeURIComponent(ASSETS_BRANCH)}}&_t=${{Date.now()}}`, {{
+              headers: ghHeaders(false),
+              cache: "no-store"
+            }});
+            if (metaRes.ok) {{
+              const liveMeta = await metaRes.json();
+              if (liveMeta && liveMeta.sha) {{
+                body.sha = liveMeta.sha;
+                res = await sendPut(body);
+              }}
+            }}
+          }}
+          if (!res.ok) {{
+            const msg = (res.json && res.json.message) ? `: ${{res.json.message}}` : "";
+            throw new Error(`HTTP ${{res.status}}${{msg}}`);
+          }}
+          setFileBar(i, 100, `✅ 已上传 ${{i + 1}} / ${{files.length}}：${{file.name}}`);
+          okCount++;
+        }} catch (err) {{
+          errs.push(`${{file.name}}：${{err.message}}`);
+        }}
       }}
-      if (file.size > MAX_UPLOAD_BYTES) {{
-        errs.push(`${{file.name}}：超过 25 MB 上限（${{fmtSize(file.size)}}）`);
-        continue;
-      }}
-      try {{
-        const b64 = await fileToBase64(file);
-        const fullPath = targetFolder ? `${{targetFolder}}/${{safeName}}` : safeName;
-        const existing = assetsFiles.find(x => x.path === fullPath);
-        const body = {{
-          message: `chore(assets): upload ${{fullPath}}`,
-          content: b64,
-          branch: ASSETS_BRANCH
-        }};
-        if (existing && existing.sha) body.sha = existing.sha;
-        const r = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(fullPath)}}`, {{
-          method: "PUT", headers, body: JSON.stringify(body)
-        }});
-        if (!r.ok) throw new Error(`HTTP ${{r.status}}`);
-        okCount++;
-      }} catch (err) {{
-        errs.push(`${{file.name}}：${{err.message}}`);
-      }}
+      progFill.style.width = "100%";
+      await loadAssetsTree(true);
+      if (okCount > 0) showBanner("#filesOkBanner", `✅ 成功上传 ${{okCount}} 个文件到「${{targetFolder || "根目录"}}」。`);
+      if (errs.length) showBanner("#filesErrBanner", `部分文件上传失败：${{errs.join("；")}}`);
+    }} finally {{
+      isUploadingAssets = false;
+      if (triggerBtn) triggerBtn.disabled = false;
+      setTimeout(() => prog.classList.remove("show"), 900);
     }}
-    progFill.style.width = "100%";
-    setTimeout(() => prog.classList.remove("show"), 900);
-    await loadAssetsTree(true);
-    if (okCount > 0) showBanner("#filesOkBanner", `✅ 成功上传 ${{okCount}} 个文件到「${{targetFolder || "根目录"}}」。`);
-    if (errs.length) showBanner("#filesErrBanner", `部分文件上传失败：${{errs.join("；")}}`);
   }}
 
   async function fetchAssetBlob(fileObj) {{
@@ -2543,7 +2610,7 @@ const SKILL_URL = {skill_url_json};
     // Private Files & Folder Library controls
     $("#newFolderBtn").addEventListener("click", openNewFolderModal);
     $("#refreshFilesBtn").addEventListener("click", () => loadAssetsTree(false));
-    $("#uploadTriggerBtn").addEventListener("click", () => $("#fileUploadInput").click());
+    $("#uploadTriggerBtn").addEventListener("click", () => {{ if (!isUploadingAssets) $("#fileUploadInput").click(); }});
     $("#deleteFolderBtn").addEventListener("click", () => deleteEmptyFolder(currentFolder));
     $("#fileSearchInput").addEventListener("input", e => {{ fileSearchQuery = e.target.value; renderFilesUI(); }});
     $("#fileTypeChips").addEventListener("click", e => {{
@@ -2554,8 +2621,9 @@ const SKILL_URL = {skill_url_json};
       renderFilesUI();
     }});
     const dz = $("#fileDropZone"), fInp = $("#fileUploadInput");
-    dz.addEventListener("click", () => fInp.click());
-    dz.addEventListener("keydown", e => {{ if (e.key === "Enter" || e.key === " ") {{ e.preventDefault(); fInp.click(); }} }});
+    fInp.addEventListener("click", e => e.stopPropagation());
+    dz.addEventListener("click", e => {{ if (e.target === fInp || isUploadingAssets) return; fInp.click(); }});
+    dz.addEventListener("keydown", e => {{ if ((e.key === "Enter" || e.key === " ") && !isUploadingAssets) {{ e.preventDefault(); fInp.click(); }} }});
     dz.addEventListener("dragover", e => {{ e.preventDefault(); dz.classList.add("is-dragover"); }});
     dz.addEventListener("dragleave", () => dz.classList.remove("is-dragover"));
     dz.addEventListener("drop", e => {{
