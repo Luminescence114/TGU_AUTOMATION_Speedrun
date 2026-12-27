@@ -1,0 +1,150 @@
+name: Manage Course Shelf (Private Vault Sync)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action: publish (Vault -> Public) or unpublish (remove from Public)"
+        required: true
+        type: choice
+        options:
+          - publish
+          - unpublish
+      slug:
+        description: "Course slug / branch name (e.g., ict)"
+        required: true
+        type: string
+      vault_repo:
+        description: "Private Vault repository (owner/name)"
+        required: false
+        default: "Luminescence114/TGU_AUTOMATION_Vault"
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: shelf-manage
+  cancel-in-progress: false
+
+jobs:
+  manage:
+    runs-on: ubuntu-latest
+    env:
+      ACTION: ${{ inputs.action }}
+      SLUG: ${{ inputs.slug }}
+      VAULT_REPO: ${{ inputs.vault_repo }}
+      PUBLIC_REPO: ${{ github.repository }}
+      VAULT_TOKEN: ${{ secrets.VAULT_SYNC_TOKEN }}
+    steps:
+      - name: Validate inputs and secret
+        run: |
+          if [ -z "$VAULT_TOKEN" ]; then
+            echo "::error::Missing repository secret VAULT_SYNC_TOKEN. Add a Fine-Grained Token with Contents/Actions read+write on both repos."
+            exit 1
+          fi
+          if [ "$SLUG" = "main" ] || ! echo "$SLUG" | grep -Eq '^[a-z0-9][a-z0-9_-]{0,40}$'; then
+            echo "::error::Invalid course slug: '$SLUG'"
+            exit 1
+          fi
+          echo "Validated action='$ACTION', slug='$SLUG', vault='$VAULT_REPO'"
+
+      - name: Checkout public main branch
+        uses: actions/checkout@v4
+        with:
+          path: public-repo
+          ref: main
+          token: ${{ secrets.VAULT_SYNC_TOKEN }}
+
+      - name: Publish course from private vault
+        if: ${{ inputs.action == 'publish' }}
+        run: |
+          set -euo pipefail
+          VAULT_URL="https://x-access-token:${VAULT_TOKEN}@github.com/${VAULT_REPO}.git"
+          PUBLIC_URL="https://x-access-token:${VAULT_TOKEN}@github.com/${PUBLIC_REPO}.git"
+
+          git clone --depth=1 --branch main "$VAULT_URL" vault-main
+          git clone --branch "$SLUG" --single-branch "$VAULT_URL" vault-course
+
+          if [ ! -f "vault-course/index.html" ]; then
+            echo "::error::Branch '$SLUG' in '$VAULT_REPO' is missing index.html"
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import json, os, pathlib, sys
+          slug = os.environ["SLUG"]
+          vault_courses = json.loads(pathlib.Path("vault-main/vault_courses.json").read_text(encoding="utf-8"))
+          match = next((c for c in vault_courses if c.get("slug") == slug), None)
+          if not match:
+              print(f"ERROR: slug '{slug}' not found in vault_courses.json", file=sys.stderr)
+              sys.exit(1)
+          match["visibility"] = "public"
+          match["branch"] = match.get("branch") or slug
+          pub_path = pathlib.Path("public-repo/courses.json")
+          pub_courses = json.loads(pub_path.read_text(encoding="utf-8"))
+          idx = next((i for i, c in enumerate(pub_courses) if c.get("slug") == slug), -1)
+          if idx >= 0:
+              pub_courses[idx] = match
+          else:
+              pub_courses.append(match)
+          pub_path.write_text(json.dumps(pub_courses, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(f"Upserted '{slug}' into public courses.json ({len(pub_courses)} total published courses)")
+          PY
+
+          git -C vault-course push --force "$PUBLIC_URL" "HEAD:refs/heads/${SLUG}"
+
+          git -C public-repo config user.name "github-actions[bot]"
+          git -C public-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C public-repo add courses.json
+          if git -C public-repo diff --cached --quiet; then
+            echo "courses.json already up to date."
+          else
+            git -C public-repo commit -m "chore(shelf): publish '${SLUG}' from private vault"
+            git -C public-repo push "$PUBLIC_URL" main
+          fi
+
+      - name: Unpublish course from public repo (vault kept intact)
+        if: ${{ inputs.action == 'unpublish' }}
+        run: |
+          set -euo pipefail
+          PUBLIC_URL="https://x-access-token:${VAULT_TOKEN}@github.com/${PUBLIC_REPO}.git"
+
+          python3 - <<'PY'
+          import json, os, pathlib
+          slug = os.environ["SLUG"]
+          pub_path = pathlib.Path("public-repo/courses.json")
+          pub_courses = json.loads(pub_path.read_text(encoding="utf-8"))
+          kept = [c for c in pub_courses if c.get("slug") != slug]
+          pub_path.write_text(json.dumps(kept, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(f"Removed '{slug}' from public courses.json ({len(kept)} remaining)")
+          PY
+
+          git -C public-repo config user.name "github-actions[bot]"
+          git -C public-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C public-repo add courses.json
+          if git -C public-repo diff --cached --quiet; then
+            echo "courses.json already had '${SLUG}' removed."
+          else
+            git -C public-repo commit -m "chore(shelf): unpublish '${SLUG}' to private vault"
+            git -C public-repo push "$PUBLIC_URL" main
+          fi
+
+          if git ls-remote --heads "$PUBLIC_URL" "refs/heads/${SLUG}" | grep -q .; then
+            git push "$PUBLIC_URL" ":refs/heads/${SLUG}"
+            echo "Deleted public branch 'refs/heads/${SLUG}'."
+          else
+            echo "Public branch 'refs/heads/${SLUG}' does not exist; skipping delete."
+          fi
+
+      - name: Trigger Deploy Pages workflow
+        run: |
+          curl -fsSL -X POST \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${PUBLIC_REPO}/actions/workflows/deploy-pages.yml/dispatches" \
+            -d '{"ref":"main"}'
+          echo "Dispatched deploy-pages.yml"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

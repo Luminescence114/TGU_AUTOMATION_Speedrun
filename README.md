@@ -7,7 +7,8 @@
 - **总导航首页**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/>
 - **工业控制网络（`icn`）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/icn/>
 - **习近平新时代中国特色社会主义思想概论（`xigai`）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/xigai/>
-- **智能控制技术（`ict` · 🧪 测试预览中）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/ict/>（首页默认隐藏，管理员开启预览或访问 `?preview=1` 可见）
+
+> 未上架课程（如 `ict` 《智能控制技术》）已完全迁移至**私有缓冲库** `Luminescence114/TGU_AUTOMATION_Vault`（Private），不在公开仓库或 GitHub Pages 上暴露任何文件。
 
 > 提示：以上链接均为公开页面，**无需登录 GitHub 即可直接打开**，长期有效。如果在国内部分网络下访问较慢，也可以切到对应分支下载单文件 `index.html`（或 `dist/` 下的中文文件名版本），双击即可离线打开。
 
@@ -17,10 +18,10 @@
 - **固定建筑感木门 + 双向拖拽取书/还书**：右侧固定一扇带磨砂窗格与黄铜把手的拱形橡木门（**「藏书书房」**）——点击推门进入多层 3D 书架，**按住桌上任意书本拖到门上即可放回书架**；书房内配有匹配的**「回到考前书桌」**回门，**拖拽立体书本到回门即可放到桌上**，且书架原位保留虚线 `在桌上` 槽位（支持 `↩ 收回`）。折页预览内也内置 `📚 放回藏书书房 / 🛋️ 拿到考前书桌` 按钮。
 - **丝滑 3D 书本开合过渡（FLIP + 封面折页）**：点击书桌或书架上的任意书本，原位淡隐并经 FLIP 轨迹飞至屏幕中央，硬壳封面绕书脊真实翻开展开双页折页预览；关闭时封面合拢并飞回原位。
 - **流光水彩阳光背景**：`canvas` 实时绘制 3 条随鼠标位置柔和弯曲起伏的暖色半透明流光带 + 54 颗响应鼠标旋流与提亮的暖金微尘 + 鼠标拖尾星芒，并叠加视差窗影与光标光束（遵循 `prefers-reduced-motion` 并自动适配夜间模式）。
-- **隐藏式密码门禁管理员控制台**：界面**不再展示任何管理员按钮**；可通过**连续点击左上角品牌 5 次**、`Ctrl+Shift+A` / `Ctrl+Shift+D` 或访问 `?admin=1` 呼出。**进入前必须先通过 `PBKDF2-SHA256`（`admin_auth.json`）口令验证**，解锁后可：
-  1. **自主设置每本书上架 / 下架**（下架课程对访客隐藏且跳过明文索引，直链访问需管理员口令；若为 AES-256-GCM 密文分支则保持密文锁）；
-  2. **自主修改管理员口令**（仅生成并同步随机盐哈希摘要，永不上传明文）；
-  3. **可选填入仅本仓库 `Contents: Read and write` 的 GitHub Token 一键同步部署**，或复制 `courses.json` / `admin_auth.json` 手动更新。
+- **隐藏式密码门禁管理员控制台 + 双仓库架构（Private Vault ↔ Public Pages）**：
+  - 界面**不展示任何管理员按钮**；可通过**连续点击左上角品牌 5 次**、`Ctrl+Shift+A` / `Ctrl+Shift+D` 或访问 `?admin=1` 呼出，**进入前必须先通过 `PBKDF2-SHA256`（`admin_auth.json`）口令验证**。
+  - **书桌与 3D 书架始终只展示已上架书目**；未上架课程仅存于私有缓冲库 `Luminescence114/TGU_AUTOMATION_Vault`，在管理员控制台内实时读取预览（`Blob URL` 新标签页直接打开完整单文件网页）并通过 `shelf-manage.yml` 工作流一键 **上架 / 下架**。
+  - 支持在控制台内**自主修改管理员口令**（仅生成并同步随机盐哈希摘要，永不上传明文）。
 - **完整保留全站能力**：同域名 `localStorage` 实时进度汇总、`Ctrl+K` / `/` 跨课知识点搜索（公开索引 `ICN` 与 `习概` 共 `178` 条，`preview`/密文课程自动跳过明文索引）、全站打包备份/恢复（含书桌布局、木鱼功德、便签与书架摆放）与分类筛选/置顶。
 
 ## 仓库分支结构
@@ -28,9 +29,10 @@
 | 分支 | 对应内容 | 版本 / 标签 | 备注 |
 | :--- | :--- | :--- | :--- |
 | `main` | 总体说明、`skills/` 目录、课程配置与 Pages 聚合发布脚本 | — | 默认分支 |
-| `icn` | 《工业控制网络》期末复习指南（CH1–CH6） | `icn-v2.1.0` | v2.1.0 默认全章与习概同款章节大标题、防混表划词标注、公式卡片网格、左上目录开关与无卡顿切换 |
-| `xigai` | 《习概》全书总复习网页（导论–第十七章） | `xigai-v1.0.0` ~ `xigai-v2.10.2` | v2.10.2 挖空改为仅点击显现（移除悬浮偷看）、章级剪枝优化速背→原文切换 |
-| `ict` | 《智能控制技术》期末复习指南（CH1–CH5） | `ict-v2.0.0` | 🧪 测试预览（`visibility: "preview"`）：完整对齐 Skill v2.3，含 13 例计算推演与随机变式 |
+| `icn` | 《工业控制网络》期末复习指南（CH1–CH6） | `icn-v2.1.0` | 已上架公开（同时归档于私有缓冲库） |
+| `xigai` | 《习概》全书总复习网页（导论–第十七章） | `xigai-v1.0.0` ~ `xigai-v2.10.2` | 已上架公开（同时归档于私有缓冲库） |
+
+> 未上架课程（如 `ict`）存放在私有缓冲仓库 **`Luminescence114/TGU_AUTOMATION_Vault`**（Private）中，通过 `shelf-manage.yml` 按需推入或撤回公开仓库。
 
 ### `main` 分支目录结构
 
@@ -50,7 +52,8 @@ TGU_AUTOMATION_Speedrun/
 │   └── publish_preview.ps1            # 一键加密并强推 orphan 密文分支（PowerShell 5.1）
 ├── .github/
 │   └── workflows/
-│       └── deploy-pages.yml           # GitHub Actions 多分支聚合发布工作流
+│       ├── deploy-pages.yml           # GitHub Actions 多分支聚合发布工作流
+│       └── shelf-manage.yml           # 私有缓冲库 <-> 公开仓库一键上架/下架工作流
 └── .gitignore
 ```
 

@@ -12,8 +12,19 @@
     "icon": "ICN",
     "downloadName": "工业控制网络期末复习指南.html",
     "accent": "#2563eb",
-    "keywords": ["CAN总线", "CRC计算", "OSI七层", "CSMA/CD", "3D拓扑"],
-    "stats": { "chapters": 5, "cards": 36, "quizzes": 30, "flashcards": 22 },
+    "keywords": [
+      "CAN总线",
+      "CRC计算",
+      "OSI七层",
+      "CSMA/CD",
+      "3D拓扑"
+    ],
+    "stats": {
+      "chapters": 5,
+      "cards": 36,
+      "quizzes": 30,
+      "flashcards": 22
+    },
     "storage": {
       "key": "icn_review_guide_v3_state",
       "masteredField": "mastered",
@@ -34,35 +45,24 @@
     "icon": "习",
     "downloadName": "习概期末复习指南.html",
     "accent": "#b83b4a",
-    "keywords": ["导论-17章", "定位词表", "时间轴", "443题库", "3D闪卡"],
-    "stats": { "chapters": 18, "cards": 119, "quizzes": 443, "flashcards": 119 },
+    "keywords": [
+      "导论-17章",
+      "定位词表",
+      "时间轴",
+      "443题库",
+      "3D闪卡"
+    ],
+    "stats": {
+      "chapters": 18,
+      "cards": 119,
+      "quizzes": 443,
+      "flashcards": 119
+    },
     "storage": {
       "key": "xigai_orig_notes_v2_state",
       "masteredField": "done",
       "starredField": "starred",
       "wrongField": "wrongQs"
-    }
-  },
-  {
-    "slug": "ict",
-    "branch": "ict",
-    "visibility": "preview",
-    "title": "智能控制技术",
-    "subtitle": "CH1–CH5（37 卡 / 5 思维导图 / 13 例计算推演 & 随机变式 / 32 题 / 24 闪卡 / 2 模拟卷）：测试预览阶段，完整对齐 Skill v2.3 交互规范",
-    "version": "v2.0.0",
-    "tag": "专业课",
-    "category": "专业课",
-    "semester": "专业核心",
-    "icon": "ICT",
-    "downloadName": "智能控制技术期末复习指南.html",
-    "accent": "#0d9488",
-    "keywords": ["模糊理论", "模糊控制", "BP神经网络", "Hopfield", "13类计算推演"],
-    "stats": { "chapters": 5, "cards": 37, "quizzes": 32, "flashcards": 24 },
-    "storage": {
-      "key": "tgu_ict_speedrun_v1",
-      "masteredField": "mastered",
-      "starredField": "starred",
-      "wrongField": "quizWrong"
     }
   }
 ]
