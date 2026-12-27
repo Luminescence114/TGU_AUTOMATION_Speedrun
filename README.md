@@ -21,7 +21,7 @@
 - **流光水彩阳光背景**：`canvas` 实时绘制 3 条随鼠标位置柔和弯曲起伏的暖色半透明流光带 + 54 颗响应鼠标旋流与提亮的暖金微尘 + 鼠标拖尾星芒，并叠加视差窗影与光标光束（遵循 `prefers-reduced-motion` 并自动适配夜间模式）。
 - **独立密码门禁管理与预发测试工作室（`/admin/`）+ 双仓库架构（Private Vault ↔ Public Pages）**：
   - 公开首页**不展示任何管理员按钮，也不再内嵌管理面板代码**；通过**连续点击左上角品牌 5 次**、`Ctrl+Shift+A` / `Ctrl+Shift+D` 或访问 `?admin=1` 跳转至独立 `/admin/` 页面（`noindex,nofollow,noarchive`），**全屏 `PBKDF2-SHA256`（`admin_auth.json`）口令验证**后方可进入。
-  - **六大工作室模块**：① 总览与 Actions 实时动态；② 书目上下架与嵌入式沙盒内测（对比 Public 与 Vault 分支 SHA、同步更新、在线编辑 `vault_courses.json`）；③ **门户界面内部测试沙盒**（预览私有库 `portal-staging` 分支的 `staging_index.html`，支持桌面/平板/手机多尺寸切换，通过 `promote-ui.yml` 一键发布或回滚正式站界面）；④ 全站 HTTP 诊断与本地缓存导出；⑤ 管理员口令管理（仅生成并同步随机盐哈希摘要，永不上传明文）；⑥ 私有库连接与 Token 管理。
+  - **七大工作室模块**：① 总览与 Actions 实时动态；② 书目上下架与嵌入式沙盒内测（对比 Public 与 Vault 分支 SHA、同步更新、在线编辑 `vault_courses.json`）；③ **资料与文件库**（基于私有库 `assets` 分支的文件夹树系统，支持按课程分类上传/预览/下载/移动/删除 PDF、DOCX、PPTX、XLSX、PNG/JPG、Markdown、ZIP 等资料，单文件上限 25 MB）；④ **门户界面内部测试沙盒**（预览私有库 `portal-staging` 分支的 `staging_index.html`，支持桌面/平板/手机多尺寸切换，通过 `promote-ui.yml` 一键发布或回滚正式站界面）；⑤ 全站 HTTP 诊断与本地缓存导出；⑥ 管理员口令管理（仅生成并同步随机盐哈希摘要，永不上传明文）；⑦ 私有库连接与 Token 管理。
   - **工作流**：新课程先推至私有库分支并登记 `vault_courses.json`，界面更新先推至私有库 `portal-staging` 分支；全部在 `/admin/` 沙盒内测通过后，再一键发布至正式对外网站。
 - **完整保留全站能力**：同域名 `localStorage` 实时进度汇总、`Ctrl+K` / `/` 跨课知识点搜索（公开索引随当前 `courses.json` 自动生成，`preview`/密文课程自动跳过明文索引）、全站打包备份/恢复（含书桌布局、木鱼功德、便签与书架摆放）与分类筛选/置顶。
 

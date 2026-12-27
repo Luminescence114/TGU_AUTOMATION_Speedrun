@@ -371,6 +371,141 @@ def render_admin_studio(
       border: 1px dashed var(--border-strong); border-radius: 12px; background: var(--surface-2);
     }}
 
+    /* ===== Private File & Folder Library ===== */
+    .files-layout {{
+      display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: 16px; align-items: start;
+    }}
+    .folder-tree {{
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px 10px; box-shadow: var(--shadow-sm);
+      max-height: calc(100vh - 150px); overflow-y: auto;
+    }}
+    .folder-tree-head {{
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 6px 8px; margin-bottom: 6px; border-bottom: 1px dashed var(--border);
+      font-size: 12px; font-weight: 800; color: var(--ink-2);
+    }}
+    .ft-item {{
+      width: 100%; appearance: none; border: 1px solid transparent; background: transparent;
+      color: var(--ink-2); font-family: inherit; font-size: 12.6px; font-weight: 700;
+      padding: 7px 8px; padding-left: calc(8px + var(--depth, 0) * 14px);
+      border-radius: 9px; cursor: pointer; text-align: left;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      transition: all 0.12s ease; margin-bottom: 2px;
+    }}
+    .ft-item:hover {{ background: var(--surface-2); color: var(--ink); }}
+    .ft-item.active {{ background: var(--ink); color: var(--surface); }}
+    .ft-label {{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }}
+    .ft-hint {{ font-size: 10.2px; opacity: 0.68; font-weight: 600; }}
+    .ft-cnt {{
+      flex-shrink: 0; font-family: var(--font-mono); font-size: 10.6px; font-weight: 800;
+      padding: 1px 6px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2);
+    }}
+    .ft-item.active .ft-cnt {{ background: rgba(255,255,255,0.22); color: inherit; }}
+
+    .crumb-bar {{
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; border-radius: 13px; background: var(--surface);
+      border: 1px solid var(--border); box-shadow: var(--shadow-sm); margin-bottom: 12px;
+    }}
+    .crumbs {{ display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12.8px; font-weight: 700; }}
+    .crumb-btn {{
+      border: 0; background: transparent; color: var(--accent); font-family: inherit;
+      font-size: 12.8px; font-weight: 800; padding: 3px 6px; border-radius: 6px; cursor: pointer;
+    }}
+    .crumb-btn:hover {{ background: var(--accent-soft); }}
+    .crumb-btn.current {{ color: var(--ink); cursor: default; }}
+    .crumb-btn.current:hover {{ background: transparent; }}
+    .crumb-sep {{ color: var(--ink-3); font-size: 12px; }}
+
+    .file-filter-bar {{
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 12px;
+    }}
+    .type-chips {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+    .type-chip {{
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-2);
+      font-family: inherit; font-size: 11.8px; font-weight: 700; padding: 4px 10px;
+      border-radius: 999px; cursor: pointer;
+    }}
+    .type-chip.active {{ background: var(--ink); color: var(--surface); border-color: var(--ink); }}
+
+    .drop-zone {{
+      border: 2px dashed var(--border-strong); border-radius: 14px;
+      background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+      padding: 16px 18px; text-align: center; cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease;
+      margin-bottom: 12px;
+    }}
+    .drop-zone:hover, .drop-zone.is-dragover {{
+      border-color: var(--warm); background: var(--warm-soft);
+    }}
+    .drop-zone-title {{ font-size: 13.4px; font-weight: 800; color: var(--ink); }}
+    .drop-zone-sub {{ font-size: 11.8px; color: var(--ink-3); margin-top: 4px; }}
+    .upload-prog {{
+      display: none; margin-bottom: 12px; padding: 10px 13px; border-radius: 11px;
+      background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+      font-size: 12.4px; font-weight: 700; color: var(--accent);
+    }}
+    .upload-prog.show {{ display: block; }}
+    .upload-prog-track {{ height: 6px; border-radius: 999px; background: rgba(61, 90, 128, 0.18); overflow: hidden; margin-top: 6px; }}
+    .upload-prog-fill {{ height: 100%; background: var(--accent); width: 0%; transition: width 0.2s ease; }}
+
+    .subfolder-grid {{
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 9px; margin-bottom: 12px;
+    }}
+    .subfolder-card {{
+      display: flex; align-items: center; gap: 9px; padding: 10px 12px;
+      border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border);
+      cursor: pointer; text-align: left; font-family: inherit; color: var(--ink);
+      transition: all 0.14s ease;
+    }}
+    .subfolder-card:hover {{ border-color: var(--warm); background: var(--warm-soft); transform: translateY(-1px); }}
+    .sf-icon {{ font-size: 19px; flex-shrink: 0; }}
+    .sf-name {{ font-size: 13px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+    .sf-cnt {{ font-size: 11px; color: var(--ink-3); }}
+
+    .file-row {{
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 13px; border-radius: 12px; background: var(--surface-2);
+      border: 1px solid var(--border); margin-bottom: 8px; flex-wrap: wrap;
+    }}
+    .file-row:hover {{ border-color: var(--border-strong); }}
+    .file-icon-box {{
+      width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+      font-size: 11px; font-weight: 900; font-family: var(--font-mono); flex-shrink: 0;
+      border: 1px solid var(--border);
+    }}
+    .fi-pdf {{ background: #fde8e8; color: #b42318; border-color: #f3c4c4; }}
+    .fi-doc {{ background: #e8f0fe; color: #1d4ed8; border-color: #c5d9fc; }}
+    .fi-sheet {{ background: #e5f5ec; color: #157347; border-color: #bce3ce; }}
+    .fi-img {{ background: #f3e8ff; color: #7e22ce; border-color: #dec7f8; }}
+    .fi-zip {{ background: #fef3c7; color: #a16207; border-color: #f3dba0; }}
+    .fi-other {{ background: var(--surface); color: var(--ink-2); }}
+    .file-info {{ min-width: 190px; flex: 1; }}
+    .file-name {{ font-size: 13.4px; font-weight: 800; word-break: break-all; }}
+    .file-meta {{ font-size: 11.4px; color: var(--ink-3); margin-top: 3px; display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }}
+    .file-actions {{ display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; }}
+
+    .preview-media-stage {{
+      display: flex; align-items: center; justify-content: center;
+      min-height: 320px; border-radius: 12px; border: 1px solid var(--border-strong);
+      background: var(--surface-2); overflow: hidden; padding: 12px;
+    }}
+    .preview-media-stage img {{ max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 8px; box-shadow: var(--shadow-md); }}
+    .preview-media-stage iframe {{ width: 100%; height: 72vh; border: 0; border-radius: 8px; background: #fff; }}
+    .preview-media-stage pre {{
+      width: 100%; max-height: 70vh; overflow: auto; margin: 0; padding: 14px;
+      border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 12.2px; line-height: 1.58; white-space: pre-wrap; word-break: break-word;
+    }}
+
+    @media (max-width: 900px) {{
+      .files-layout {{ grid-template-columns: 1fr; }}
+      .folder-tree {{ max-height: 220px; }}
+    }}
+
     @media (max-width: 1020px) {{
       .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
       .split-2 {{ grid-template-columns: 1fr; }}
@@ -433,6 +568,7 @@ def render_admin_studio(
       <nav class="studio-nav" aria-label="后台导航">
         <button type="button" class="nav-btn active" data-pane="overview">📊 总览与动态</button>
         <button type="button" class="nav-btn" data-pane="books">📚 书目上下架与测试</button>
+        <button type="button" class="nav-btn" data-pane="files">📁 资料与文件库</button>
         <button type="button" class="nav-btn" data-pane="ui-staging">🧪 门户界面内部测试沙盒</button>
         <button type="button" class="nav-btn" data-pane="diag">🩺 全站诊断与缓存工具</button>
         <hr class="nav-sep" />
@@ -456,6 +592,7 @@ def render_admin_studio(
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-sm" data-goto-pane="books">📚 去测试 / 上架书目</button>
+              <button type="button" class="btn btn-sm" data-goto-pane="files">📁 打开资料文件库</button>
               <button type="button" class="btn btn-sm btn-warm" data-goto-pane="ui-staging">🧪 打开界面沙盒</button>
             </div>
           </div>
@@ -595,6 +732,76 @@ def render_admin_studio(
               <div class="banner banner-ok" id="metaOkBanner"></div>
               <div class="banner banner-err" id="metaErrBanner"></div>
             </details>
+          </div>
+        </section>
+
+        <!-- 2.5 PRIVATE FILES & FOLDER LIBRARY -->
+        <section class="pane" id="pane-files">
+          <div class="pane-head">
+            <div>
+              <h2>资料与文件库（私有库 <code>assets</code> 分支）</h2>
+              <p>按课程与类别建立文件夹（如 <code>icn/实验报告/</code>），支持上传 PDF、DOCX、PPTX、XLSX、PNG/JPG、Markdown、ZIP 等资料，永不对外公开。</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-primary" id="newFolderBtn">+ 新建文件夹</button>
+              <button type="button" class="btn btn-sm" id="refreshFilesBtn">🔄 刷新文件树</button>
+            </div>
+          </div>
+
+          <div class="banner banner-ok" id="filesOkBanner"></div>
+          <div class="banner banner-err" id="filesErrBanner"></div>
+
+          <div class="files-layout">
+            <aside class="folder-tree" aria-label="文件夹目录">
+              <div class="folder-tree-head">
+                <span>📂 文件夹目录</span>
+                <span class="mono" id="filesTotalBadge">0 个</span>
+              </div>
+              <div id="folderTreeList">
+                <div class="empty-state" style="padding:14px 10px;font-size:12px;">等待加载目录…</div>
+              </div>
+            </aside>
+
+            <div style="min-width:0;">
+              <div class="crumb-bar">
+                <div class="crumbs" id="filesBreadcrumb">
+                  <button type="button" class="crumb-btn current" data-nav-folder="">全部资料</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-xs btn-primary" id="uploadTriggerBtn">⬆️ 上传到此文件夹</button>
+                  <button type="button" class="btn btn-xs btn-danger" id="deleteFolderBtn" style="display:none;">🗑️ 删除空文件夹</button>
+                </div>
+              </div>
+
+              <div class="file-filter-bar">
+                <input type="search" class="input" id="fileSearchInput" placeholder="全局搜索文件名或路径（如 实验一、CAN、pdf）..." style="max-width:340px;" />
+                <div class="type-chips" id="fileTypeChips">
+                  <button type="button" class="type-chip active" data-ftype="all">全部</button>
+                  <button type="button" class="type-chip" data-ftype="pdf">PDF</button>
+                  <button type="button" class="type-chip" data-ftype="doc">文档/表格</button>
+                  <button type="button" class="type-chip" data-ftype="img">图片</button>
+                  <button type="button" class="type-chip" data-ftype="other">其他</button>
+                </div>
+              </div>
+
+              <div class="drop-zone" id="fileDropZone" role="button" tabindex="0" aria-label="点击或拖拽文件到此上传">
+                <input type="file" id="fileUploadInput" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.gif,.svg,.md,.txt,.csv,.json,.zip,.rar,.7z" style="display:none;" />
+                <div class="drop-zone-title" id="dropZoneTitle">📤 点击选择或拖拽多个文件到此上传</div>
+                <div class="drop-zone-sub" id="dropZoneSub">支持 PDF、DOCX、PPTX、XLSX、PNG、JPG、SVG、MD、TXT、ZIP（单文件上限 25 MB，串行安全提交）</div>
+              </div>
+
+              <div class="upload-prog" id="uploadProgressBox">
+                <div id="uploadProgressText">准备上传…</div>
+                <div class="upload-prog-track"><div class="upload-prog-fill" id="uploadProgressFill"></div></div>
+              </div>
+
+              <div class="card" style="padding:14px 16px;">
+                <div id="subfoldersMount"></div>
+                <div id="filesListMount">
+                  <div class="empty-state">切换至此页面或点击「刷新文件树」加载私有库 <code>assets</code> 分支内容。</div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -809,6 +1016,74 @@ def render_admin_studio(
     </div>
   </div>
 
+  <!-- ===== NEW FOLDER MODAL ===== -->
+  <div class="modal-bg" id="newFolderModal" role="dialog" aria-modal="true" aria-label="新建文件夹">
+    <div class="modal-card">
+      <h3>📁 新建文件夹</h3>
+      <p>在私有库 <code>assets</code> 分支下创建分类文件夹（支持多级路径，如 <code>实验报告/第1次</code>）。</p>
+      <div class="field" style="margin-bottom:10px;">
+        <label>快速选择上级前缀</label>
+        <div id="nfQuickPrefixes" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+      <form id="newFolderForm" autocomplete="off">
+        <div class="field" style="margin-bottom:10px;">
+          <label for="nfParentInput">上级路径（留空表示根目录）</label>
+          <input class="input mono" id="nfParentInput" placeholder="如 icn 或 icn/实验报告" />
+        </div>
+        <div class="field">
+          <label for="nfNameInput">新文件夹名称</label>
+          <input class="input" id="nfNameInput" placeholder="如 实验报告 或 2026真题" required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="nfCancelBtn">取消</button>
+          <button type="submit" class="btn btn-primary" id="nfSubmitBtn">创建文件夹</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== MOVE FILE MODAL ===== -->
+  <div class="modal-bg" id="moveFileModal" role="dialog" aria-modal="true" aria-label="移动文件">
+    <div class="modal-card">
+      <h3>📂 移动文件</h3>
+      <p id="mvSourceText" style="word-break:break-all;"></p>
+      <form id="moveFileForm" autocomplete="off">
+        <div class="field" style="margin-bottom:10px;">
+          <label for="mvFolderSelect">选择已有目标文件夹</label>
+          <select class="select" id="mvFolderSelect"></select>
+        </div>
+        <div class="field">
+          <label for="mvCustomInput">或输入新目标路径（填写后优先使用，留空则用上方下拉项）</label>
+          <input class="input mono" id="mvCustomInput" placeholder="如 icn/实验报告/最终版" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="mvCancelBtn">取消</button>
+          <button type="submit" class="btn btn-primary" id="mvSubmitBtn">确认移动</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== FILE PREVIEW MODAL ===== -->
+  <div class="modal-bg" id="filePreviewModal" role="dialog" aria-modal="true" aria-label="文件预览">
+    <div class="modal-card wide">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div style="min-width:0;">
+          <h3 id="fpTitle" style="margin:0;word-break:break-all;">文件预览</h3>
+          <div style="font-size:11.8px;color:var(--ink-3);" id="fpMeta">—</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="fpOpenTabBtn" style="display:none;">↗ 新标签打开</button>
+          <button type="button" class="btn btn-sm btn-primary" id="fpDownloadBtn">⬇️ 下载原文件</button>
+          <button type="button" class="btn btn-sm" id="fpCloseBtn">✕ 关闭</button>
+        </div>
+      </div>
+      <div class="preview-media-stage" id="filePreviewBody">
+        <span style="color:var(--ink-3);font-size:13px;">正在读取文件…</span>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== IN-PAGE CONFIRM MODAL (replaces native confirm()) ===== -->
   <div class="modal-bg" id="confirmModal" role="dialog" aria-modal="true" aria-label="操作确认">
     <div class="modal-card">
@@ -841,6 +1116,8 @@ const SKILL_URL = {skill_url_json};
   const STAGING_BRANCH_KEY = "tgu_admin_staging_branch_v1";
   const DEFAULT_VAULT_REPO = "Luminescence114/TGU_AUTOMATION_Vault";
   const DEFAULT_STAGING_BRANCH = "portal-staging";
+  const ASSETS_BRANCH = "assets";
+  const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
   const PUBLIC_REPO = "Luminescence114/TGU_AUTOMATION_Speedrun";
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -862,6 +1139,15 @@ const SKILL_URL = {skill_url_json};
   let uiDepPoll = null;
   let confirmResolver = null;
   let editingNewMeta = false;
+  let assetsFolders = new Set();
+  let assetsFiles = [];
+  let assetsLoaded = false;
+  let currentFolder = "";
+  let fileSearchQuery = "";
+  let fileTypeFilter = "all";
+  let movingFilePath = "";
+  let previewFileObj = null;
+  let previewBlobUrl = "";
 
   function esc(s) {{
     return String(s == null ? "" : s)
@@ -1041,6 +1327,7 @@ const SKILL_URL = {skill_url_json};
     $$(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.pane === name));
     $$(".pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + name));
     if (name === "diag") renderStorageTable();
+    if (name === "files" && !assetsLoaded) loadAssetsTree();
   }}
 
   /* ===== Render Functions ===== */
@@ -1374,6 +1661,7 @@ const SKILL_URL = {skill_url_json};
     renderMetaEditorSelect();
     renderUiComparison();
     renderStorageTable();
+    if ($("#pane-files").classList.contains("active") || assetsLoaded) loadAssetsTree(true);
 
     if (errs.length) {{
       pill.className = "pill pill-err";
@@ -1386,6 +1674,483 @@ const SKILL_URL = {skill_url_json};
       pill.textContent = `🟢 已同步 ${{new Date().toTimeString().slice(0, 8)}}`;
     }}
     if (btn) {{ btn.disabled = false; btn.textContent = "🔄 刷新全部状态"; }}
+  }}
+
+  /* ===== Private Vault File & Folder Library (assets branch) ===== */
+  const MIME_MAP = {{
+    pdf: "application/pdf",
+    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    md: "text/markdown;charset=utf-8", txt: "text/plain;charset=utf-8",
+    csv: "text/csv;charset=utf-8", json: "application/json;charset=utf-8",
+    html: "text/html;charset=utf-8", zip: "application/zip", rar: "application/vnd.rar", "7z": "application/x-7z-compressed"
+  }};
+  function encodeRepoPath(p) {{
+    return String(p || "").split("/").filter(Boolean).map(encodeURIComponent).join("/");
+  }}
+  function cleanFolderPath(raw) {{
+    return String(raw || "")
+      .replace(/\\\\/g, "/")
+      .split("/")
+      .map(s => s.trim())
+      .filter(s => s && s !== "." && s !== "..")
+      .join("/");
+  }}
+  function fmtSize(bytes) {{
+    const n = Number(bytes) || 0;
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + " MB";
+    if (n >= 1024) return (n / 1024).toFixed(1) + " KB";
+    return n + " B";
+  }}
+  function getFileExt(name) {{
+    const i = String(name || "").lastIndexOf(".");
+    return i >= 0 ? name.slice(i + 1).toLowerCase() : "";
+  }}
+  function classifyFile(ext) {{
+    if (ext === "pdf") return {{ kind: "pdf", badge: "PDF", cls: "fi-pdf" }};
+    if (["doc", "docx", "md", "txt"].includes(ext)) return {{ kind: "doc", badge: ext.toUpperCase().slice(0, 4), cls: "fi-doc" }};
+    if (["xls", "xlsx", "csv", "ppt", "pptx"].includes(ext)) return {{ kind: "doc", badge: ext.toUpperCase().slice(0, 4), cls: "fi-sheet" }};
+    if (["png", "jpg", "jpeg", "webp", "gif", "svg"].includes(ext)) return {{ kind: "img", badge: "IMG", cls: "fi-img" }};
+    if (["zip", "rar", "7z"].includes(ext)) return {{ kind: "other", badge: "ZIP", cls: "fi-zip" }};
+    return {{ kind: "other", badge: (ext || "FILE").toUpperCase().slice(0, 4), cls: "fi-other" }};
+  }}
+  function folderFriendlyHint(segment) {{
+    const all = (vaultCatalog || []).concat(BUILT_COURSES || []);
+    const hit = all.find(c => c && c.slug === segment);
+    if (!hit || !hit.title) return "";
+    if (hit.title.includes("习近平")) return "习概";
+    return hit.title.slice(0, 6);
+  }}
+  function fileToBase64(file) {{
+    return new Promise((resolve, reject) => {{
+      const reader = new FileReader();
+      reader.onload = () => {{
+        const res = String(reader.result || "");
+        const idx = res.indexOf(",");
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      }};
+      reader.onerror = () => reject(new Error("读取本地文件失败：" + file.name));
+      reader.readAsDataURL(file);
+    }});
+  }}
+  function countFilesUnder(folderPath) {{
+    if (!folderPath) return assetsFiles.length;
+    const prefix = folderPath + "/";
+    return assetsFiles.filter(f => f.path.startsWith(prefix)).length;
+  }}
+
+  async function loadAssetsTree(silent) {{
+    const tok = getToken();
+    const mount = $("#filesListMount");
+    const treeEl = $("#folderTreeList");
+    if (!tok) {{
+      assetsLoaded = false;
+      treeEl.innerHTML = `<div class="empty-state" style="padding:12px 8px;font-size:11.6px;">未连接 Token</div>`;
+      $("#subfoldersMount").innerHTML = "";
+      mount.innerHTML = `<div class="empty-state">请先前往「仓库连接与 Token」配置 GitHub Fine-Grained Token，以访问私有缓冲库 <code>${{esc(getVaultRepo())}}</code> 的 <code>${{ASSETS_BRANCH}}</code> 分支。<div style="margin-top:10px;"><button type="button" class="btn btn-sm btn-primary" data-goto-pane="settings">前往配置 Token →</button></div></div>`;
+      return;
+    }}
+    if (!silent) {{
+      mount.innerHTML = `<div class="empty-state">⏳ 正在加载私有库 <code>${{ASSETS_BRANCH}}</code> 文件树…</div>`;
+    }}
+    try {{
+      const r = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/git/trees/${{encodeURIComponent(ASSETS_BRANCH)}}?recursive=1`, {{
+        headers: ghHeaders(false),
+        cache: "no-store"
+      }});
+      if (!r.ok) {{
+        throw new Error(r.status === 404
+          ? `私有库未找到 '${{ASSETS_BRANCH}}' 分支，请确认分支已创建且 Token 可读写 Contents。`
+          : `读取文件树失败（HTTP ${{r.status}}）`);
+      }}
+      const data = await r.json();
+      const nextFolders = new Set();
+      const nextFiles = [];
+      (data.tree || []).forEach(item => {{
+        if (!item || !item.path) return;
+        if (item.type === "tree") {{
+          nextFolders.add(item.path);
+          return;
+        }}
+        if (item.type === "blob") {{
+          const slash = item.path.lastIndexOf("/");
+          const folder = slash >= 0 ? item.path.slice(0, slash) : "";
+          const name = slash >= 0 ? item.path.slice(slash + 1) : item.path;
+          if (folder) {{
+            const parts = folder.split("/");
+            let acc = "";
+            parts.forEach(pt => {{
+              acc = acc ? (acc + "/" + pt) : pt;
+              nextFolders.add(acc);
+            }});
+          }}
+          if (name === ".keep" || item.path === "README.md") return;
+          const ext = getFileExt(name);
+          const meta = classifyFile(ext);
+          nextFiles.push({{
+            path: item.path,
+            name,
+            folder,
+            size: item.size || 0,
+            sha: item.sha || "",
+            ext,
+            kind: meta.kind,
+            badge: meta.badge,
+            cls: meta.cls
+          }});
+        }}
+      }});
+      assetsFolders = nextFolders;
+      assetsFiles = nextFiles.sort((a, b) => a.path.localeCompare(b.path, "zh-CN"));
+      assetsLoaded = true;
+      if (currentFolder && !assetsFolders.has(currentFolder)) currentFolder = "";
+      renderFilesUI();
+    }} catch (err) {{
+      showBanner("#filesErrBanner", err.message);
+      mount.innerHTML = `<div class="empty-state">${{esc(err.message)}}</div>`;
+    }}
+  }}
+
+  function renderFilesUI() {{
+    $("#filesTotalBadge").textContent = `${{assetsFiles.length}} 个`;
+    const dzTitle = $("#dropZoneTitle");
+    if (dzTitle) {{
+      dzTitle.textContent = currentFolder
+        ? `📤 点击选择或拖拽文件上传到「${{currentFolder}}/」`
+        : `📤 点击选择或拖拽多个文件到「根目录」`;
+    }}
+
+    // 1. Folder Tree
+    const sortedFolders = Array.from(assetsFolders).sort((a, b) => a.localeCompare(b, "zh-CN"));
+    const treeHtml = [
+      `<button type="button" class="ft-item ${{currentFolder === "" ? "active" : ""}}" style="--depth:0;" data-nav-folder="">
+        <span class="ft-label">📂 全部资料</span>
+        <span class="ft-cnt">${{assetsFiles.length}}</span>
+      </button>`
+    ];
+    sortedFolders.forEach(fp => {{
+      const parts = fp.split("/");
+      const depth = parts.length;
+      const seg = parts[parts.length - 1];
+      const hint = depth === 1 ? folderFriendlyHint(seg) : "";
+      const cnt = countFilesUnder(fp);
+      treeHtml.push(`<button type="button" class="ft-item ${{currentFolder === fp ? "active" : ""}}" style="--depth:${{Math.min(depth, 4)}};" data-nav-folder="${{esc(fp)}}" title="${{esc(fp)}}">
+        <span class="ft-label">📁 ${{esc(seg)}}${{hint ? ` <span class="ft-hint">${{esc(hint)}}</span>` : ""}}</span>
+        <span class="ft-cnt">${{cnt}}</span>
+      </button>`);
+    }});
+    $("#folderTreeList").innerHTML = treeHtml.join("");
+
+    // 2. Breadcrumb & Delete Empty Folder button
+    const crumbs = [`<button type="button" class="crumb-btn ${{currentFolder === "" ? "current" : ""}}" data-nav-folder="">全部资料</button>`];
+    if (currentFolder) {{
+      let acc = "";
+      const parts = currentFolder.split("/");
+      parts.forEach((pt, idx) => {{
+        acc = acc ? (acc + "/" + pt) : pt;
+        const isLast = idx === parts.length - 1;
+        crumbs.push(`<span class="crumb-sep">/</span>`);
+        crumbs.push(`<button type="button" class="crumb-btn ${{isLast ? "current" : ""}}" data-nav-folder="${{esc(acc)}}">${{esc(pt)}}</button>`);
+      }});
+    }}
+    $("#filesBreadcrumb").innerHTML = crumbs.join("");
+    const hasChildFolders = currentFolder && sortedFolders.some(fp => fp.startsWith(currentFolder + "/"));
+    const isFolderEmpty = currentFolder && countFilesUnder(currentFolder) === 0 && !hasChildFolders;
+    $("#deleteFolderBtn").style.display = isFolderEmpty ? "inline-flex" : "none";
+
+    // 3. Immediate Subfolder Cards (hidden during active search)
+    const q = fileSearchQuery.trim().toLowerCase();
+    const subMount = $("#subfoldersMount");
+    if (!q && fileTypeFilter === "all") {{
+      const directSubs = sortedFolders.filter(fp => {{
+        if (!currentFolder) return !fp.includes("/");
+        if (!fp.startsWith(currentFolder + "/")) return false;
+        return !fp.slice(currentFolder.length + 1).includes("/");
+      }});
+      subMount.innerHTML = directSubs.length
+        ? `<div class="subfolder-grid">` + directSubs.map(fp => {{
+            const seg = fp.split("/").pop();
+            const hint = !currentFolder ? folderFriendlyHint(seg) : "";
+            return `<button type="button" class="subfolder-card" data-nav-folder="${{esc(fp)}}">
+              <span class="sf-icon">📁</span>
+              <span style="min-width:0;">
+                <div class="sf-name">${{esc(seg)}}${{hint ? ` · ${{esc(hint)}}` : ""}}</div>
+                <div class="sf-cnt">${{countFilesUnder(fp)}} 个文件</div>
+              </span>
+            </button>`;
+          }}).join("") + `</div>`
+        : "";
+    }} else {{
+      subMount.innerHTML = "";
+    }}
+
+    // 4. File List (global when searching, scoped to currentFolder otherwise)
+    let shown = assetsFiles.slice();
+    if (q) {{
+      shown = shown.filter(f => f.name.toLowerCase().includes(q) || f.path.toLowerCase().includes(q));
+    }} else {{
+      shown = shown.filter(f => f.folder === currentFolder);
+    }}
+    if (fileTypeFilter !== "all") {{
+      shown = shown.filter(f => f.kind === fileTypeFilter);
+    }}
+
+    const mount = $("#filesListMount");
+    if (!shown.length) {{
+      mount.innerHTML = q || fileTypeFilter !== "all"
+        ? `<div class="empty-state">未找到匹配的文件。试试切换筛选条件或清空搜索关键词。</div>`
+        : `<div class="empty-state">当前文件夹暂无文件，直接拖拽 PDF / DOCX / PNG 等文件到上方即可上传。</div>`;
+      return;
+    }}
+    mount.innerHTML = shown.map(f => `
+      <div class="file-row">
+        <div class="file-icon-box ${{esc(f.cls)}}">${{esc(f.badge)}}</div>
+        <div class="file-info">
+          <div class="file-name">${{esc(f.name)}}</div>
+          <div class="file-meta">
+            ${{q ? `<span class="code-tag">${{esc(f.folder || "根目录")}}</span>` : ""}}
+            <span>${{fmtSize(f.size)}}</span>
+            <code class="mono">${{shortSha(f.sha)}}</code>
+          </div>
+        </div>
+        <div class="file-actions">
+          <button type="button" class="btn btn-xs" data-preview-file="${{esc(f.path)}}">👁️ 预览</button>
+          <button type="button" class="btn btn-xs" data-download-file="${{esc(f.path)}}">⬇️ 下载</button>
+          <button type="button" class="btn btn-xs" data-move-file="${{esc(f.path)}}">📂 移动</button>
+          <button type="button" class="btn btn-xs btn-danger" data-delete-file="${{esc(f.path)}}">🗑️ 删除</button>
+        </div>
+      </div>
+    `).join("");
+  }}
+
+  async function uploadFilesToFolder(fileList, targetFolder) {{
+    const tok = getToken();
+    if (!tok) {{ switchPane("settings"); toast("请先配置 GitHub Token"); return; }}
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    showBanner("#filesOkBanner", ""); showBanner("#filesErrBanner", "");
+    const prog = $("#uploadProgressBox");
+    const progTxt = $("#uploadProgressText");
+    const progFill = $("#uploadProgressFill");
+    prog.classList.add("show");
+
+    const headers = {{ Authorization: `Bearer ${{tok}}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }};
+    let okCount = 0;
+    const errs = [];
+    for (let i = 0; i < files.length; i++) {{
+      const file = files[i];
+      progFill.style.width = `${{Math.round((i / files.length) * 100)}}%`;
+      progTxt.textContent = `正在上传 ${{i + 1}} / ${{files.length}}：${{file.name}}（${{fmtSize(file.size)}}）…`;
+      const safeName = file.name.trim();
+      if (!safeName || safeName.includes("/") || safeName.includes("\\\\") || safeName.includes("..")) {{
+        errs.push(`${{file.name}}：文件名不合法`);
+        continue;
+      }}
+      if (file.size > MAX_UPLOAD_BYTES) {{
+        errs.push(`${{file.name}}：超过 25 MB 上限（${{fmtSize(file.size)}}）`);
+        continue;
+      }}
+      try {{
+        const b64 = await fileToBase64(file);
+        const fullPath = targetFolder ? `${{targetFolder}}/${{safeName}}` : safeName;
+        const existing = assetsFiles.find(x => x.path === fullPath);
+        const body = {{
+          message: `chore(assets): upload ${{fullPath}}`,
+          content: b64,
+          branch: ASSETS_BRANCH
+        }};
+        if (existing && existing.sha) body.sha = existing.sha;
+        const r = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(fullPath)}}`, {{
+          method: "PUT", headers, body: JSON.stringify(body)
+        }});
+        if (!r.ok) throw new Error(`HTTP ${{r.status}}`);
+        okCount++;
+      }} catch (err) {{
+        errs.push(`${{file.name}}：${{err.message}}`);
+      }}
+    }}
+    progFill.style.width = "100%";
+    setTimeout(() => prog.classList.remove("show"), 900);
+    await loadAssetsTree(true);
+    if (okCount > 0) showBanner("#filesOkBanner", `✅ 成功上传 ${{okCount}} 个文件到「${{targetFolder || "根目录"}}」。`);
+    if (errs.length) showBanner("#filesErrBanner", `部分文件上传失败：${{errs.join("；")}}`);
+  }}
+
+  async function fetchAssetBlob(fileObj) {{
+    const r = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/git/blobs/${{fileObj.sha}}`, {{
+      headers: ghHeaders(false),
+      cache: "no-store"
+    }});
+    if (!r.ok) throw new Error(`拉取文件失败（HTTP ${{r.status}}）`);
+    const bj = await r.json();
+    const bytes = b64ToBytes(bj.content);
+    const mime = MIME_MAP[fileObj.ext] || "application/octet-stream";
+    return {{ bytes, mime, blob: new Blob([bytes], {{ type: mime }}), base64: String(bj.content || "").replace(/\\s+/g, "") }};
+  }}
+
+  async function previewAssetFile(path) {{
+    const f = assetsFiles.find(x => x.path === path);
+    if (!f) return;
+    previewFileObj = f;
+    const modal = $("#filePreviewModal");
+    const body = $("#filePreviewBody");
+    const openBtn = $("#fpOpenTabBtn");
+    $("#fpTitle").textContent = f.name;
+    $("#fpMeta").textContent = `路径：${{f.path}} · 大小：${{fmtSize(f.size)}} · 分支：${{ASSETS_BRANCH}}`;
+    openBtn.style.display = "none";
+    body.innerHTML = `<span style="color:var(--ink-3);font-size:13px;">⏳ 正在从私有库读取预览…</span>`;
+    modal.classList.add("open");
+    if (f.kind !== "img" && f.ext !== "pdf" && !["txt", "md", "json", "csv"].includes(f.ext)) {{
+      body.innerHTML = `<div style="text-align:center;padding:34px 20px;">
+        <div class="file-icon-box ${{esc(f.cls)}}" style="width:68px;height:68px;font-size:15px;margin:0 auto 14px;">${{esc(f.badge)}}</div>
+        <div style="font-size:15px;font-weight:800;margin-bottom:6px;">${{esc(f.name)}}</div>
+        <div style="font-size:12.6px;color:var(--ink-2);margin-bottom:16px;">此格式（<code>.${{esc(f.ext || "file")}}</code>）不支持浏览器内直显，请点击右上角「下载原文件」用本地软件打开。</div>
+      </div>`;
+      return;
+    }}
+    try {{
+      if (previewBlobUrl) {{ URL.revokeObjectURL(previewBlobUrl); previewBlobUrl = ""; }}
+      const data = await fetchAssetBlob(f);
+      previewBlobUrl = URL.createObjectURL(data.blob);
+      if (f.kind === "img") {{
+        body.innerHTML = `<img src="${{previewBlobUrl}}" alt="${{esc(f.name)}}" />`;
+        openBtn.style.display = "inline-flex";
+      }} else if (f.ext === "pdf") {{
+        body.innerHTML = `<iframe src="${{previewBlobUrl}}" title="${{esc(f.name)}}"></iframe>`;
+        openBtn.style.display = "inline-flex";
+      }} else {{
+        const txt = new TextDecoder("utf-8").decode(data.bytes);
+        body.innerHTML = `<pre>${{esc(txt)}}</pre>`;
+      }}
+    }} catch (err) {{
+      body.innerHTML = `<div style="color:var(--err);font-weight:700;padding:24px;">预览失败：${{esc(err.message)}}</div>`;
+    }}
+  }}
+
+  async function downloadAssetFile(path) {{
+    const f = assetsFiles.find(x => x.path === path);
+    if (!f) return;
+    try {{
+      toast(`⏳ 正在下载 ${{f.name}}…`);
+      const data = await fetchAssetBlob(f);
+      const url = URL.createObjectURL(data.blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2500);
+      toast(`✅ 已开始下载 ${{f.name}}`);
+    }} catch (err) {{
+      showBanner("#filesErrBanner", `下载失败：${{err.message}}`);
+    }}
+  }}
+
+  async function createFolder(fullFolderPath) {{
+    const clean = cleanFolderPath(fullFolderPath);
+    if (!clean) {{ toast("请输入有效的文件夹名称"); return; }}
+    const tok = getToken();
+    if (!tok) {{ switchPane("settings"); toast("请先配置 GitHub Token"); return; }}
+    const keepPath = `${{clean}}/.keep`;
+    const r = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(keepPath)}}`, {{
+      method: "PUT",
+      headers: {{ Authorization: `Bearer ${{tok}}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }},
+      body: JSON.stringify({{ message: `chore(assets): create folder ${{clean}}/`, content: "", branch: ASSETS_BRANCH }})
+    }});
+    if (!r.ok) throw new Error(`创建文件夹失败（HTTP ${{r.status}}）`);
+    currentFolder = clean;
+    await loadAssetsTree(true);
+    showBanner("#filesOkBanner", `✅ 已创建文件夹「${{clean}}/」`);
+  }}
+
+  async function moveAssetFile(oldPath, destFolderRaw) {{
+    const f = assetsFiles.find(x => x.path === oldPath);
+    if (!f) return;
+    const destFolder = cleanFolderPath(destFolderRaw);
+    const newPath = destFolder ? `${{destFolder}}/${{f.name}}` : f.name;
+    if (newPath === oldPath) {{ toast("目标文件夹与当前位置相同"); return; }}
+    const tok = getToken();
+    if (!tok) {{ switchPane("settings"); toast("请先配置 GitHub Token"); return; }}
+    const headers = {{ Authorization: `Bearer ${{tok}}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }};
+    const data = await fetchAssetBlob(f);
+    const existing = assetsFiles.find(x => x.path === newPath);
+    const putBody = {{ message: `chore(assets): move ${{oldPath}} -> ${{newPath}}`, content: data.base64, branch: ASSETS_BRANCH }};
+    if (existing && existing.sha) putBody.sha = existing.sha;
+    const putRes = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(newPath)}}`, {{
+      method: "PUT", headers, body: JSON.stringify(putBody)
+    }});
+    if (!putRes.ok) throw new Error(`写入目标路径失败（HTTP ${{putRes.status}}）`);
+    const delRes = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(oldPath)}}`, {{
+      method: "DELETE", headers,
+      body: JSON.stringify({{ message: `chore(assets): remove old path after moving ${{f.name}}`, sha: f.sha, branch: ASSETS_BRANCH }})
+    }});
+    if (!delRes.ok) throw new Error(`新文件已写入，但删除旧路径失败（HTTP ${{delRes.status}}）`);
+    await loadAssetsTree(true);
+    showBanner("#filesOkBanner", `✅ 已将「${{f.name}}」移动到「${{destFolder || "根目录"}}」`);
+  }}
+
+  async function deleteAssetFile(path) {{
+    const f = assetsFiles.find(x => x.path === path);
+    if (!f) return;
+    const ok = await askConfirm(`删除文件「${{f.name}}」？`, `将从私有库 ${{ASSETS_BRANCH}} 分支删除 ${{f.path}}（Git 提交历史中仍可找回）。`, "确认删除", "btn-warm");
+    if (!ok) return;
+    const tok = getToken();
+    const r = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(f.path)}}`, {{
+      method: "DELETE",
+      headers: {{ Authorization: `Bearer ${{tok}}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }},
+      body: JSON.stringify({{ message: `chore(assets): delete ${{f.path}}`, sha: f.sha, branch: ASSETS_BRANCH }})
+    }});
+    if (!r.ok) {{ showBanner("#filesErrBanner", `删除失败（HTTP ${{r.status}}）`); return; }}
+    await loadAssetsTree(true);
+    showBanner("#filesOkBanner", `✅ 已删除「${{f.name}}」`);
+  }}
+
+  async function deleteEmptyFolder(folderPath) {{
+    if (!folderPath) return;
+    const ok = await askConfirm(`删除空文件夹「${{folderPath}}/」？`, `将移除该文件夹下的 .keep 占位文件。`, "确认删除", "btn-warm");
+    if (!ok) return;
+    const tok = getToken();
+    const keepPath = `${{folderPath}}/.keep`;
+    const metaRes = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(keepPath)}}?ref=${{encodeURIComponent(ASSETS_BRANCH)}}`, {{
+      headers: ghHeaders(false), cache: "no-store"
+    }});
+    if (!metaRes.ok) {{ showBanner("#filesErrBanner", `未找到占位文件 ${{keepPath}}（HTTP ${{metaRes.status}}）`); return; }}
+    const meta = await metaRes.json();
+    const delRes = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/${{encodeRepoPath(keepPath)}}`, {{
+      method: "DELETE",
+      headers: {{ Authorization: `Bearer ${{tok}}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }},
+      body: JSON.stringify({{ message: `chore(assets): delete empty folder ${{folderPath}}/`, sha: meta.sha, branch: ASSETS_BRANCH }})
+    }});
+    if (!delRes.ok) {{ showBanner("#filesErrBanner", `删除失败（HTTP ${{delRes.status}}）`); return; }}
+    const slash = folderPath.lastIndexOf("/");
+    currentFolder = slash >= 0 ? folderPath.slice(0, slash) : "";
+    await loadAssetsTree(true);
+    showBanner("#filesOkBanner", `✅ 已删除空文件夹「${{folderPath}}/」`);
+  }}
+
+  function openNewFolderModal() {{
+    $("#nfParentInput").value = currentFolder;
+    $("#nfNameInput").value = "";
+    const prefixes = Array.from(new Set(["icn", "ict", "xigai", "公共资料"].concat((vaultCatalog || []).map(c => c.slug).filter(Boolean))));
+    $("#nfQuickPrefixes").innerHTML = prefixes.map(p => `<button type="button" class="btn btn-xs" data-nf-prefix="${{esc(p)}}">${{esc(p)}}</button>`).join("");
+    $("#newFolderModal").classList.add("open");
+    setTimeout(() => $("#nfNameInput").focus(), 20);
+  }}
+  function openMoveFileModal(path) {{
+    const f = assetsFiles.find(x => x.path === path);
+    if (!f) return;
+    movingFilePath = path;
+    $("#mvSourceText").textContent = `当前文件：${{f.path}}`;
+    $("#mvCustomInput").value = "";
+    const opts = [`<option value="">（根目录）</option>`].concat(
+      Array.from(assetsFolders).sort((a, b) => a.localeCompare(b, "zh-CN"))
+        .map(fp => `<option value="${{esc(fp)}}" ${{fp === f.folder ? "selected" : ""}}>${{esc(fp)}}/</option>`)
+    );
+    $("#mvFolderSelect").innerHTML = opts.join("");
+    $("#moveFileModal").classList.add("open");
   }}
 
   /* ===== Course Sandbox & New-Tab Preview ===== */
@@ -1659,6 +2424,8 @@ const SKILL_URL = {skill_url_json};
     }} catch (e) {{}}
     if (stagingBlobUrl) {{ URL.revokeObjectURL(stagingBlobUrl); stagingBlobUrl = ""; }}
     if (courseSandboxBlobUrl) {{ URL.revokeObjectURL(courseSandboxBlobUrl); courseSandboxBlobUrl = ""; }}
+    if (previewBlobUrl) {{ URL.revokeObjectURL(previewBlobUrl); previewBlobUrl = ""; }}
+    assetsLoaded = false; assetsFiles = []; assetsFolders = new Set();
     $("#studioShell").classList.remove("is-open");
     $("#authGateScreen").style.display = "flex";
     $("#loginPwInput").value = "";
@@ -1756,8 +2523,84 @@ const SKILL_URL = {skill_url_json};
           "btn-warm"
         );
         if (ok) dispatchAndPollWorkflow("promote-ui.yml", {{ action: "rollback", vault_repo: getVaultRepo(), staging_branch: getStagingBranch(), rollback_sha: sha }}, "#uiWfBanner", `界面回滚 ${{shortSha(sha)}}`);
+        return;
       }}
+
+      const nfPref = e.target.closest("[data-nf-prefix]");
+      if (nfPref) {{ $("#nfParentInput").value = nfPref.dataset.nfPrefix; $("#nfNameInput").focus(); return; }}
+      const navFld = e.target.closest("[data-nav-folder]");
+      if (navFld) {{ currentFolder = navFld.dataset.navFolder || ""; fileSearchQuery = ""; $("#fileSearchInput").value = ""; renderFilesUI(); return; }}
+      const pvFile = e.target.closest("[data-preview-file]");
+      if (pvFile) {{ previewAssetFile(pvFile.dataset.previewFile); return; }}
+      const dlFile = e.target.closest("[data-download-file]");
+      if (dlFile) {{ downloadAssetFile(dlFile.dataset.downloadFile); return; }}
+      const mvFile = e.target.closest("[data-move-file]");
+      if (mvFile) {{ openMoveFileModal(mvFile.dataset.moveFile); return; }}
+      const delFile = e.target.closest("[data-delete-file]");
+      if (delFile) {{ deleteAssetFile(delFile.dataset.deleteFile); return; }}
     }});
+
+    // Private Files & Folder Library controls
+    $("#newFolderBtn").addEventListener("click", openNewFolderModal);
+    $("#refreshFilesBtn").addEventListener("click", () => loadAssetsTree(false));
+    $("#uploadTriggerBtn").addEventListener("click", () => $("#fileUploadInput").click());
+    $("#deleteFolderBtn").addEventListener("click", () => deleteEmptyFolder(currentFolder));
+    $("#fileSearchInput").addEventListener("input", e => {{ fileSearchQuery = e.target.value; renderFilesUI(); }});
+    $("#fileTypeChips").addEventListener("click", e => {{
+      const b = e.target.closest("[data-ftype]");
+      if (!b) return;
+      fileTypeFilter = b.dataset.ftype;
+      $$(".type-chip", $("#fileTypeChips")).forEach(x => x.classList.toggle("active", x === b));
+      renderFilesUI();
+    }});
+    const dz = $("#fileDropZone"), fInp = $("#fileUploadInput");
+    dz.addEventListener("click", () => fInp.click());
+    dz.addEventListener("keydown", e => {{ if (e.key === "Enter" || e.key === " ") {{ e.preventDefault(); fInp.click(); }} }});
+    dz.addEventListener("dragover", e => {{ e.preventDefault(); dz.classList.add("is-dragover"); }});
+    dz.addEventListener("dragleave", () => dz.classList.remove("is-dragover"));
+    dz.addEventListener("drop", e => {{
+      e.preventDefault(); dz.classList.remove("is-dragover");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) uploadFilesToFolder(e.dataTransfer.files, currentFolder);
+    }});
+    fInp.addEventListener("change", () => {{
+      if (fInp.files && fInp.files.length) uploadFilesToFolder(fInp.files, currentFolder);
+      fInp.value = "";
+    }});
+
+    $("#nfCancelBtn").addEventListener("click", () => $("#newFolderModal").classList.remove("open"));
+    $("#newFolderModal").addEventListener("click", e => {{ if (e.target.id === "newFolderModal") $("#newFolderModal").classList.remove("open"); }});
+    $("#newFolderForm").addEventListener("submit", async e => {{
+      e.preventDefault();
+      const parent = cleanFolderPath($("#nfParentInput").value);
+      const name = cleanFolderPath($("#nfNameInput").value);
+      if (!name) return;
+      const btn = $("#nfSubmitBtn");
+      btn.disabled = true; btn.textContent = "创建中…";
+      try {{
+        await createFolder(parent ? `${{parent}}/${{name}}` : name);
+        $("#newFolderModal").classList.remove("open");
+      }} catch (err) {{ showBanner("#filesErrBanner", err.message); }}
+      btn.disabled = false; btn.textContent = "创建文件夹";
+    }});
+
+    $("#mvCancelBtn").addEventListener("click", () => $("#moveFileModal").classList.remove("open"));
+    $("#moveFileModal").addEventListener("click", e => {{ if (e.target.id === "moveFileModal") $("#moveFileModal").classList.remove("open"); }});
+    $("#moveFileForm").addEventListener("submit", async e => {{
+      e.preventDefault();
+      const dest = $("#mvCustomInput").value.trim() || $("#mvFolderSelect").value;
+      const btn = $("#mvSubmitBtn");
+      btn.disabled = true; btn.textContent = "移动中…";
+      try {{
+        await moveAssetFile(movingFilePath, dest);
+        $("#moveFileModal").classList.remove("open");
+      }} catch (err) {{ showBanner("#filesErrBanner", err.message); }}
+      btn.disabled = false; btn.textContent = "确认移动";
+    }});
+
+    $("#fpCloseBtn").addEventListener("click", () => $("#filePreviewModal").classList.remove("open"));
+    $("#filePreviewModal").addEventListener("click", e => {{ if (e.target.id === "filePreviewModal") $("#filePreviewModal").classList.remove("open"); }});
+    $("#fpDownloadBtn").addEventListener("click", () => {{ if (previewFileObj) downloadAssetFile(previewFileObj.path); }});
+    $("#fpOpenTabBtn").addEventListener("click", () => {{ if (previewBlobUrl) window.open(previewBlobUrl, "_blank"); }});
 
     // Viewport switchers
     $$(".vp-group").forEach(grp => {{
@@ -1948,6 +2791,7 @@ const SKILL_URL = {skill_url_json};
       const probes = [
         ["私有库目录 vault_courses.json", `https://api.github.com/repos/${{vr}}/contents/vault_courses.json?ref=main`],
         [`预发分支 ${{sb}}`, `https://api.github.com/repos/${{vr}}/branches/${{encodeURIComponent(sb)}}`],
+        [`资料库分支 ${{ASSETS_BRANCH}}`, `https://api.github.com/repos/${{vr}}/branches/${{encodeURIComponent(ASSETS_BRANCH)}}`],
         ["正式库目录 courses.json", `https://api.github.com/repos/${{PUBLIC_REPO}}/contents/courses.json?ref=main`],
         ["工作流 shelf-manage.yml", `https://api.github.com/repos/${{PUBLIC_REPO}}/actions/workflows/shelf-manage.yml`],
         ["工作流 promote-ui.yml", `https://api.github.com/repos/${{PUBLIC_REPO}}/actions/workflows/promote-ui.yml`]
@@ -1962,13 +2806,16 @@ const SKILL_URL = {skill_url_json};
       }}));
       $("#connCheckResult").innerHTML = results.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:6px;font-size:12.4px;"><span>${{esc(x.name)}}</span>${{x.ok ? `<span class="pill pill-ok">✓ HTTP ${{esc(x.code)}}</span>` : `<span class="pill pill-err">✕ ${{esc(x.code)}}</span>`}}</div>`).join("");
       const allOk = results.every(x => x.ok);
-      if (allOk) showBanner("#settingsOkBanner", "✅ 全部 5 项连接检查均已通过，可流畅执行内测与发布工作流！");
+      if (allOk) showBanner("#settingsOkBanner", "✅ 全部 6 项连接检查均已通过，可流畅执行资料管理、内测与发布工作流！");
       else showBanner("#settingsErrBanner", "部分检查未通过，请确认仓库名、分支名及 Token 权限（Contents & Actions RW）。");
     }});
 
     document.addEventListener("keydown", e => {{
       if (e.key === "Escape") {{
         $("#courseSandboxModal").classList.remove("open");
+        $("#newFolderModal").classList.remove("open");
+        $("#moveFileModal").classList.remove("open");
+        $("#filePreviewModal").classList.remove("open");
         closeConfirm(false);
       }}
     }});
