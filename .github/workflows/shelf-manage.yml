@@ -58,6 +58,7 @@ jobs:
           token: ${{ secrets.VAULT_SYNC_TOKEN }}
 
       - name: Publish course from private vault
+        id: pub_step
         if: ${{ inputs.action == 'publish' }}
         run: |
           set -euo pipefail
@@ -100,12 +101,15 @@ jobs:
           git -C public-repo add courses.json
           if git -C public-repo diff --cached --quiet; then
             echo "courses.json already up to date."
+            echo "pushed_main=0" >> "$GITHUB_OUTPUT"
           else
             git -C public-repo commit -m "chore(shelf): publish '${SLUG}' from private vault"
             git -C public-repo push "$PUBLIC_URL" main
+            echo "pushed_main=1" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Unpublish course from public repo (vault kept intact)
+        id: unpub_step
         if: ${{ inputs.action == 'unpublish' }}
         run: |
           set -euo pipefail
@@ -126,19 +130,22 @@ jobs:
           git -C public-repo add courses.json
           if git -C public-repo diff --cached --quiet; then
             echo "courses.json already had '${SLUG}' removed."
+            echo "pushed_main=0" >> "$GITHUB_OUTPUT"
           else
             git -C public-repo commit -m "chore(shelf): unpublish '${SLUG}' to private vault"
             git -C public-repo push "$PUBLIC_URL" main
+            echo "pushed_main=1" >> "$GITHUB_OUTPUT"
           fi
 
-          if git ls-remote --heads "$PUBLIC_URL" "refs/heads/${SLUG}" | grep -q .; then
-            git push "$PUBLIC_URL" ":refs/heads/${SLUG}"
+          if git -C public-repo ls-remote --heads "$PUBLIC_URL" "refs/heads/${SLUG}" | grep -q .; then
+            git -C public-repo push "$PUBLIC_URL" ":refs/heads/${SLUG}"
             echo "Deleted public branch 'refs/heads/${SLUG}'."
           else
             echo "Public branch 'refs/heads/${SLUG}' does not exist; skipping delete."
           fi
 
-      - name: Trigger Deploy Pages workflow
+      - name: Trigger Deploy Pages workflow (fallback if main unchanged)
+        if: ${{ steps.pub_step.outputs.pushed_main != '1' && steps.unpub_step.outputs.pushed_main != '1' }}
         run: |
           curl -fsSL -X POST \
             -H "Authorization: Bearer ${GITHUB_TOKEN}" \
