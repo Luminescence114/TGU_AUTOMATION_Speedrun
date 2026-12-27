@@ -5,12 +5,13 @@
 ## 在线入口（GitHub Pages）
 
 - **总导航首页**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/>
-- **工业控制网络（`icn`）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/icn/>
 - **习近平新时代中国特色社会主义思想概论（`xigai`）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/xigai/>
+- **智能控制技术（`ict`）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/ict/>
+- **独立管理员与预发测试工作室（需口令）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/admin/>
 
-> 未上架课程（如 `ict` 《智能控制技术》）已完全迁移至**私有缓冲库** `Luminescence114/TGU_AUTOMATION_Vault`（Private），不在公开仓库或 GitHub Pages 上暴露任何文件。
+> 未上架课程（如当前处于缓冲库中的 `icn` 《工业控制网络》）仅存于**私有缓冲库** `Luminescence114/TGU_AUTOMATION_Vault`（Private），不在公开仓库或 GitHub Pages 上暴露任何文件。
 
-> 提示：以上链接均为公开页面，**无需登录 GitHub 即可直接打开**，长期有效。如果在国内部分网络下访问较慢，也可以切到对应分支下载单文件 `index.html`（或 `dist/` 下的中文文件名版本），双击即可离线打开。
+> 提示：以上课程链接均为公开页面，**无需登录 GitHub 即可直接打开**，长期有效。如果在国内部分网络下访问较慢，也可以切到对应分支下载单文件 `index.html`，双击即可离线打开。
 
 ## 总导航首页特性（TGU 自动化 · 科学抱佛脚 · 双场景可拖拽工作台）
 
@@ -18,21 +19,21 @@
 - **固定建筑感木门 + 双向拖拽取书/还书**：右侧固定一扇带磨砂窗格与黄铜把手的拱形橡木门（**「藏书书房」**）——点击推门进入多层 3D 书架，**按住桌上任意书本拖到门上即可放回书架**；书房内配有匹配的**「回到考前书桌」**回门，**拖拽立体书本到回门即可放到桌上**，且书架原位保留虚线 `在桌上` 槽位（支持 `↩ 收回`）。折页预览内也内置 `📚 放回藏书书房 / 🛋️ 拿到考前书桌` 按钮。
 - **丝滑 3D 书本开合过渡（FLIP + 封面折页）**：点击书桌或书架上的任意书本，原位淡隐并经 FLIP 轨迹飞至屏幕中央，硬壳封面绕书脊真实翻开展开双页折页预览；关闭时封面合拢并飞回原位。
 - **流光水彩阳光背景**：`canvas` 实时绘制 3 条随鼠标位置柔和弯曲起伏的暖色半透明流光带 + 54 颗响应鼠标旋流与提亮的暖金微尘 + 鼠标拖尾星芒，并叠加视差窗影与光标光束（遵循 `prefers-reduced-motion` 并自动适配夜间模式）。
-- **隐藏式密码门禁管理员控制台 + 双仓库架构（Private Vault ↔ Public Pages）**：
-  - 界面**不展示任何管理员按钮**；可通过**连续点击左上角品牌 5 次**、`Ctrl+Shift+A` / `Ctrl+Shift+D` 或访问 `?admin=1` 呼出，**进入前必须先通过 `PBKDF2-SHA256`（`admin_auth.json`）口令验证**。
-  - **书桌与 3D 书架始终只展示已上架书目**；未上架课程仅存于私有缓冲库 `Luminescence114/TGU_AUTOMATION_Vault`，在管理员控制台内实时读取预览（`Blob URL` 新标签页直接打开完整单文件网页）并通过 `shelf-manage.yml` 工作流一键 **上架 / 下架**。
-  - 支持在控制台内**自主修改管理员口令**（仅生成并同步随机盐哈希摘要，永不上传明文）。
-- **完整保留全站能力**：同域名 `localStorage` 实时进度汇总、`Ctrl+K` / `/` 跨课知识点搜索（公开索引 `ICN` 与 `习概` 共 `178` 条，`preview`/密文课程自动跳过明文索引）、全站打包备份/恢复（含书桌布局、木鱼功德、便签与书架摆放）与分类筛选/置顶。
+- **独立密码门禁管理与预发测试工作室（`/admin/`）+ 双仓库架构（Private Vault ↔ Public Pages）**：
+  - 公开首页**不展示任何管理员按钮，也不再内嵌管理面板代码**；通过**连续点击左上角品牌 5 次**、`Ctrl+Shift+A` / `Ctrl+Shift+D` 或访问 `?admin=1` 跳转至独立 `/admin/` 页面（`noindex,nofollow,noarchive`），**全屏 `PBKDF2-SHA256`（`admin_auth.json`）口令验证**后方可进入。
+  - **六大工作室模块**：① 总览与 Actions 实时动态；② 书目上下架与嵌入式沙盒内测（对比 Public 与 Vault 分支 SHA、同步更新、在线编辑 `vault_courses.json`）；③ **门户界面内部测试沙盒**（预览私有库 `portal-staging` 分支的 `staging_index.html`，支持桌面/平板/手机多尺寸切换，通过 `promote-ui.yml` 一键发布或回滚正式站界面）；④ 全站 HTTP 诊断与本地缓存导出；⑤ 管理员口令管理（仅生成并同步随机盐哈希摘要，永不上传明文）；⑥ 私有库连接与 Token 管理。
+  - **工作流**：新课程先推至私有库分支并登记 `vault_courses.json`，界面更新先推至私有库 `portal-staging` 分支；全部在 `/admin/` 沙盒内测通过后，再一键发布至正式对外网站。
+- **完整保留全站能力**：同域名 `localStorage` 实时进度汇总、`Ctrl+K` / `/` 跨课知识点搜索（公开索引随当前 `courses.json` 自动生成，`preview`/密文课程自动跳过明文索引）、全站打包备份/恢复（含书桌布局、木鱼功德、便签与书架摆放）与分类筛选/置顶。
 
 ## 仓库分支结构
 
 | 分支 | 对应内容 | 版本 / 标签 | 备注 |
 | :--- | :--- | :--- | :--- |
 | `main` | 总体说明、`skills/` 目录、课程配置与 Pages 聚合发布脚本 | — | 默认分支 |
-| `icn` | 《工业控制网络》期末复习指南（CH1–CH6） | `icn-v2.1.0` | 已上架公开（同时归档于私有缓冲库） |
 | `xigai` | 《习概》全书总复习网页（导论–第十七章） | `xigai-v1.0.0` ~ `xigai-v2.10.2` | 已上架公开（同时归档于私有缓冲库） |
+| `ict` | 《智能控制技术》期末复习指南（CH1–CH5） | `v2.0.0` | 已上架公开（同时归档于私有缓冲库） |
 
-> 未上架课程（如 `ict`）存放在私有缓冲仓库 **`Luminescence114/TGU_AUTOMATION_Vault`**（Private）中，通过 `shelf-manage.yml` 按需推入或撤回公开仓库。
+> 未上架课程（如 `icn`）与门户预发测试分支 **`portal-staging`** 均存放在私有缓冲仓库 **`Luminescence114/TGU_AUTOMATION_Vault`**（Private）中，通过 `shelf-manage.yml` / `promote-ui.yml` 按需推入或撤回公开仓库。
 
 ### `main` 分支目录结构
 
@@ -47,13 +48,15 @@ TGU_AUTOMATION_Speedrun/
 │       └── SKILL.md                   # 互动考前复习网页制作指南与 Skill 规范（v2.3）
 ├── scripts/
 │   ├── build_portal.py                # 零依赖 Python 3 导航页与站点聚合脚本
+│   ├── render_admin.py                # 独立 /admin/ 管理与预发测试工作室生成器
 │   ├── init_admin_auth.mjs            # 生成 admin_auth.json 加盐校验摘要
 │   ├── encrypt_preview.mjs            # 纯 Node.js 本地 AES-256-GCM 预览锁打包脚本
 │   └── publish_preview.ps1            # 一键加密并强推 orphan 密文分支（PowerShell 5.1）
 ├── .github/
 │   └── workflows/
 │       ├── deploy-pages.yml           # GitHub Actions 多分支聚合发布工作流
-│       └── shelf-manage.yml           # 私有缓冲库 <-> 公开仓库一键上架/下架工作流
+│       ├── shelf-manage.yml           # 私有缓冲库 <-> 公开仓库一键上架/下架工作流
+│       └── promote-ui.yml             # portal-staging -> main 界面发布与回滚工作流
 └── .gitignore
 ```
 

@@ -18,6 +18,11 @@ import shutil
 import subprocess
 import sys
 
+_SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from render_admin import render_admin_studio
+
 
 REPO_URL = "https://github.com/Luminescence114/TGU_AUTOMATION_Speedrun"
 SKILL_URL = f"{REPO_URL}/blob/main/skills/interactive-study-web-guide/SKILL.md"
@@ -582,21 +587,7 @@ def render_portal(courses: list[dict], search_index: list[dict], admin_auth: dic
       to {{ opacity: 1; transform: translateY(0); }}
     }}
 
-    /* Discreet Floating Admin Pill (ONLY visible after password login) */
-    .admin-float-pill {{
-      display: none; position: fixed; right: 18px; bottom: 18px; z-index: 95;
-      align-items: center; gap: 8px; padding: 7px 10px 7px 13px;
-      border-radius: 999px; background: var(--ink); color: var(--paper);
-      font-size: 12px; font-weight: 800; box-shadow: var(--shadow-lg);
-      border: 1px solid rgba(255, 224, 166, 0.35);
-    }}
-    .admin-float-pill.open {{ display: inline-flex; }}
-    .admin-float-pill button {{
-      border: none; border-radius: 999px; padding: 3px 9px; cursor: pointer;
-      font-family: inherit; font-size: 11px; font-weight: 800;
-      background: rgba(255,255,255,0.16); color: inherit;
-    }}
-    .admin-float-pill button:hover {{ background: rgba(255,255,255,0.28); }}
+    /* Keep topbar and stage uncluttered; admin studio lives at ./admin/ */
 
     /* =====================================================================
        SCENE 1: SCENIC COZY STUDY DESK + ARCHITECTURAL WOODEN DOOR
@@ -1420,22 +1411,6 @@ def render_portal(courses: list[dict], search_index: list[dict], admin_auth: dic
     .backup-row {{ display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--paper-2); border: 1px solid var(--border); font-size: 13px; margin-bottom: 8px; flex-wrap: wrap; }}
     .exam-form {{ display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 7px; margin-bottom: 12px; }}
     .form-input {{ border: 1px solid var(--border-strong); background: var(--wall-bg); color: var(--ink); font-family: inherit; font-size: 12.8px; padding: 8px 10px; border-radius: 8px; width: 100%; }}
-    .pw-row {{ display: flex; gap: 6px; align-items: center; }}
-    .admin-tabs {{ display: flex; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; }}
-    .admin-tab {{ border: 1px solid var(--border-strong); background: var(--paper-2); color: var(--ink-2); font-family: inherit; font-size: 12.4px; font-weight: 700; padding: 5px 12px; border-radius: 999px; cursor: pointer; }}
-    .admin-tab.active {{ background: var(--ink); color: var(--paper); border-color: var(--ink); }}
-    .admin-pane {{ display: none; }}
-    .admin-pane.active {{ display: block; }}
-    .vis-toggle {{ display: inline-flex; padding: 2px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--paper); }}
-    .vis-toggle button {{ border: none; background: transparent; color: var(--ink-2); font-family: inherit; font-size: 11.4px; font-weight: 800; padding: 4px 10px; border-radius: 999px; cursor: pointer; }}
-    .vis-toggle button.is-pub {{ background: var(--ok-soft); color: var(--ok); }}
-    .vis-toggle button.is-pre {{ background: #fef3c7; color: #92400e; }}
-    .admin-err {{ margin-top: 8px; padding: 8px 11px; border-radius: 8px; font-size: 12.4px; font-weight: 700; background: var(--err-soft); color: var(--err); display: none; }}
-    .admin-err.show {{ display: block; }}
-    .admin-ok {{ margin-top: 8px; padding: 8px 11px; border-radius: 8px; font-size: 12.4px; font-weight: 700; background: var(--ok-soft); color: var(--ok); display: none; }}
-    .admin-ok.show {{ display: block; }}
-    .field-grp {{ margin-bottom: 10px; }}
-    .field-grp label {{ display: block; font-size: 12px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }}
 
     footer {{
       margin-top: 22px; border-top: 1px solid var(--border); padding-top: 14px;
@@ -1622,13 +1597,6 @@ def render_portal(courses: list[dict], search_index: list[dict], admin_auth: dic
     </footer>
   </main>
 
-  <!-- Discreet Floating Admin Pill (ONLY shown when authenticated) -->
-  <div class="admin-float-pill" id="adminFloatPill">
-    <span>🧪 管理模式</span>
-    <button type="button" id="openAdminPanelBtn">管理</button>
-    <button type="button" id="quickAdminLogoutBtn">退出</button>
-  </div>
-
   <!-- Bi-Fold Book Spread Modal (FLIP + 3D Cover Hinge) -->
   <div class="modal-backdrop book-modal-bg" id="bookModal" role="dialog" aria-modal="true" aria-label="课程笔记预览折页">
     <div class="folio-stage" id="folioStage">
@@ -1692,134 +1660,18 @@ def render_portal(courses: list[dict], search_index: list[dict], admin_auth: dic
     </div>
   </div>
 
-  <!-- Hidden Password-Gated Admin Console Modal -->
-  <div class="modal-backdrop align-top" id="adminModal" role="dialog" aria-modal="true" aria-label="管理员控制台">
-    <div class="modal-box">
-      <div class="modal-head">
-        <h3 id="adminModalTitle">🔐 管理员验证</h3>
-        <button type="button" class="btn btn-sm" id="closeAdminModalBtn">✕</button>
-      </div>
-
-      <!-- STEP A: Strict Password Gate -->
-      <div id="adminAuthGate">
-        <p style="margin:0 0 14px;font-size:13px;color:var(--ink-2);line-height:1.58;">请输入管理员口令以进入控制台。本地 <code>PBKDF2-SHA256</code> 校验，口令永不上传至任何服务器。</p>
-        <form id="adminLoginForm" autocomplete="off">
-          <div class="field-grp">
-            <label for="adminPwInput">管理员口令</label>
-            <div class="pw-row">
-              <input type="password" class="form-input" id="adminPwInput" placeholder="请输入管理员口令" required />
-              <button type="button" class="btn btn-sm" id="toggleAdminPwBtn">显示</button>
-            </div>
-          </div>
-          <button type="submit" class="btn btn-espresso" id="adminLoginSubmitBtn" style="width:100%;height:40px;">验证并进入控制台</button>
-          <div class="admin-err" id="adminLoginErr"></div>
-        </form>
-      </div>
-
-      <!-- STEP B: Authenticated Control Panel -->
-      <div id="adminPanel" style="display:none;">
-        <div class="admin-tabs" role="tablist">
-          <button type="button" class="admin-tab active" data-atab="shelf">📚 书目上下架 &amp; 缓冲库</button>
-          <button type="button" class="admin-tab" data-atab="password">🔐 密码管理</button>
-          <button type="button" class="admin-tab" data-atab="sync">☁️ 私有库与同步</button>
-        </div>
-
-        <!-- Tab 1: Published Courses + Private Vault Unpublished Courses -->
-        <div class="admin-pane active" data-apane="shelf">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 11px;margin-bottom:12px;border-radius:11px;background:var(--paper-2);border:1px solid var(--border);">
-            <span id="adminSyncStateBadge" style="font-size:12px;font-weight:700;color:var(--ink-2);">⚪ 等待读取云端状态…</span>
-            <div style="display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button type="button" class="btn btn-sm" id="reloadPageSyncBtn" style="display:none;color:var(--ok);border-color:var(--ok);">↻ 刷新页面生效</button>
-              <button type="button" class="btn btn-sm btn-espresso" id="refreshAllStatusBtn">🔄 刷新当前状态</button>
-            </div>
-          </div>
-
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-            <strong style="font-size:13px;">🟢 已上架书目（公开仓库 · 访客可见）</strong>
-            <span class="kbd" id="adminPubCount">0 本</span>
-          </div>
-          <div id="adminCourseList"></div>
-
-          <hr style="border:none;border-top:1px dashed var(--border);margin:14px 0;" />
-
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-            <strong style="font-size:13px;">🔒 私有缓冲库 · 未上架书目（不展示在书桌/书架）</strong>
-            <span class="kbd" id="adminVaultCount">—</span>
-          </div>
-          <div id="adminVaultList"></div>
-
-          <div id="adminWorkflowStatus" style="display:none;margin-top:12px;padding:9px 12px;border-radius:10px;border:1px solid var(--border-strong);background:var(--paper-2);font-size:12.2px;line-height:1.5;"></div>
-          <div class="admin-ok" id="adminShelfOk"></div>
-          <div class="admin-err" id="adminShelfErr"></div>
-        </div>
-
-        <!-- Tab 2: Admin Password Management -->
-        <div class="admin-pane" data-apane="password">
-          <p style="margin:0 0 10px;font-size:12.4px;color:var(--ink-2);">可随时修改管理员口令。系统仅生成随机盐 <code>PBKDF2-SHA256</code> 校验摘要，<strong>绝不保存或上传明文口令</strong>。</p>
-          <form id="adminChangePwForm" autocomplete="off">
-            <div class="field-grp"><label for="curPwInput">当前口令</label><input type="password" class="form-input" id="curPwInput" required /></div>
-            <div class="field-grp"><label for="newPwInput">新口令（至少 6 位）</label><input type="password" class="form-input" id="newPwInput" minlength="6" required /></div>
-            <div class="field-grp"><label for="confirmPwInput">确认新口令</label><input type="password" class="form-input" id="confirmPwInput" minlength="6" required /></div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button type="submit" class="btn btn-espresso btn-sm">💾 生成并应用新口令</button>
-              <button type="button" class="btn btn-sm" id="syncAuthBtn">🚀 同步新密码到全站 (admin_auth.json)</button>
-              <button type="button" class="btn btn-sm" id="copyAuthJsonBtn">📋 复制 admin_auth.json</button>
-              <button type="button" class="btn btn-sm btn-ghost" id="resetAuthOverrideBtn">↺ 恢复默认密码</button>
-            </div>
-          </form>
-          <div class="admin-ok" id="adminPwOk"></div>
-          <div class="admin-err" id="adminPwErr"></div>
-        </div>
-
-        <!-- Tab 3: Private Vault Repo, GitHub Token & Logout -->
-        <div class="admin-pane" data-apane="sync">
-          <p style="margin:0 0 10px;font-size:12.4px;color:var(--ink-2);line-height:1.58;">连接一枚仅限 <code>TGU_AUTOMATION_Speedrun</code> 与私有缓冲库两个仓库、具备 <code>Contents: Read and write</code> 及 <code>Actions: Read and write</code> 权限的 GitHub Fine-Grained Token（仅保存在当前浏览器，绝不会写入仓库或备份文件）。</p>
-          <div class="field-grp">
-            <label for="vaultRepoInput">私有缓冲仓库（owner/repo）</label>
-            <input type="text" class="form-input" id="vaultRepoInput" placeholder="Luminescence114/TGU_AUTOMATION_Vault" />
-          </div>
-          <div class="field-grp">
-            <label for="ghTokenInput">GitHub Fine-Grained Token</label>
-            <input type="password" class="form-input" id="ghTokenInput" placeholder="github_pat_..." />
-          </div>
-          <label style="display:flex;align-items:center;gap:7px;font-size:12.2px;color:var(--ink-2);margin-bottom:12px;cursor:pointer;">
-            <input type="checkbox" id="ghTokenPersistChk" />
-            <span>在本设备浏览器记住此 Token（不勾选则仅当前标签页有效）</span>
-          </label>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="btn btn-espresso btn-sm" id="saveGhTokenBtn">💾 保存设置</button>
-            <button type="button" class="btn btn-sm" id="testConnBtn">🔍 测试连接</button>
-            <button type="button" class="btn btn-sm btn-ghost" id="clearGhTokenBtn">清除 Token</button>
-          </div>
-          <p style="margin:10px 0 0;font-size:11.6px;color:var(--ink-3);line-height:1.55;">云端一键上架/下架需在公开仓库 <strong>Settings → Secrets and variables → Actions</strong> 添加同名 Secret：<code>VAULT_SYNC_TOKEN</code>（值填同一枚 Token）。</p>
-          <div class="admin-ok" id="adminSyncOk"></div>
-          <div class="admin-err" id="adminSyncErr"></div>
-          <hr style="border:none;border-top:1px dashed var(--border);margin:16px 0;" />
-          <button type="button" class="btn btn-warm" id="adminLogoutBtn" style="width:100%;">🔒 锁定并退出管理员模式</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div class="toast" id="portalToast" role="status" aria-live="polite"></div>
 
   <script>
 const COURSES = {courses_json};
 const SEARCH_INDEX = {index_json};
 const REPO_URL = {repo_url_json};
-const ADMIN_AUTH = {admin_auth_json};
 
 (function () {{
   "use strict";
 
   const PORTAL_KEY = "tgu_portal_v1_state";
-  const ADMIN_SESSION_KEY = "tgu_admin_session_v1";
-  const ADMIN_AUTH_OVERRIDE_KEY = "tgu_admin_auth_override_v1";
-  const GH_TOKEN_LOCAL_KEY = "tgu_admin_gh_pat_v1";
-  const GH_TOKEN_SESSION_KEY = "tgu_admin_gh_pat_sess_v1";
-  const VAULT_REPO_KEY = "tgu_admin_vault_repo_v1";
-  const DEFAULT_VAULT_REPO = "Luminescence114/TGU_AUTOMATION_Vault";
-  const REPO_SLUG = "Luminescence114/TGU_AUTOMATION_Speedrun";
+  const ADMIN_STUDIO_URL = "./admin/";
 
   const MORANDI_FALLBACKS = ["#4e6a87", "#9a5458", "#5f7a61", "#b08952", "#6b6e8a", "#527c7a", "#8e6c62"];
   const DEFAULT_STICKY = "考前抱佛脚清单：\\n· 先过高频必考卡片\\n· 拖书到右侧门放回书架\\n· 敲敲木鱼稳住心态";
@@ -1878,58 +1730,12 @@ const ADMIN_AUTH = {admin_auth_json};
   let isClosingBook = false;
   let brandClicks = [];
 
-  /* ===== Strict Password Auth (PBKDF2-SHA256) ===== */
-  function isAdminAuthenticated() {{
-    try {{ return sessionStorage.getItem(ADMIN_SESSION_KEY) === "1"; }} catch (e) {{ return false; }}
-  }}
-  function getEffectiveAdminAuth() {{
-    try {{
-      const raw = localStorage.getItem(ADMIN_AUTH_OVERRIDE_KEY);
-      if (raw) {{
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.salt && parsed.hash && parsed.iter) return parsed;
-      }}
-    }} catch (e) {{}}
-    return ADMIN_AUTH;
-  }}
-  function b64ToBytes(b64) {{
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }}
-  function bytesToB64(bytes) {{
-    let bin = "";
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
-  }}
-  async function deriveAdminAuth(password) {{
-    if (!window.crypto || !window.crypto.subtle) throw new Error("NO_SUBTLE");
-    const salt = new Uint8Array(16);
-    window.crypto.getRandomValues(salt);
-    const iter = 200000;
-    const base = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-    const bits = await window.crypto.subtle.deriveBits({{ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }}, base, 256);
-    return {{ v: 1, kdf: "PBKDF2-SHA256", iter, salt: bytesToB64(salt), hash: bytesToB64(new Uint8Array(bits)) }};
-  }}
-  async function verifyAdminPassword(password) {{
-    const auth = getEffectiveAdminAuth();
-    if (!auth || !auth.salt || !auth.hash || !window.crypto || !window.crypto.subtle) return false;
-    const base = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-    const bits = await window.crypto.subtle.deriveBits({{ name: "PBKDF2", salt: b64ToBytes(auth.salt), iterations: auth.iter || 200000, hash: "SHA-256" }}, base, 256);
-    const got = new Uint8Array(bits);
-    const exp = b64ToBytes(auth.hash);
-    if (got.length !== exp.length) return false;
-    let diff = 0;
-    for (let i = 0; i < got.length; i++) diff |= got[i] ^ exp[i];
-    return diff === 0;
+  function openAdminStudio() {{
+    window.location.href = ADMIN_STUDIO_URL;
   }}
 
   function getEffectiveVisibility(course) {{
     return (course.visibility || "public") === "preview" ? "preview" : "public";
-  }}
-  function isPreviewActive() {{
-    return isAdminAuthenticated();
   }}
   function getVisibleCourses() {{
     // Desk & 3D Bookshelf ALWAYS show published courses ONLY; unshelved courses live inside Private Vault
@@ -1951,12 +1757,10 @@ const ADMIN_AUTH = {admin_auth_json};
         if (!["shelf", "list"].includes(pState.viewMode)) pState.viewMode = "shelf";
       }}
     }} catch (e) {{}}
-    // Enforce auth: unauthenticated URLs never gain preview access
-    if (!isAdminAuthenticated()) pState.previewMode = false;
+    pState.previewMode = false;
     try {{
       const sp = new URLSearchParams(window.location.search);
       if (sp.get("scene") === "library" || sp.get("scene") === "desk") pState.scene = sp.get("scene");
-      if (sp.get("preview") === "0" && isAdminAuthenticated()) {{ pState.previewMode = false; savePortalState(); }}
     }} catch (e) {{}}
     if (!Array.isArray(pState.pinned)) pState.pinned = [];
     if (!Array.isArray(pState.exams)) pState.exams = [];
@@ -2174,8 +1978,6 @@ const ADMIN_AUTH = {admin_auth_json};
   function renderGlobalStats() {{
     const visibleCourses = getVisibleCourses();
     const visibleIndex = getVisibleIndex();
-    const adminPill = $("#adminFloatPill");
-    if (adminPill) adminPill.classList.toggle("open", isAdminAuthenticated());
     const cp = $("#cmdPlaceholder");
     if (cp) cp.textContent = `搜索全站 ${{visibleIndex.length}} 条知识点…`;
 
@@ -2624,11 +2426,9 @@ const ADMIN_AUTH = {admin_auth_json};
     renderGlobalStats();
     const visibleCourses = getVisibleCourses();
     ensureDeskBooks();
-    const previewCnt = visibleCourses.filter(c => getEffectiveVisibility(c) === "preview").length;
     const cats = ["all", "__pinned__"].concat(Array.from(new Set(visibleCourses.map(c => c.category || c.tag || "课程"))));
-    if (isPreviewActive() && previewCnt > 0) cats.push("__preview__");
     $("#catPills").innerHTML = cats.map(cat => {{
-      const lbl = cat === "all" ? `全部 (${{visibleCourses.length}})` : (cat === "__pinned__" ? `📌 置顶 (${{pState.pinned.length}})` : (cat === "__preview__" ? `🧪 已下架 (${{previewCnt}})` : cat));
+      const lbl = cat === "all" ? `全部 (${{visibleCourses.length}})` : (cat === "__pinned__" ? `📌 置顶 (${{pState.pinned.length}})` : cat);
       return `<button type="button" class="chip ${{activeCategory === cat ? "active" : ""}}" data-cat="${{escHtml(cat)}}">${{escHtml(lbl)}}</button>`;
     }}).join("");
     $$(".view-switch button").forEach(b => b.classList.toggle("active", b.dataset.view === pState.viewMode));
@@ -3034,351 +2834,6 @@ const ADMIN_AUTH = {admin_auth_json};
     $("#cmdResults").innerHTML = cmdMatches.length ? cmdMatches.map((m, idx) => `<a class="cmd-item ${{idx === 0 ? "is-active" : ""}}" href="${{escHtml(m.href)}}" data-visit-slug="${{escHtml(m.slug)}}"><div class="cmd-item-left"><div class="cmd-item-title">${{highlightHtml(m.title, q)}}</div><div class="cmd-item-meta">${{escHtml(m.meta)}}</div></div><span class="cmd-course-pill" style="--pill-c:${{escHtml(m.course.accent || "#3d5a80")}};">${{escHtml(m.badge)}}</span></a>`).join("") : `<div style="padding:26px;text-align:center;color:var(--ink-3);">未找到与「${{escHtml(q)}}」相关的内容。</div>`;
   }}
 
-  /* ===== Admin Console (Password-Gated, Live Status Refresh, Private Vault Preview, Cloud Shelf/Unshelf) ===== */
-  let vaultCatalog = [];
-  let livePublicCourses = COURSES.slice();
-  let wfPollTimer = null;
-  let deployPollTimer = null;
-
-  function getStoredGhToken() {{
-    try {{ return sessionStorage.getItem(GH_TOKEN_SESSION_KEY) || localStorage.getItem(GH_TOKEN_LOCAL_KEY) || ""; }} catch (e) {{ return ""; }}
-  }}
-  function getVaultRepo() {{
-    try {{
-      const v = (localStorage.getItem(VAULT_REPO_KEY) || "").trim();
-      return v || DEFAULT_VAULT_REPO;
-    }} catch (e) {{ return DEFAULT_VAULT_REPO; }}
-  }}
-  function switchAdminTab(target) {{
-    $$(".admin-tab").forEach(t => t.classList.toggle("active", t.dataset.atab === target));
-    $$(".admin-pane").forEach(p => p.classList.toggle("active", p.dataset.apane === target));
-  }}
-  function b64DecodeUtf8(b64) {{
-    const clean = String(b64 || "").replace(/\\s+/g, "");
-    const bin = atob(clean);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder("utf-8").decode(bytes);
-  }}
-  async function commitFileToGitHub(repoPath, jsonObj, commitMsg) {{
-    const token = getStoredGhToken();
-    if (!token) throw new Error("请先在「私有库与同步」标签页填写 GitHub Fine-Grained Token。");
-    const apiUrl = `https://api.github.com/repos/${{REPO_SLUG}}/contents/${{repoPath}}`;
-    const headers = {{ Authorization: `Bearer ${{token}}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }};
-    let sha = undefined;
-    const getRes = await fetch(apiUrl + "?ref=main", {{ headers }});
-    if (getRes.ok) {{ const meta = await getRes.json(); sha = meta.sha; }}
-    const text = JSON.stringify(jsonObj, null, 2) + "\\n";
-    const b64 = bytesToB64(new TextEncoder().encode(text));
-    const putRes = await fetch(apiUrl, {{ method: "PUT", headers, body: JSON.stringify({{ message: commitMsg, content: b64, branch: "main", sha }}) }});
-    if (!putRes.ok) throw new Error(`GitHub 提交失败（HTTP ${{putRes.status}}），请检查 Token 权限。`);
-    return true;
-  }}
-  function showAdminFeedback(okId, errId, okMsg, errMsg) {{
-    const okEl = $(okId), errEl = $(errId);
-    if (okEl) {{ okEl.textContent = okMsg || ""; okEl.classList.toggle("show", !!okMsg); }}
-    if (errEl) {{ errEl.textContent = errMsg || ""; errEl.classList.toggle("show", !!errMsg); }}
-  }}
-  function showWorkflowStatus(htmlStr) {{
-    const el = $("#adminWorkflowStatus");
-    if (!el) return;
-    if (!htmlStr) {{ el.style.display = "none"; el.innerHTML = ""; return; }}
-    el.style.display = "block";
-    el.innerHTML = htmlStr;
-  }}
-  function slugSetKey(arr) {{
-    return (arr || []).map(c => c.slug).filter(Boolean).sort().join(",");
-  }}
-
-  function renderAdminCourseList() {{
-    const list = livePublicCourses || COURSES;
-    const builtSlugs = new Set(COURSES.map(c => c.slug));
-    const cntEl = $("#adminPubCount");
-    if (cntEl) cntEl.textContent = `${{list.length}} 本`;
-    $("#adminCourseList").innerHTML = list.length ? list.map(c => {{
-      const pendingReload = !builtSlugs.has(c.slug);
-      return `
-      <div class="backup-row">
-        <div style="min-width:0;flex:1;">
-          <strong>${{escHtml(c.title || c.slug)}}</strong>
-          <div style="font-size:11.4px;color:var(--ink-3);margin-top:2px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><code>${{escHtml(c.slug)}}</code> ${{c.version ? `<span>${{escHtml(c.version)}}</span>` : ""}} ${{pendingReload ? '<span class="kbd" style="color:var(--ok);">已上架·待刷新</span>' : '<span>访客可见</span>'}}</div>
-        </div>
-        <div style="display:inline-flex;gap:6px;flex-wrap:wrap;">
-          <a class="btn btn-sm" href="${{escHtml(courseHref(c))}}" target="_blank" rel="noopener">👁️ 打开 ↗</a>
-          <button type="button" class="btn btn-sm" style="color:var(--err);" data-unpublish-slug="${{escHtml(c.slug)}}">📦 下架</button>
-        </div>
-      </div>
-    `;
-    }}).join("") : `<div style="font-size:12.6px;color:var(--ink-3);padding:10px;text-align:center;">当前暂无已上架课程</div>`;
-  }}
-
-  function renderAdminVaultList(msgHtml) {{
-    const mount = $("#adminVaultList");
-    const cntEl = $("#adminVaultCount");
-    if (!mount) return;
-    if (msgHtml) {{ mount.innerHTML = msgHtml; return; }}
-    const token = getStoredGhToken();
-    if (!token) {{
-      if (cntEl) cntEl.textContent = "未连接";
-      mount.innerHTML = `<div style="padding:12px 14px;border-radius:11px;border:1.5px dashed var(--border-strong);background:var(--paper-2);font-size:12.4px;color:var(--ink-2);line-height:1.55;">
-        未检测到本地 GitHub Token。连接私有缓冲库后，即可在这里<strong>直接预览未上架课程</strong>并一键上架 / 下架（未上架书目永远不会出现在书桌与书架）。
-        <div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-espresso" id="gotoSyncTabBtn">前往配置 Token →</button></div>
-      </div>`;
-      const btn = $("#gotoSyncTabBtn");
-      if (btn) btn.addEventListener("click", () => switchAdminTab("sync"));
-      return;
-    }}
-    const pubSlugs = new Set((livePublicCourses || COURSES).map(c => c.slug));
-    const pending = (vaultCatalog || []).filter(c => c && c.slug && !pubSlugs.has(c.slug));
-    if (cntEl) cntEl.textContent = `${{pending.length}} 本`;
-    if (!pending.length) {{
-      mount.innerHTML = `<div style="padding:12px;border-radius:10px;background:var(--paper-2);border:1px solid var(--border);font-size:12.4px;color:var(--ink-3);text-align:center;">缓冲库暂无未上架书目（所有已登记课程均已上架）。</div>`;
-      return;
-    }}
-    mount.innerHTML = pending.map(c => `
-      <div class="backup-row" style="border-style:dashed;border-color:#b45309;">
-        <div style="min-width:0;flex:1;">
-          <strong>${{escHtml(c.title || c.slug)}}</strong>
-          <div style="font-size:11.4px;color:var(--ink-3);margin-top:2px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <code>${{escHtml(c.slug)}}</code>
-            <span class="kbd" style="color:var(--accent-warm);">PRIVATE 缓冲</span>
-            ${{c.version ? `<span>${{escHtml(c.version)}}</span>` : ""}}
-          </div>
-        </div>
-        <div style="display:inline-flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" data-vault-preview="${{escHtml(c.slug)}}">👁️ 预览</button>
-          <button type="button" class="btn btn-sm btn-espresso" data-publish-slug="${{escHtml(c.slug)}}">🚀 上架</button>
-        </div>
-      </div>
-    `).join("");
-  }}
-
-  async function refreshAllShelfStatus(manualBtn) {{
-    const badge = $("#adminSyncStateBadge");
-    const reloadBtn = $("#reloadPageSyncBtn");
-    const btn = manualBtn || $("#refreshAllStatusBtn");
-    const token = getStoredGhToken();
-    const pubHeaders = token
-      ? {{ Authorization: `Bearer ${{token}}`, Accept: "application/vnd.github.raw" }}
-      : {{ Accept: "application/vnd.github.raw" }};
-    const apiHeaders = token
-      ? {{ Authorization: `Bearer ${{token}}`, Accept: "application/vnd.github+json" }}
-      : {{ Accept: "application/vnd.github+json" }};
-
-    if (btn) {{ btn.disabled = true; btn.textContent = "🔄 刷新中…"; }}
-    if (badge) badge.textContent = "⏳ 正在拉取 GitHub 最新书目与部署状态…";
-    if (token) renderAdminVaultList(`<div style="padding:12px;font-size:12.4px;color:var(--ink-3);text-align:center;">正在读取私有缓冲库 <code>${{escHtml(getVaultRepo())}}</code>…</div>`);
-
-    const pubTask = fetch(`https://api.github.com/repos/${{REPO_SLUG}}/contents/courses.json?ref=main`, {{ headers: pubHeaders, cache: "no-store" }})
-      .then(async r => {{ if (!r.ok) throw new Error(`courses.json HTTP ${{r.status}}`); return r.json(); }});
-
-    const vaultTask = token
-      ? fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/vault_courses.json?ref=main`, {{ headers: {{ Authorization: `Bearer ${{token}}`, Accept: "application/vnd.github.raw" }}, cache: "no-store" }})
-          .then(async r => {{ if (!r.ok) throw new Error(`缓冲库 HTTP ${{r.status}}`); return r.json(); }})
-      : Promise.resolve(null);
-
-    const pagesTask = fetch(`https://api.github.com/repos/${{REPO_SLUG}}/actions/workflows/deploy-pages.yml/runs?per_page=1`, {{ headers: apiHeaders, cache: "no-store" }})
-      .then(async r => r.ok ? r.json() : null)
-      .catch(() => null);
-
-    const [pubRes, vaultRes, pagesRes] = await Promise.allSettled([pubTask, vaultTask, pagesTask]);
-    const errs = [];
-    if (pubRes.status === "fulfilled" && Array.isArray(pubRes.value)) {{
-      livePublicCourses = pubRes.value;
-    }} else if (pubRes.status === "rejected") {{
-      errs.push(pubRes.reason.message);
-    }}
-    renderAdminCourseList();
-
-    if (!token) {{
-      renderAdminVaultList();
-    }} else if (vaultRes.status === "fulfilled" && Array.isArray(vaultRes.value)) {{
-      vaultCatalog = vaultRes.value;
-      renderAdminVaultList();
-    }} else if (vaultRes.status === "rejected") {{
-      errs.push(vaultRes.reason.message);
-      renderAdminVaultList(`<div class="admin-err show">${{escHtml(vaultRes.reason.message)}}</div>`);
-    }}
-
-    const latestRun = (pagesRes.status === "fulfilled" && pagesRes.value && pagesRes.value.workflow_runs) ? pagesRes.value.workflow_runs[0] : null;
-    const isDiffFromPage = slugSetKey(livePublicCourses) !== slugSetKey(COURSES);
-    if (reloadBtn) reloadBtn.style.display = isDiffFromPage ? "inline-flex" : "none";
-
-    if (badge) {{
-      if (errs.length) {{
-        badge.textContent = `⚠️ 部分状态读取失败：${{errs[0]}}`;
-      }} else if (latestRun && latestRun.status !== "completed") {{
-        badge.textContent = `🟡 Pages 部署中（${{latestRun.status}}）· 书目已实时拉取`;
-      }} else if (isDiffFromPage) {{
-        badge.textContent = "✨ 仓库书目已更新，点击右侧「刷新页面生效」同步书桌/书架";
-      }} else {{
-        const nowStr = new Date().toTimeString().slice(0, 8);
-        badge.textContent = `🟢 线上已同步（${{nowStr}}）`;
-      }}
-    }}
-    if (btn) {{ btn.disabled = false; btn.textContent = "🔄 刷新当前状态"; }}
-  }}
-
-  async function previewVaultCourse(slug) {{
-    const token = getStoredGhToken();
-    if (!token) {{ switchAdminTab("sync"); return; }}
-    const course = (vaultCatalog || []).find(c => c.slug === slug) || {{ slug, branch: slug, title: slug }};
-    const branch = course.branch || slug;
-    const win = window.open("", "_blank");
-    if (win) {{
-      win.document.write(`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>正在载入私有预览…</title><\\/head><body style="font-family:sans-serif;background:#f5efe4;color:#2c231c;display:grid;place-items:center;height:100vh;margin:0;"><div style="text-align:center;"><h3>🔒 正在从私有缓冲库载入《${{escHtml(course.title || slug)}}》…</h3><p style="color:#615245;font-size:13px;">通过你的本地 Token 拉取，仅在当前浏览器渲染</p></div><\\/body><\\/html>`);
-    }}
-    try {{
-      const headers = {{ Authorization: `Bearer ${{token}}`, Accept: "application/vnd.github+json" }};
-      const metaRes = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/contents/index.html?ref=${{encodeURIComponent(branch)}}`, {{ headers, cache: "no-store" }});
-      if (!metaRes.ok) throw new Error(`读取私有分支 '${{branch}}' 的 index.html 失败（HTTP ${{metaRes.status}}）。`);
-      const meta = await metaRes.json();
-      let htmlText = "";
-      if (meta.content && meta.encoding === "base64") {{
-        htmlText = b64DecodeUtf8(meta.content);
-      }} else if (meta.sha) {{
-        const blobRes = await fetch(`https://api.github.com/repos/${{getVaultRepo()}}/git/blobs/${{meta.sha}}`, {{ headers, cache: "no-store" }});
-        if (!blobRes.ok) throw new Error(`拉取大文件 Blob 失败（HTTP ${{blobRes.status}}）。`);
-        const blobData = await blobRes.json();
-        htmlText = b64DecodeUtf8(blobData.content);
-      }} else {{
-        throw new Error("未获取到有效的 index.html 内容。");
-      }}
-      const url = URL.createObjectURL(new Blob([htmlText], {{ type: "text/html;charset=utf-8" }}));
-      if (win) win.location.replace(url);
-      else showToast("浏览器拦截了新标签页，请允许弹窗后重试。");
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }} catch (err) {{
-      if (win) win.document.body.innerHTML = `<div style="font-family:sans-serif;padding:32px;color:#b8423f;"><h3>载入失败</h3><p>${{escHtml(err.message)}}</p></div>`;
-      showAdminFeedback("#adminShelfOk", "#adminShelfErr", "", err.message);
-    }}
-  }}
-
-  async function dispatchShelfWorkflow(action, slug) {{
-    const token = getStoredGhToken();
-    if (!token) {{ switchAdminTab("sync"); showAdminFeedback("#adminSyncOk", "#adminSyncErr", "", "请先填写 GitHub Token 再执行上架 / 下架。"); return; }}
-    showAdminFeedback("#adminShelfOk", "#adminShelfErr", "", "");
-    if (wfPollTimer) {{ clearInterval(wfPollTimer); wfPollTimer = null; }}
-    if (deployPollTimer) {{ clearInterval(deployPollTimer); deployPollTimer = null; }}
-
-    const label = action === "publish" ? "上架" : "下架";
-    showWorkflowStatus(`⏳ 正在准备「${{escHtml(slug)}}」${{label}}指令…`);
-    try {{
-      const headers = {{ Authorization: `Bearer ${{token}}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" }};
-      // Snapshot latest run IDs BEFORE dispatch to avoid mistaking an old run for the new one
-      let prevRunId = 0, prevDeployId = 0;
-      const [prevShelfRes, prevDepRes] = await Promise.all([
-        fetch(`https://api.github.com/repos/${{REPO_SLUG}}/actions/workflows/shelf-manage.yml/runs?per_page=1`, {{ headers, cache: "no-store" }}),
-        fetch(`https://api.github.com/repos/${{REPO_SLUG}}/actions/workflows/deploy-pages.yml/runs?per_page=1`, {{ headers, cache: "no-store" }})
-      ]);
-      if (prevShelfRes.ok) {{ const pj = await prevShelfRes.json(); prevRunId = (pj.workflow_runs && pj.workflow_runs[0] && pj.workflow_runs[0].id) || 0; }}
-      if (prevDepRes.ok) {{ const pd = await prevDepRes.json(); prevDeployId = (pd.workflow_runs && pd.workflow_runs[0] && pd.workflow_runs[0].id) || 0; }}
-
-      const dispRes = await fetch(`https://api.github.com/repos/${{REPO_SLUG}}/actions/workflows/shelf-manage.yml/dispatches`, {{
-        method: "POST",
-        headers,
-        body: JSON.stringify({{ ref: "main", inputs: {{ action, slug, vault_repo: getVaultRepo() }} }})
-      }});
-      if (!dispRes.ok) throw new Error(`触发工作流失败（HTTP ${{dispRes.status}}），请确认 Token 含 Actions: Read and write 权限。`);
-      showWorkflowStatus(`🚀 已触发「${{escHtml(slug)}}」${{label}}工作流，等待云端启动… <a href="${{REPO_URL}}/actions/workflows/shelf-manage.yml" target="_blank" rel="noopener" style="color:var(--accent);">查看 Actions ↗</a>`);
-
-      const pollDeploy = () => {{
-        let dTries = 0;
-        const dTick = async () => {{
-          dTries++;
-          try {{
-            const dr = await fetch(`https://api.github.com/repos/${{REPO_SLUG}}/actions/workflows/deploy-pages.yml/runs?per_page=1`, {{ headers, cache: "no-store" }});
-            if (dr.ok) {{
-              const dj = await dr.json();
-              const dRun = dj.workflow_runs && dj.workflow_runs[0];
-              if (dRun && dRun.id !== prevDeployId) {{
-                if (dRun.status === "completed") {{
-                  clearInterval(deployPollTimer); deployPollTimer = null;
-                  await refreshAllShelfStatus();
-                  if (dRun.conclusion === "success") {{
-                    showWorkflowStatus(`✅ 「${{escHtml(slug)}}」${{label}}并完成全站 Pages 部署！ <button type="button" class="btn btn-sm btn-espresso" style="margin-left:6px;" onclick="location.reload()">↻ 刷新页面查看</button>`);
-                  }} else {{
-                    showWorkflowStatus(`⚠️ 书目已更新，但 Pages 部署状态为：${{escHtml(dRun.conclusion || "unknown")}}。<a href="${{escHtml(dRun.html_url)}}" target="_blank" rel="noopener" style="color:var(--err);">查看日志 ↗</a>`);
-                  }}
-                  return;
-                }}
-                showWorkflowStatus(`🌐 正在重新部署 GitHub Pages（${{escHtml(dRun.status)}}）… <a href="${{escHtml(dRun.html_url)}}" target="_blank" rel="noopener" style="color:var(--accent);">实时日志 ↗</a>`);
-              }}
-            }}
-          }} catch (e) {{}}
-          if (dTries >= 28) {{ clearInterval(deployPollTimer); deployPollTimer = null; }}
-        }};
-        deployPollTimer = setInterval(dTick, 4000);
-        dTick();
-      }};
-
-      let tries = 0;
-      const poll = async () => {{
-        tries++;
-        try {{
-          const r = await fetch(`https://api.github.com/repos/${{REPO_SLUG}}/actions/workflows/shelf-manage.yml/runs?per_page=3`, {{ headers, cache: "no-store" }});
-          if (r.ok) {{
-            const j = await r.json();
-            const run = (j.workflow_runs || []).find(item => item.id !== prevRunId);
-            if (run) {{
-              if (run.status === "completed") {{
-                clearInterval(wfPollTimer); wfPollTimer = null;
-                await refreshAllShelfStatus();
-                if (run.conclusion === "success") {{
-                  showWorkflowStatus(`✅ 「${{escHtml(slug)}}」${{label}}同步成功，正在等待 GitHub Pages 部署完成… <a href="${{escHtml(run.html_url)}}" target="_blank" rel="noopener" style="color:var(--accent);">查看记录 ↗</a>`);
-                  pollDeploy();
-                }} else {{
-                  showWorkflowStatus(`❌ 「${{escHtml(slug)}}」${{label}}失败（${{escHtml(run.conclusion || "failed")}}）。<a href="${{escHtml(run.html_url)}}" target="_blank" rel="noopener" style="color:var(--err);">查看错误日志 ↗</a>`);
-                }}
-                return;
-              }}
-              showWorkflowStatus(`🔄 「${{escHtml(slug)}}」${{label}}执行中（${{escHtml(run.status)}}）… <a href="${{escHtml(run.html_url)}}" target="_blank" rel="noopener" style="color:var(--accent);">实时日志 ↗</a>`);
-            }}
-          }}
-        }} catch (e) {{}}
-        if (tries >= 28) {{ clearInterval(wfPollTimer); wfPollTimer = null; }}
-      }};
-      setTimeout(poll, 3000);
-      wfPollTimer = setInterval(poll, 4000);
-    }} catch (err) {{
-      showWorkflowStatus("");
-      showAdminFeedback("#adminShelfOk", "#adminShelfErr", "", err.message);
-    }}
-  }}
-
-  function openAdminModal() {{
-    const authed = isAdminAuthenticated();
-    $("#adminAuthGate").style.display = authed ? "none" : "block";
-    $("#adminPanel").style.display = authed ? "block" : "none";
-    $("#adminModalTitle").textContent = authed ? "🧪 管理员控制台" : "🔐 管理员验证";
-    $("#adminLoginErr").classList.remove("show");
-    if (authed) {{
-      renderAdminCourseList();
-      refreshAllShelfStatus();
-      $("#vaultRepoInput").value = getVaultRepo();
-      $("#ghTokenInput").value = getStoredGhToken();
-      try {{ $("#ghTokenPersistChk").checked = !!localStorage.getItem(GH_TOKEN_LOCAL_KEY); }} catch (e) {{}}
-    }} else {{
-      $("#adminPwInput").value = "";
-      setTimeout(() => $("#adminPwInput").focus(), 30);
-    }}
-    $("#adminModal").classList.add("open");
-  }}
-  function adminLogout() {{
-    if (wfPollTimer) {{ clearInterval(wfPollTimer); wfPollTimer = null; }}
-    if (deployPollTimer) {{ clearInterval(deployPollTimer); deployPollTimer = null; }}
-    try {{
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-      COURSES.forEach(c => sessionStorage.removeItem("tgu_preview_pass_" + c.slug));
-    }} catch (e) {{}}
-    vaultCatalog = [];
-    pState.previewMode = false;
-    savePortalState();
-    $("#adminModal").classList.remove("open");
-    renderDesk(); renderShelf();
-    showToast("🔒 已锁定并退出管理员模式");
-  }}
-
   /* ===== Backup & Exam Calendar ===== */
   function renderBackupSummary() {{
     $("#backupSummary").innerHTML = getVisibleCourses().map(c => {{
@@ -3409,10 +2864,8 @@ const ADMIN_AUTH = {admin_auth_json};
         if (data.format !== "tgu_portal_all_backup_v1") {{ showToast("备份格式不匹配，请选择全站备份 .json"); return; }}
         let restored = 0;
         if (data.portalState) {{
-          const keepPreview = isPreviewActive();
           pState = Object.assign(pState, data.portalState);
-          if (!isAdminAuthenticated()) pState.previewMode = false;
-          else pState.previewMode = keepPreview;
+          pState.previewMode = false;
           savePortalState(); applyMode(pState.mode); applyScene(pState.scene);
         }}
         if (data.courses && typeof data.courses === "object") {{
@@ -3430,14 +2883,14 @@ const ADMIN_AUTH = {admin_auth_json};
   }}
 
   function bindEvents() {{
-    // Secret 5-click trigger on Brand (no tooltip / visible hint)
+    // Secret 5-click trigger on Brand (no tooltip / visible hint) -> standalone /admin/ studio
     $("#brandTrigger").addEventListener("click", () => {{
       const now = Date.now();
       brandClicks = brandClicks.filter(t => now - t < 2500);
       brandClicks.push(now);
       if (brandClicks.length >= 5) {{
         brandClicks = [];
-        openAdminModal();
+        openAdminStudio();
       }}
     }});
 
@@ -3489,12 +2942,6 @@ const ADMIN_AUTH = {admin_auth_json};
       if (kw) {{ openCmdModal(kw.dataset.openKw); return; }}
       const vis = e.target.closest("[data-visit-slug]");
       if (vis) {{ pState.lastVisited = vis.dataset.visitSlug; savePortalState(); }}
-      const pvVault = e.target.closest("[data-vault-preview]");
-      if (pvVault && isAdminAuthenticated()) {{ previewVaultCourse(pvVault.dataset.vaultPreview); return; }}
-      const pubBtn = e.target.closest("[data-publish-slug]");
-      if (pubBtn && isAdminAuthenticated()) {{ dispatchShelfWorkflow("publish", pubBtn.dataset.publishSlug); return; }}
-      const unpubBtn = e.target.closest("[data-unpublish-slug]");
-      if (unpubBtn && isAdminAuthenticated()) {{ dispatchShelfWorkflow("unpublish", unpubBtn.dataset.unpublishSlug); return; }}
     }});
 
     $("#resetDeskBtn").addEventListener("click", () => {{
@@ -3521,121 +2968,16 @@ const ADMIN_AUTH = {admin_auth_json};
       else if (e.key === "Enter") {{ const t = cmdMatches[cmdActiveIdx]; if (t) {{ pState.lastVisited = t.slug; savePortalState(); window.location.href = t.href; }} }}
     }});
 
-    // Admin Modal & Floating Logged-In Controls
-    $("#openAdminPanelBtn").addEventListener("click", openAdminModal);
-    $("#quickAdminLogoutBtn").addEventListener("click", adminLogout);
-    $("#adminLogoutBtn").addEventListener("click", adminLogout);
-    $("#closeAdminModalBtn").addEventListener("click", () => $("#adminModal").classList.remove("open"));
-    $("#adminModal").addEventListener("click", e => {{ if (e.target.id === "adminModal") $("#adminModal").classList.remove("open"); }});
-    $("#toggleAdminPwBtn").addEventListener("click", () => {{
-      const inp = $("#adminPwInput"), show = inp.type === "password";
-      inp.type = show ? "text" : "password"; $("#toggleAdminPwBtn").textContent = show ? "隐藏" : "显示";
-    }});
-    $("#adminLoginForm").addEventListener("submit", async e => {{
-      e.preventDefault();
-      const pw = $("#adminPwInput").value.trim();
-      const btn = $("#adminLoginSubmitBtn"), err = $("#adminLoginErr");
-      err.classList.remove("show"); btn.disabled = true; btn.textContent = "验证中…";
-      try {{
-        const ok = await verifyAdminPassword(pw);
-        if (!ok) {{
-          err.textContent = "口令不正确，请重试。"; err.classList.add("show");
-          btn.disabled = false; btn.textContent = "验证并进入控制台"; $("#adminPwInput").select();
-          return;
-        }}
-        sessionStorage.setItem(ADMIN_SESSION_KEY, "1");
-        COURSES.forEach(c => {{ try {{ sessionStorage.setItem("tgu_preview_pass_" + c.slug, pw); }} catch (er) {{}} }});
-        pState.previewMode = true; savePortalState();
-        btn.disabled = false; btn.textContent = "验证并进入控制台";
-        openAdminModal(); renderDesk(); renderShelf();
-        showToast("🧪 已进入管理员模式");
-      }} catch (ex) {{
-        err.textContent = "当前环境不支持 Web Crypto API（请使用 HTTPS 或 localhost）。"; err.classList.add("show");
-        btn.disabled = false; btn.textContent = "验证并进入控制台";
-      }}
-    }});
-    $$(".admin-tab").forEach(tab => tab.addEventListener("click", () => switchAdminTab(tab.dataset.atab)));
-
-    $("#refreshAllStatusBtn").addEventListener("click", () => refreshAllShelfStatus());
-    $("#reloadPageSyncBtn").addEventListener("click", () => location.reload());
-
-    $("#testConnBtn").addEventListener("click", async () => {{
-      showAdminFeedback("#adminSyncOk", "#adminSyncErr", "", "");
-      const token = getStoredGhToken() || $("#ghTokenInput").value.trim();
-      const vr = ($("#vaultRepoInput").value.trim() || DEFAULT_VAULT_REPO);
-      if (!token) {{ showAdminFeedback("#adminSyncOk", "#adminSyncErr", "", "请先填写 GitHub Fine-Grained Token。"); return; }}
-      const headers = {{ Authorization: `Bearer ${{token}}`, Accept: "application/vnd.github+json" }};
-      try {{
-        const [vRes, wRes] = await Promise.all([
-          fetch(`https://api.github.com/repos/${{vr}}/contents/vault_courses.json?ref=main`, {{ headers, cache: "no-store" }}),
-          fetch(`https://api.github.com/repos/${{REPO_SLUG}}/actions/workflows/shelf-manage.yml`, {{ headers, cache: "no-store" }})
-        ]);
-        if (!vRes.ok) throw new Error(`私有缓冲库 ${{vr}} 访问失败（HTTP ${{vRes.status}}）。`);
-        if (!wRes.ok) throw new Error(`公开仓库工作流 shelf-manage.yml 访问失败（HTTP ${{wRes.status}}）。`);
-        showAdminFeedback("#adminSyncOk", "#adminSyncErr", "✅ 连接成功！私有缓冲库与公开仓库上下架工作流均已就绪。", "");
-      }} catch (err) {{
-        showAdminFeedback("#adminSyncOk", "#adminSyncErr", "", err.message);
-      }}
-    }});
-
-    $("#adminChangePwForm").addEventListener("submit", async e => {{
-      e.preventDefault();
-      showAdminFeedback("#adminPwOk", "#adminPwErr", "", "");
-      const cur = $("#curPwInput").value.trim(), nw = $("#newPwInput").value.trim(), cf = $("#confirmPwInput").value.trim();
-      if (nw.length < 6) {{ showAdminFeedback("#adminPwOk", "#adminPwErr", "", "新口令至少需要 6 位字符。"); return; }}
-      if (nw !== cf) {{ showAdminFeedback("#adminPwOk", "#adminPwErr", "", "两次输入的新口令不一致。"); return; }}
-      try {{
-        const ok = await verifyAdminPassword(cur);
-        if (!ok) {{ showAdminFeedback("#adminPwOk", "#adminPwErr", "", "当前口令验证失败。"); return; }}
-        const newAuth = await deriveAdminAuth(nw);
-        localStorage.setItem(ADMIN_AUTH_OVERRIDE_KEY, JSON.stringify(newAuth));
-        COURSES.forEach(c => {{ try {{ sessionStorage.setItem("tgu_preview_pass_" + c.slug, nw); }} catch (er) {{}} }});
-        $("#adminChangePwForm").reset();
-        showAdminFeedback("#adminPwOk", "#adminPwErr", "✅ 已生成新口令摘要并立即在本浏览器生效！如需全站生效，请点击「同步新密码到全站」或复制 admin_auth.json 更新仓库。", "");
-      }} catch (err) {{ showAdminFeedback("#adminPwOk", "#adminPwErr", "", "当前环境不支持 Web Crypto API，无法修改口令。"); }}
-    }});
-    $("#copyAuthJsonBtn").addEventListener("click", () => {{
-      const text = JSON.stringify(getEffectiveAdminAuth(), null, 2);
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showAdminFeedback("#adminPwOk", "#adminPwErr", "已复制 admin_auth.json 摘要到剪贴板！", "")).catch(() => showAdminFeedback("#adminPwOk", "#adminPwErr", "", "复制失败。"));
-    }});
-    $("#syncAuthBtn").addEventListener("click", async () => {{
-      showAdminFeedback("#adminPwOk", "#adminPwErr", "", "");
-      try {{
-        await commitFileToGitHub("admin_auth.json", getEffectiveAdminAuth(), "chore(admin): update salted admin verifier via portal");
-        showAdminFeedback("#adminPwOk", "#adminPwErr", "✅ 已提交新密码摘要至 GitHub main（仅哈希，不含明文），Actions 正在部署！", "");
-      }} catch (err) {{ showAdminFeedback("#adminPwOk", "#adminPwErr", "", err.message); }}
-    }});
-    $("#resetAuthOverrideBtn").addEventListener("click", () => {{
-      localStorage.removeItem(ADMIN_AUTH_OVERRIDE_KEY);
-      showAdminFeedback("#adminPwOk", "#adminPwErr", "已清除本机密码覆盖，恢复为仓库默认 admin_auth.json。", "");
-    }});
-
-    $("#saveGhTokenBtn").addEventListener("click", () => {{
-      const tok = $("#ghTokenInput").value.trim(), persist = $("#ghTokenPersistChk").checked;
-      const vr = $("#vaultRepoInput").value.trim() || DEFAULT_VAULT_REPO;
-      try {{ localStorage.setItem(VAULT_REPO_KEY, vr); }} catch (e) {{}}
-      sessionStorage.removeItem(GH_TOKEN_SESSION_KEY); localStorage.removeItem(GH_TOKEN_LOCAL_KEY);
-      if (tok) {{ if (persist) localStorage.setItem(GH_TOKEN_LOCAL_KEY, tok); else sessionStorage.setItem(GH_TOKEN_SESSION_KEY, tok); }}
-      showAdminFeedback("#adminSyncOk", "#adminSyncErr", tok ? "✅ 已保存私有库地址与 Token（仅存当前浏览器）。" : "已清空 Token。", "");
-      refreshAllShelfStatus();
-    }});
-    $("#clearGhTokenBtn").addEventListener("click", () => {{
-      sessionStorage.removeItem(GH_TOKEN_SESSION_KEY); localStorage.removeItem(GH_TOKEN_LOCAL_KEY);
-      $("#ghTokenInput").value = ""; vaultCatalog = []; renderAdminVaultList();
-      showAdminFeedback("#adminSyncOk", "#adminSyncErr", "已清除本地 Token。", "");
-    }});
-
     // Keyboard shortcuts
     document.addEventListener("keydown", e => {{
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key.toLowerCase() === "d" || e.key.toLowerCase() === "a")) {{
-        e.preventDefault(); openAdminModal();
+        e.preventDefault(); openAdminStudio();
       }} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {{ e.preventDefault(); openCmdModal(); }}
       else if (e.key === "/" && !["INPUT", "TEXTAREA"].includes((e.target && e.target.tagName) || "")) {{ e.preventDefault(); openCmdModal(); }}
       else if (e.key === "Escape") {{
         closeBookSpread(); closeCmdModal();
         $("#backupModal").classList.remove("open");
         $("#examModal").classList.remove("open");
-        $("#adminModal").classList.remove("open");
       }}
     }});
 
@@ -3675,11 +3017,11 @@ const ADMIN_AUTH = {admin_auth_json};
   syncMuyuAutoTimer();
   initInteractiveBackdrop();
 
-  // If URL carries ?admin=1 or ?preview=1 and not yet authenticated, prompt password gate
+  // If URL carries ?admin=1 or ?preview=1, redirect to standalone /admin/ studio
   try {{
     const sp = new URLSearchParams(window.location.search);
-    if ((sp.get("admin") === "1" || sp.get("preview") === "1") && !isAdminAuthenticated()) {{
-      openAdminModal();
+    if (sp.get("admin") === "1" || sp.get("preview") === "1") {{
+      openAdminStudio();
     }}
   }} catch (e) {{}}
 }})();
@@ -3771,7 +3113,14 @@ def main() -> int:
         )
 
     (out_dir / "index.html").write_text(render_portal(courses, search_index, admin_auth), encoding="utf-8")
+    admin_dir = out_dir / "admin"
+    admin_dir.mkdir(parents=True, exist_ok=True)
+    (admin_dir / "index.html").write_text(
+        render_admin_studio(courses, admin_auth, REPO_URL, SKILL_URL),
+        encoding="utf-8",
+    )
     print(f"Portal written to {out_dir / 'index.html'} ({len(search_index)} total searchable items)")
+    print(f"Admin studio written to {admin_dir / 'index.html'}")
     return 0
 
 if __name__ == "__main__":

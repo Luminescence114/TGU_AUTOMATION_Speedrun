@@ -1,0 +1,138 @@
+name: Promote or Rollback Portal UI
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action: promote (Vault staging -> Public main) or rollback (Public main commit)"
+        required: true
+        type: choice
+        options:
+          - promote
+          - rollback
+      vault_repo:
+        description: "Private Vault repository (owner/name)"
+        required: false
+        default: "Luminescence114/TGU_AUTOMATION_Vault"
+        type: string
+      staging_branch:
+        description: "UI staging branch in Private Vault"
+        required: false
+        default: "portal-staging"
+        type: string
+      rollback_sha:
+        description: "Target commit SHA on Public main (required when action=rollback)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: promote-ui
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      ACTION: ${{ inputs.action }}
+      VAULT_REPO: ${{ inputs.vault_repo }}
+      STAGING_BRANCH: ${{ inputs.staging_branch }}
+      ROLLBACK_SHA: ${{ inputs.rollback_sha }}
+      PUBLIC_REPO: ${{ github.repository }}
+      VAULT_TOKEN: ${{ secrets.VAULT_SYNC_TOKEN }}
+    steps:
+      - name: Validate inputs and secret
+        run: |
+          if [ -z "$VAULT_TOKEN" ]; then
+            echo "::error::Missing repository secret VAULT_SYNC_TOKEN."
+            exit 1
+          fi
+          if [ "$ACTION" = "rollback" ]; then
+            if ! echo "$ROLLBACK_SHA" | grep -Eq '^[0-9a-f]{7,40}$'; then
+              echo "::error::Invalid rollback_sha: '$ROLLBACK_SHA'"
+              exit 1
+            fi
+          fi
+          echo "Validated action='$ACTION', vault='$VAULT_REPO', staging_branch='$STAGING_BRANCH'"
+
+      - name: Checkout public main branch (full history for rollback)
+        uses: actions/checkout@v4
+        with:
+          path: public-repo
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.VAULT_SYNC_TOKEN }}
+
+      - name: Promote UI from private staging branch
+        if: ${{ inputs.action == 'promote' }}
+        run: |
+          set -euo pipefail
+          VAULT_URL="https://x-access-token:${VAULT_TOKEN}@github.com/${VAULT_REPO}.git"
+          git clone --depth=1 --branch "$STAGING_BRANCH" "$VAULT_URL" vault-staging
+
+          if [ ! -f "vault-staging/scripts/build_portal.py" ]; then
+            echo "::error::Missing scripts/build_portal.py on ${VAULT_REPO}@${STAGING_BRANCH}"
+            exit 1
+          fi
+
+          mkdir -p public-repo/scripts
+          cp vault-staging/scripts/build_portal.py public-repo/scripts/build_portal.py
+          if [ -f "vault-staging/scripts/render_admin.py" ]; then
+            cp vault-staging/scripts/render_admin.py public-repo/scripts/render_admin.py
+          fi
+
+          # Safety check: never touch courses.json or admin_auth.json
+          python3 -W error -m py_compile public-repo/scripts/build_portal.py
+          if [ -f "public-repo/scripts/render_admin.py" ]; then
+            python3 -W error -m py_compile public-repo/scripts/render_admin.py
+          fi
+
+          git -C public-repo config user.name "github-actions[bot]"
+          git -C public-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C public-repo add scripts/build_portal.py
+          if [ -f "public-repo/scripts/render_admin.py" ]; then
+            git -C public-repo add scripts/render_admin.py
+          fi
+
+          if git -C public-repo diff --cached --quiet; then
+            echo "Portal UI scripts are already identical to ${STAGING_BRANCH}."
+            exit 0
+          fi
+
+          STAGING_SHA="$(git -C vault-staging rev-parse --short HEAD)"
+          PUBLIC_URL="https://x-access-token:${VAULT_TOKEN}@github.com/${PUBLIC_REPO}.git"
+          git -C public-repo commit -m "feat(portal): promote UI from ${STAGING_BRANCH} (${STAGING_SHA})"
+          git -C public-repo push "$PUBLIC_URL" main
+
+      - name: Rollback portal UI scripts to specified commit
+        if: ${{ inputs.action == 'rollback' }}
+        run: |
+          set -euo pipefail
+          git -C public-repo cat-file -e "${ROLLBACK_SHA}^{commit}"
+          git -C public-repo checkout "$ROLLBACK_SHA" -- scripts/build_portal.py
+          if git -C public-repo cat-file -e "${ROLLBACK_SHA}:scripts/render_admin.py" 2>/dev/null; then
+            git -C public-repo checkout "$ROLLBACK_SHA" -- scripts/render_admin.py
+            python3 -W error -m py_compile public-repo/scripts/render_admin.py
+          fi
+          python3 -W error -m py_compile public-repo/scripts/build_portal.py
+
+          git -C public-repo config user.name "github-actions[bot]"
+          git -C public-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C public-repo add -A scripts/build_portal.py
+          if [ -f "public-repo/scripts/render_admin.py" ]; then
+            git -C public-repo add scripts/render_admin.py
+          fi
+
+          if git -C public-repo diff --cached --quiet; then
+            echo "Portal UI scripts already match ${ROLLBACK_SHA}."
+            exit 0
+          fi
+
+          SHORT_SHA="$(git -C public-repo rev-parse --short "$ROLLBACK_SHA")"
+          PUBLIC_URL="https://x-access-token:${VAULT_TOKEN}@github.com/${PUBLIC_REPO}.git"
+          git -C public-repo commit -m "revert(portal): rollback UI scripts to ${SHORT_SHA}"
+          git -C public-repo push "$PUBLIC_URL" main
