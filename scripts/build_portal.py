@@ -1811,7 +1811,7 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
         <button type="button" class="btn btn-sm" id="closeAdminModalBtn">✕</button>
       </div>
       <p style="margin:0 0 8px;font-size:12.8px;color:var(--ink-2);line-height:1.55;">
-        GitHub Pages 为纯静态托管：标记为 <code>preview</code> 的课程默认对普通访客<strong>隐藏</strong>（书桌、书架、统计、搜索与备份均不显示）；切换至「测试预览」或使用 <code>?preview=1</code> 链接即可进入调试。
+        标记为 <code>preview</code> 的课程默认对普通访客<strong>隐藏</strong>（书桌、书架、统计、备份与公开 <code>SEARCH_INDEX</code> 均不含其明文内容），并支持本地口令 <strong>AES-256-GCM 加密托管</strong>（口令仅存本地，永不上传至 GitHub）。
       </p>
       <div class="admin-mode-grid">
         <button type="button" class="admin-mode-card" id="modePublicBtn">
@@ -2990,11 +2990,14 @@ const REPO_URL = {repo_url_json};
     const noStr = String(idx + 1).padStart(2, "0");
     const href = courseHref(c);
     const chItems = SEARCH_INDEX.filter(it => it.slug === c.slug && it.kind === "chapter");
+    const isPreviewOrEnc = c.visibility === "preview" || !!c._encrypted;
     const shownChs = chItems.slice(0, 6);
     const chHtml = shownChs.length
       ? shownChs.map(ch => `<a class="folio-ch-link" href="${{escHtml(href)}}#${{encodeURIComponent(ch.anchor)}}" data-visit-slug="${{escHtml(c.slug)}}"><span class="folio-ch-idx">▸</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${{escHtml(ch.title)}}</span></a>`).join("") +
         (chItems.length > 6 ? `<div style="font-size:11.5px;color:var(--ink-3);padding:3px 8px;">… 共 ${{chItems.length}} 章，进入后可完整浏览</div>` : "")
-      : `<div style="font-size:12.8px;color:var(--ink-3);padding:8px 0;">点击右侧「进入学科复习」开始阅读</div>`;
+      : (isPreviewOrEnc
+          ? `<div style="font-size:12.6px;color:var(--ink-2);padding:10px 12px;border-radius:10px;border:1px dashed var(--border-strong);background:var(--paper-2);line-height:1.55;">🔒 本课程为加密预览版，目录已隐藏；点击右侧「进入学科复习」并输入本地口令解锁</div>`
+          : `<div style="font-size:12.8px;color:var(--ink-3);padding:8px 0;">点击右侧「进入学科复习」开始阅读</div>`);
 
     const circ = 163.4;
     const dashOff = (circ * (1 - p.pct / 100)).toFixed(1);
@@ -3032,8 +3035,12 @@ const REPO_URL = {repo_url_json};
     if (c._date) metaParts.push(`更新 ${{c._date}}`);
     if (c._size) metaParts.push(c._size);
 
-    const dlBtn = !c.url ? `<a class="btn" href="./${{escHtml(c.slug)}}/index.html" download="${{escHtml(c.downloadName || (c.slug + ".html"))}}">⬇️ 下载离线单文件版</a>` : "";
-    const brLink = c.branch ? `<a class="folio-branch-link" href="${{REPO_URL}}/tree/${{encodeURIComponent(c.branch)}}" target="_blank" rel="noopener">查看 GitHub 分支源码（${{escHtml(c.branch)}}）↗</a>` : "";
+    const dlBtn = isPreviewOrEnc
+      ? `<span class="btn btn-ghost" style="cursor:default;opacity:.75;">🔒 加密预览（不提供明文下载）</span>`
+      : (!c.url ? `<a class="btn" href="./${{escHtml(c.slug)}}/index.html" download="${{escHtml(c.downloadName || (c.slug + ".html"))}}">⬇️ 下载离线单文件版</a>` : "");
+    const brLink = c.branch
+      ? `<a class="folio-branch-link" href="${{REPO_URL}}/tree/${{encodeURIComponent(c.branch)}}" target="_blank" rel="noopener">${{c._encrypted ? "查看分支（仅托管密文）↗" : `查看 GitHub 分支源码（${{escHtml(c.branch)}}）↗`}}</a>`
+      : "";
 
     $("#folioRight").innerHTML = `
       <div class="folio-section-label">重点知识模块 · KEY TOPICS</div>
@@ -3507,17 +3514,25 @@ def main() -> int:
         shutil.copy2(src_html, dest_dir / "index.html")
 
         html_text = src_html.read_text(encoding="utf-8", errors="replace")
-        detected_key, c_items = extract_course_index(html_text, slug)
-        if detected_key:
-            course.setdefault("storage", {})
-            course["storage"].setdefault("key", detected_key)
+        is_encrypted = 'name="tgu-preview-encrypted"' in html_text
+        course["_encrypted"] = is_encrypted
+        if course.get("visibility") == "preview" or is_encrypted:
+            c_items = []
+        else:
+            detected_key, c_items = extract_course_index(html_text, slug)
+            if detected_key:
+                course.setdefault("storage", {})
+                course["storage"].setdefault("key", detected_key)
         search_index.extend(c_items)
 
         sha, date = git_meta(src_dir)
         course["_sha"] = sha
         course["_date"] = date
         course["_size"] = format_size(src_html.stat().st_size)
-        print(f"Packed {slug} (branch={branch}, sha={sha}, date={date}, size={course['_size']}, index_items={len(c_items)})")
+        print(
+            f"Packed {slug} (branch={branch}, sha={sha}, date={date}, size={course['_size']}, "
+            f"encrypted={is_encrypted}, index_items={len(c_items)})"
+        )
 
     (out_dir / "index.html").write_text(render_portal(courses, search_index), encoding="utf-8")
     print(f"Portal written to {out_dir / 'index.html'} ({len(search_index)} total searchable items)")

@@ -4,3 +4,5 @@ _courses/
 site/
 .DS_Store
 Thumbs.db
+.preview-pass
+*.preview-pass

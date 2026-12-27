@@ -17,8 +17,8 @@
 - **丝滑 3D 书本开合过渡（FLIP + 封面折页）**：点击书桌或书架上的任意书本，书本从原位置平滑飞至屏幕中央并**真实翻开硬壳封面**展开方案 5 双页折页预览；关闭时封面合拢并平滑落回原位，同时支持原位淡隐与无闪烁动画。
 - **鼠标灵动阳光背景**：背景叠加 GPU 视差窗影、柔和光标光束与 `canvas` 漂浮暖金微尘（遵循 `prefers-reduced-motion` 并随夜间模式自动切换琥珀萤光），移动鼠标时微尘产生轻柔空气扰动与微光。
 - **第二场景 · 立体可拖拽藏书书房（融合方案 1）**：点击顶栏 `📚 藏书书房` 切换至多层 3D 橡木浮架。每本书均具有**圆润布面书脊 + 侧立纸页厚度与硬壳包边 + 顶部书页切口 + 落地阴影**多面立体质感；**所有书本与装饰摆件（空闲笔记 `随手记/摘抄册`、平放备用叠 `公式小抄/历年真题`、小多肉、可翻转 25 分钟提示沙漏、可开关日夜模式的小台灯）均支持跨层拖拽自定义摆放**，并提供 `↺ 重置书架` 与高密度 `☰ 清单` 视图。
-- **完整保留全站能力**：同域名 `localStorage` 实时进度汇总、`Ctrl+K` / `/` 跨课知识点搜索（已自动索引 `ICN`、`习概` 与测试预览中的 `ICT` 共 `220` 条）、全站打包备份/恢复（**同步备份书桌布局、便签内容与书架摆放**）、分类筛选与置顶（`📌`）、日间暖光 / 夜间胡桃木模式，以及 **公开 / 管理员测试预览模式**（`?preview=1` 或 `Ctrl+Shift+D`，`preview` 课程默认对普通访客隐藏）。
-- **公开 / 管理员测试预览双模式（`visibility`）**：在 `courses.json` 为任意课程设置 `"visibility": "preview"`，首页卡片、统计、搜索与备份会默认对普通访客隐藏；管理员点击页脚 **`🔒 管理员预览`**（或按 `Ctrl+Shift+D` / 访问 `?preview=1`）即可进入测试预览模式调试。注意：GitHub Pages 为纯静态公开托管，此模式用于**首页入口与调试视图隔离**，并非服务端账号鉴权。
+- **完整保留全站能力**：同域名 `localStorage` 实时进度汇总、`Ctrl+K` / `/` 跨课知识点搜索（仅索引公开课程，`ICN` 与 `习概` 共 `178` 条；`preview` 课程自动跳过明文索引）、全站打包备份/恢复（**同步备份书桌布局、便签内容与书架摆放**）、分类筛选与置顶（`📌`）、日间暖光 / 夜间胡桃木模式，以及 **公开 / 管理员测试预览模式**（`?preview=1` 或 `Ctrl+Shift+D`，`preview` 课程默认对普通访客隐藏）。
+- **公开 / 管理员测试预览双模式（`visibility` + 本地密码 AES-256-GCM）**：在 `courses.json` 为任意课程设置 `"visibility": "preview"`，首页卡片、统计、备份与 `SEARCH_INDEX` 明文索引均自动跳过该课程；配合本地加密脚本，可让远程分支**仅托管密文单文件**，口令永远留在本地，永不上传至 GitHub。
 
 ## 仓库分支结构
 
@@ -40,7 +40,9 @@ TGU_AUTOMATION_Speedrun/
 │   └── interactive-study-web-guide/
 │       └── SKILL.md                   # 互动考前复习网页制作指南与 Skill 规范（v2.3）
 ├── scripts/
-│   └── build_portal.py                # 零依赖 Python 3 导航页与站点聚合脚本
+│   ├── build_portal.py                # 零依赖 Python 3 导航页与站点聚合脚本
+│   ├── encrypt_preview.mjs            # 纯 Node.js 本地 AES-256-GCM 预览锁打包脚本
+│   └── publish_preview.ps1            # 一键加密并强推 orphan 密文分支（PowerShell 5.1）
 ├── .github/
 │   └── workflows/
 │       └── deploy-pages.yml           # GitHub Actions 多分支聚合发布工作流
@@ -77,6 +79,19 @@ TGU_AUTOMATION_Speedrun/
 3. **触发聚合发布**：
    - 修改 `main` 并推送后，GitHub Actions 会自动拉取 `courses.json` 中列出的所有课程分支，重新生成总导航页与各子路径并部署到 GitHub Pages。
    - 如果只是更新了某个课程分支的内容（未改动 `main`），请在仓库的 **Actions → Deploy Pages → Run workflow** 手动触发一次重新聚合部署。
+
+## 预览课程本地加密工作流（密码不上云）
+
+对于暂不想公开源码或正文的课程（如 `ict`），推荐采用「本地明文开发 + 远程 orphan 密文分支」模式：
+
+1. **保存本地口令**（已被 `.gitignore` 忽略，切勿提交）：在 `C:\Users\Luminescence\.gemini\antigravity\scratch\.preview-pass`（或仓库根目录 `.preview-pass`）写入一行口令；若不创建文件，运行脚本时也会通过隐藏输入交互式提示。
+2. **一键加密并发布密文分支**：
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\publish_preview.ps1
+   ```
+   脚本会调用 `scripts/encrypt_preview.mjs`（PBKDF2-SHA256 200,000 次迭代 + AES-256-GCM）将本地 `index.html` 打包成带暖光密码锁的单文件，在临时目录初始化孤立（orphan）分支仅提交加密后的 `index.html` 与最小 `README.md` 后强推至 `origin/ict`，可选删除远程明文标签（本地课程源码与提交历史完全保留），并触发 `Deploy Pages` 重新部署。
+3. **浏览器解锁**：打开 `?preview=1` 或直接访问 `/ict/`，输入本地口令即可在浏览器端用 Web Crypto API 本地解密渲染（保留同源 `localStorage` 进度与笔记，支持仅当前标签页会话记住）。
+4. **正式公开**：将本地明文源码推回对应分支，把 `courses.json` 中该课程的 `"visibility"` 改为 `"public"` 并推送 `main` 即可。
 
 ## 本地预览导航页
 
