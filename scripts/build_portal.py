@@ -474,7 +474,7 @@ def render_portal(courses: list[dict], search_index: list[dict], admin_auth: dic
     }}
 
     * {{ box-sizing: border-box; }}
-    html {{ background: var(--wall-bg); scroll-behavior: smooth; }}
+    html {{ background: var(--wall-bg); scroll-behavior: smooth; overflow-x: clip; }}
     body {{
       margin: 0; min-height: 100vh; position: relative; overflow-x: clip;
       font-family: var(--font-sans); color: var(--ink); background: var(--wall-bg);
@@ -1029,6 +1029,7 @@ def render_portal(courses: list[dict], search_index: list[dict], admin_auth: dic
       border: 1px solid transparent; background: var(--paper-2); color: var(--ink-2);
       font-family: inherit; font-size: 10px; font-weight: 800; line-height: 1;
       padding: 4px 6px; border-radius: 999px; cursor: pointer; transition: all 0.14s ease;
+      white-space: nowrap; flex-shrink: 0;
     }}
     .muyu-ctrl:hover {{ border-color: var(--accent-warm); color: var(--accent-warm); }}
     .muyu-ctrl.active {{ background: var(--accent-warm); color: #fff; border-color: var(--accent-warm); }}
@@ -1426,23 +1427,80 @@ def render_portal(courses: list[dict], search_index: list[dict], admin_auth: dic
     }}
     .toast.show {{ opacity: 1; transform: translateX(-50%) translateY(0); }}
 
-    @media (max-width: 1020px) {{
+    @media (max-width: 1024px), (hover: none) and (pointer: coarse) {{
       .lib-layout {{ grid-template-columns: 1fr; gap: 18px; }}
       .lib-aside {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }}
-    }}
-    @media (max-width: 860px) {{
-      .topbar-inner {{ grid-template-columns: auto auto; row-gap: 8px; padding: 10px 14px; }}
-      .cmd-trigger {{ grid-column: 1 / -1; max-width: none; order: 3; }}
-      .brand-title {{ font-size: 15.5px; }}
-      .brand-sub {{ display: none; }}
-      .desk-canvas {{ min-height: 0; padding: 68px 14px 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; align-items: center; }}
-      .desk-item {{ position: relative; left: auto; top: auto; transform: rotate(var(--rot, 0deg)) !important; }}
-      .desk-door {{ position: relative; right: auto; top: auto; margin: 12px auto 26px; }}
-      .desk-brand-stamp {{ left: 16px; top: 14px; }}
-      .desk-brand-stamp h1 {{ font-size: 20px; }}
+      .desk-canvas {{
+        touch-action: pan-y;
+        min-height: 0;
+        padding: 16px 14px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 14px;
+        align-items: center;
+      }}
+      #deskItemsMount {{
+        display: contents;
+      }}
+      .desk-reset-float {{ display: none; }}
+      .desk-brand-stamp {{
+        position: relative; left: auto; top: auto;
+        width: 100%; text-align: center;
+        margin-bottom: 4px;
+      }}
+      .desk-brand-stamp h1 {{ font-size: 19px; }}
+      .desk-item {{
+        position: relative; left: auto; top: auto;
+        transform: none !important;
+        touch-action: pan-y;
+        cursor: pointer;
+      }}
+      .desk-item:hover .desk-mini-open-hint {{ opacity: 0; }}
+      .desk-notebook {{ width: 156px; height: 204px; padding: 14px 12px 12px 18px; }}
+      .nb-top-row {{ font-size: 8.8px; gap: 4px; white-space: nowrap; }}
+      .nb-label-tape {{ padding: 9px 7px; }}
+      .nb-label-title {{ font-size: 15px; }}
+      .flip-cal {{ width: 176px; padding: 14px 10px 10px; }}
+      .cal-digit {{ min-width: 26px; height: 36px; font-size: 19px; }}
+      .cal-sub {{ font-size: 10.2px; }}
+      .flip-cal-mini {{ width: 152px; padding: 12px 9px 8px; }}
+      .desk-coaster {{ width: 144px; gap: 6px; }}
+      .wood-coaster {{ width: 116px; height: 116px; padding: 8px; }}
+      .coaster-pct {{ font-size: 21px; }}
+      .theme-dial-wrap {{ width: 136px; }}
+      .theme-dial {{ width: 128px; height: 56px; }}
+      .td-knob {{ width: 36px; height: 36px; }}
+      [data-mode="dark"] .td-knob {{ transform: translateX(70px); }}
+      .desk-sticky {{ width: 158px; padding: 16px 10px 8px; }}
+      .sticky-textarea {{ min-height: 58px; font-size: 11.5px; }}
+      .desk-muyu {{ width: 138px; }}
+      .muyu-stage {{ width: 118px; height: 94px; }}
+      .muyu-fish-svg {{ width: 92px; height: 72px; }}
+      .muyu-cushion {{ width: 108px; height: 44px; }}
+      .desk-door {{
+        position: relative; right: auto; top: auto;
+        width: 112px; height: 184px;
+        margin: 12px 6px 26px;
+      }}
+      .door-window {{ height: 54px; }}
+      .shelf-draggable {{ touch-action: pan-x pan-y; }}
       .shelf-books-row {{ overflow-x: auto; padding: 44px 18px 0; }}
     }}
+    @media (max-width: 860px) {{
+      .topbar-inner {{ grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; column-gap: 10px; padding: 10px 14px; }}
+      .cmd-trigger {{ grid-column: 1 / -1; max-width: none; order: 3; }}
+      #openBackupBtn {{ justify-self: end; flex-shrink: 0; padding: 6px 11px; }}
+      .brand {{ min-width: 0; }}
+      .brand-title {{ font-size: 14.8px; overflow: hidden; text-overflow: ellipsis; }}
+      .brand-sub {{ display: none; }}
+    }}
     @media (max-width: 680px) {{
+      .stage-wrap {{ padding: 10px 10px 30px; }}
+      .desk-canvas {{ gap: 12px; padding: 14px 10px 18px; border-radius: 18px; }}
+      .desk-notebook {{ width: 144px; height: 192px; padding: 13px 10px 11px 16px; }}
+      .flip-cal {{ width: 162px; }}
+      .desk-sticky {{ width: 152px; }}
       .folio-book {{ grid-template-columns: 1fr; max-height: 90vh; }}
       .folio-book::before {{ display: none; }}
       .folio-cover-leaf {{ display: none; }}
@@ -2264,8 +2322,12 @@ const REPO_URL = {repo_url_json};
     }});
   }}
 
+  function isCompactTouchMode() {{
+    return window.innerWidth <= 1024 || (window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches);
+  }}
+
   function makeDeskDraggable(el, itemId, fallbackPos, onClick) {{
-    let dragging = false, moved = false, startX = 0, startY = 0, origX = 0, origY = 0;
+    let dragging = false, moved = false, startX = 0, startY = 0, origX = 0, origY = 0, lastTouch = false;
     const isCourse = itemId.startsWith("course:");
     const readXY = () => {{
       const s = pState.deskPositions[itemId] || fallbackPos || {{ x: 40, y: 40, rot: 0 }};
@@ -2279,9 +2341,10 @@ const REPO_URL = {repo_url_json};
     }};
 
     el.addEventListener("pointerdown", e => {{
+      lastTouch = e.pointerType === "touch";
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (e.target.closest(".no-drag") || e.target.closest("textarea") || e.target.closest("a")) return;
-      if (window.innerWidth <= 860) return;
+      if (isCompactTouchMode() || e.pointerType === "touch") return;
       dragging = true; moved = false; startX = e.clientX; startY = e.clientY;
       const cur = readXY(); origX = cur.x; origY = cur.y;
       try {{ el.setPointerCapture(e.pointerId); }} catch (err) {{}}
@@ -2335,7 +2398,8 @@ const REPO_URL = {repo_url_json};
     el.addEventListener("pointerup", endDrag);
     el.addEventListener("pointercancel", endDrag);
     el.addEventListener("click", e => {{
-      if (window.innerWidth > 860) return;
+      if (!isCompactTouchMode() && !lastTouch) return;
+      lastTouch = false;
       if (e.target.closest(".no-drag") || e.target.closest("textarea") || e.target.closest("a")) return;
       if (onClick) onClick();
     }});
@@ -2508,9 +2572,12 @@ const REPO_URL = {repo_url_json};
         const rh = $("#libReturnHint"); if (rh) rh.textContent = "点击推门返回 · 或拖书到此放到桌上";
       }};
 
+      let shelfLastTouch = false;
       el.addEventListener("pointerdown", e => {{
+        shelfLastTouch = e.pointerType === "touch";
         if (e.button !== 0 && e.pointerType === "mouse") return;
         if (e.target.closest("[data-recall-shelf]")) return;
+        if (isCompactTouchMode() || e.pointerType === "touch") return;
         active = true; moved = false; startX = e.clientX; startY = e.clientY;
         try {{ el.setPointerCapture(e.pointerId); }} catch (err) {{}}
       }});
@@ -2574,6 +2641,12 @@ const REPO_URL = {repo_url_json};
       }};
       el.addEventListener("pointerup", finish);
       el.addEventListener("pointercancel", finish);
+      el.addEventListener("click", e => {{
+        if (!isCompactTouchMode() && !shelfLastTouch) return;
+        shelfLastTouch = false;
+        if (e.target.closest("[data-recall-shelf]")) return;
+        handleTap();
+      }});
       el.addEventListener("keydown", e => {{ if (e.key === "Enter" || e.key === " ") {{ e.preventDefault(); handleTap(); }} }});
     }});
   }}
@@ -3031,6 +3104,110 @@ const REPO_URL = {repo_url_json};
 """
 
 
+def inject_close_book_home_button(html_text: str) -> str:
+    """Inject a floating '合上书本 · 返回主页' pill button into a course HTML page."""
+    if 'id="tgu-close-book-home"' in html_text:
+        return html_text
+    idx = html_text.rfind("</body>")
+    if idx < 0:
+        return html_text
+    snippet = """
+<style id="tgu-close-book-style">
+  #tgu-close-book-home {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 9998;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(255, 252, 246, 0.94);
+    color: #2c231c;
+    border: 1px solid #c8b69d;
+    box-shadow: 0 8px 22px rgba(44, 30, 16, 0.16);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 12.8px;
+    font-weight: 800;
+    line-height: 1.1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, opacity 0.16s ease;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #tgu-close-book-home:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(44, 30, 16, 0.22);
+    background: #fffcf6;
+  }
+  #tgu-close-book-home:active {
+    transform: scale(0.96);
+  }
+  #tgu-close-book-home .tgu-cb-short { display: none; }
+  html[data-theme="dark"] #tgu-close-book-home,
+  html[data-mode="dark"] #tgu-close-book-home,
+  html.dark #tgu-close-book-home,
+  body.dark #tgu-close-book-home {
+    background: rgba(42, 36, 32, 0.92);
+    color: #f0e8dd;
+    border-color: #5e4f43;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]):not([data-mode="light"]) #tgu-close-book-home {
+      background: rgba(42, 36, 32, 0.92);
+      color: #f0e8dd;
+      border-color: #5e4f43;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+  }
+  @media (max-width: 640px) {
+    #tgu-close-book-home {
+      right: 12px;
+      bottom: 12px;
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+    #tgu-close-book-home .tgu-cb-full { display: none; }
+    #tgu-close-book-home .tgu-cb-short { display: inline; }
+  }
+  @media print {
+    #tgu-close-book-home { display: none !important; }
+  }
+</style>
+<a id="tgu-close-book-home" href="../" aria-label="合上书本返回主页">
+  <span aria-hidden="true">📕</span>
+  <span class="tgu-cb-full">合上书本 · 返回主页</span>
+  <span class="tgu-cb-short">合上书本</span>
+</a>
+<script id="tgu-close-book-script">
+  (function () {
+    var btn = document.getElementById("tgu-close-book-home");
+    if (!btn) return;
+    if (window.location.protocol === "blob:" || window.self !== window.top) {
+      btn.style.display = "none";
+      return;
+    }
+    btn.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      document.body.style.transition = "opacity 0.16s ease, transform 0.16s ease";
+      document.body.style.opacity = "0.25";
+      document.body.style.transform = "scale(0.985)";
+      setTimeout(function () {
+        window.location.href = "../";
+      }, 155);
+    });
+  })();
+</script>
+"""
+    return html_text[:idx] + snippet + html_text[idx:]
+
+
 def main() -> int:
     import hashlib
 
@@ -3093,10 +3270,14 @@ def main() -> int:
             )
             c_items = []
         else:
-            shutil.copy2(src_html, dest_dir / "index.html")
             if is_preview or is_encrypted:
+                shutil.copy2(src_html, dest_dir / "index.html")
                 c_items = []
             else:
+                (dest_dir / "index.html").write_text(
+                    inject_close_book_home_button(html_text),
+                    encoding="utf-8",
+                )
                 detected_key, c_items = extract_course_index(html_text, slug)
                 if detected_key:
                     course.setdefault("storage", {})
