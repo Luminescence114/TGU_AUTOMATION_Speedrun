@@ -84,7 +84,8 @@ APP_JS = r"""
     heroCollapsed: false,
     activeTab: 'study',      // 'study' | 'practice' | 'papers'
     practiceSub: 'quiz',     // 'quiz' | 'paper' | 'dir' | 'flashcards'
-    activeChapter: 'ch1',
+    activeChapter: 'all',
+    v21DefaultAllCh: false,
     selectedQtypes: [],
     sourceFilter: 'all',
     search: '',
@@ -138,8 +139,13 @@ APP_JS = r"""
   if (!state.favQuizIds || typeof state.favQuizIds !== 'object') state.favQuizIds = {};
   if (!state.fcMastered || typeof state.fcMastered !== 'object') state.fcMastered = {};
   if (!['auto', 'horizontal', 'vertical'].includes(state.formulaAxisLayout)) state.formulaAxisLayout = 'auto';
+  if (!saved || !saved.v21DefaultAllCh) { state.activeChapter = 'all'; state.v21DefaultAllCh = true; }
   if (typeof state.sidebarWidth !== 'number' || isNaN(state.sidebarWidth)) state.sidebarWidth = 268;
   state.sidebarWidth = Math.max(190, Math.min(460, state.sidebarWidth));
+  const studyLoopWakers = new Set();
+  function wakeStudyLoops() {
+    studyLoopWakers.forEach(fn => { try { fn(); } catch (e) {} });
+  }
 
   const localCardState = {}; // cid -> { detail, cloze, blind, note, edit, carIdx }
   const undoStack = [];
@@ -273,6 +279,12 @@ APP_JS = r"""
       if (snap.prevData === undefined) delete state.labHighlights[snap.id];
       else state.labHighlights[snap.id] = snap.prevData;
       safeSave(); renderStudyContent();
+    } else if (snap.kind === 'confusion') {
+      state.customConfusion = snap.prevData === undefined ? null : snap.prevData;
+      safeSave(); renderConfusionTable();
+    } else if (snap.kind === 'formulas') {
+      state.customFormulas = snap.prevData === undefined ? null : snap.prevData;
+      safeSave(); renderFormulaGrid();
     }
     showToast('↩ 已撤销：' + snap.label);
   }
@@ -306,13 +318,14 @@ APP_JS = r"""
   }
 
   function applyFontScale() {
-    const sc = Math.max(0.85, Math.min(1.32, Number(state.fontScale || 1)));
-    state.fontScale = Number(sc.toFixed(2));
+    const raw = Number(state.fontScale || 1);
+    const sc = Math.max(0.8, Math.min(1.5, Math.round(raw * 10) / 10));
+    state.fontScale = sc;
     requestAnimationFrame(() => {
-      document.documentElement.style.setProperty('--font-scale', String(state.fontScale));
+      document.documentElement.style.setProperty('--font-scale', String(sc));
     });
     const pct = $('#fontScaleLabel');
-    if (pct) pct.textContent = Math.round(state.fontScale * 100) + '%';
+    if (pct) pct.textContent = Math.round(sc * 100) + '%';
   }
 
   function applyTopbarCompact() {
@@ -461,8 +474,14 @@ APP_JS = r"""
     $('#toggleMmBtn').classList.toggle('active', !!state.mmOpen);
     const lay = $('#studyLayout');
     if (lay) lay.classList.toggle('sidebar-hidden', state.sidebarOpen === false);
-    const sbBtn = $('#toggleSidebarBtn');
-    if (sbBtn) sbBtn.classList.toggle('active', state.sidebarOpen !== false);
+    const sbBtn = $('#sidebarToggleBtn');
+    if (sbBtn) {
+      const isOpen = window.innerWidth <= 960
+        ? ($('#structSidebar') && $('#structSidebar').classList.contains('mobile-open'))
+        : (state.sidebarOpen !== false);
+      sbBtn.classList.toggle('active', !!isOpen);
+      sbBtn.setAttribute('aria-expanded', String(!!isOpen));
+    }
     const cbSidebar = $('#settingSidebarOpen');
     if (cbSidebar) cbSidebar.checked = state.sidebarOpen !== false;
   }
@@ -657,7 +676,7 @@ APP_JS = r"""
     const nextIdx = TAB_ORDER.indexOf(tabId);
     const changed = tabId !== state.activeTab;
     state.activeTab = tabId;
-    safeSave();
+    scheduleSave(150);
 
     const tb = $('#appTopbar');
     if (tb) tb.classList.toggle('view-non-study', tabId !== 'study');
@@ -684,16 +703,23 @@ APP_JS = r"""
     if (changed && targetPane && isEnhancedMotion() && typeof targetPane.animate === 'function') {
       const oldAnim = activeViewAnims.get(targetPane);
       if (oldAnim) { try { oldAnim.cancel(); } catch (e) {} }
-      const slideX = nextIdx >= prevIdx ? 18 : -18;
-      const anim = targetPane.animate(
-        [{ opacity: 0, transform: `translateX(${slideX}px) translateY(4px)` }, { opacity: 1, transform: 'translateX(0px) translateY(0px)' }],
-        { duration: 270, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-      );
-      activeViewAnims.set(targetPane, anim);
+      if (tabId === 'study') {
+        // Opacity-only fade on heavy 36-card/19-SVG pane avoids GPU texture re-rasterization stutter
+        const anim = targetPane.animate([{ opacity: 0.92 }, { opacity: 1 }], { duration: 130, easing: 'ease-out' });
+        activeViewAnims.set(targetPane, anim);
+      } else {
+        const slideX = nextIdx >= prevIdx ? 18 : -18;
+        const anim = targetPane.animate(
+          [{ opacity: 0, transform: `translateX(${slideX}px) translateY(4px)` }, { opacity: 1, transform: 'translateX(0px) translateY(0px)' }],
+          { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        activeViewAnims.set(targetPane, anim);
+      }
     }
 
     if (tabId === 'practice') renderPracticeTab();
     if (tabId === 'papers') renderPaperView();
+    if (tabId === 'study') requestAnimationFrame(() => wakeStudyLoops());
     requestAnimationFrame(() => {
       cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     });
@@ -746,11 +772,28 @@ APP_JS = r"""
     return (tb ? tb.getBoundingClientRect().height : 96) + 12;
   }
 
+  function getVisibleViewportCards(container) {
+    const list = container || (!$('#searchResultsList').hidden ? $('#searchResultsList') : $('#cardsList'));
+    if (!list) return [];
+    const vh = window.innerHeight || 900;
+    const chapters = $$('.chapter', list);
+    if (!chapters.length) return $$('.study-card', list);
+    const visible = [];
+    for (let i = 0; i < chapters.length; i++) {
+      const cr = chapters[i].getBoundingClientRect();
+      if (cr.bottom < -40) continue;
+      if (cr.top > vh + 40) break;
+      const chCards = $$('.study-card', chapters[i]);
+      for (let j = 0; j < chCards.length; j++) visible.push(chCards[j]);
+    }
+    return visible;
+  }
+
   function captureViewportAnchor() {
     const topLine = getStickyTopLine();
     const list = !$('#searchResultsList').hidden ? $('#searchResultsList') : $('#cardsList');
     if (!list) return null;
-    const cards = $$('.study-card', list);
+    const cards = getVisibleViewportCards(list);
     let best = null;
     for (let i = 0; i < cards.length; i++) {
       const r = cards[i].getBoundingClientRect();
@@ -857,11 +900,13 @@ APP_JS = r"""
   function renderChapterRow() {
     const row = $('#chapterRow');
     const allCards = getAllCards();
-    const items = CHAPTERS.map(ch => ({
-      id: ch.id,
-      label: `${ch.code} ${ch.name}`,
-      wt: `${ch.weight} · ${allCards.filter(c => c.ch === ch.id).length}项`
-    })).concat([{ id: 'all', label: '全部章节', wt: allCards.length + '项' }]);
+    const items = [{ id: 'all', label: '全部章节', wt: allCards.length + '项' }].concat(
+      CHAPTERS.map(ch => ({
+        id: ch.id,
+        label: `${ch.code} ${ch.name}`,
+        wt: `${ch.weight} · ${allCards.filter(c => c.ch === ch.id).length}项`
+      }))
+    );
 
     row.innerHTML = items.map(it => `
       <button type="button" class="ch-pill ${state.activeChapter === it.id ? 'active' : ''}" data-ch="${it.id}">
@@ -1254,20 +1299,26 @@ APP_JS = r"""
     return getFilteredCardsWithScores().map(x => x.card);
   }
 
-  // ===== Master Dock: Editable Confusion Table & Interactive Formula Axis =====
+  // ===== Master Dock: Editable & Highlightable Confusion Table + Formula Reference Cards =====
   function getConfusionRows() {
     return Array.isArray(state.customConfusion) ? state.customConfusion : CONFUSION_DATA.map(r => r.slice());
   }
-  function fmtInlineCloze(raw, maskedClass) {
-    const safe = escHtml(raw);
-    return safe.replace(/\{\{([^{}]+)\}\}/g, `<span class="${maskedClass}">$1</span>`);
+  function renderDockCellHtml(raw, maskedClass, maskAll) {
+    const src = String(raw == null ? '' : raw);
+    const hasTags = /<(?:mark|span|strong|em|b|i|sub|sup)\b/i.test(src);
+    let html = hasTags ? src : escHtml(src);
+    html = html.replace(/\{\{([^{}]+)\}\}/g, '<span class="u-cloze">$1</span>');
+    if (maskAll) return `<span class="${maskedClass}">${html}</span>`;
+    return html;
   }
   function renderConfusionTable() {
     const tbody = $('#confusionTbody');
+    const tbl = $('#confusionTable');
     if (!tbody) return;
     const rows = getConfusionRows();
     const maskBtn = $('#posMaskBtn');
     if (maskBtn) { maskBtn.classList.toggle('active', posMaskOn); maskBtn.textContent = posMaskOn ? '👁 显示全部' : '🙈 遮罩自测'; }
+    if (tbl) tbl.classList.toggle('pos-mask-active', posMaskOn);
     const mBtn = $('#posManageBtn');
     if (mBtn) mBtn.classList.toggle('active', posManageOn);
     $('#masterDock').classList.toggle('pos-manage-on', posManageOn);
@@ -1281,9 +1332,15 @@ APP_JS = r"""
           <td class="pos-manage-only"><button type="button" class="btn btn-sm" style="color:var(--err);" data-pos-del="${i}">删</button></td>
         </tr>`;
       }
-      const c1 = posMaskOn ? `<span class="pos-masked">${escHtml(r[1])}</span>` : fmtInlineCloze(r[1], 'pos-masked');
-      const c2 = posMaskOn ? `<span class="pos-masked">${escHtml(r[2])}</span>` : fmtInlineCloze(r[2], 'pos-masked');
-      return `<tr><td><strong>${escHtml(r[0])}</strong></td><td>${c1}</td><td>${c2}</td><td class="pos-manage-only"></td></tr>`;
+      const c0 = renderDockCellHtml(r[0], 'pos-masked', false);
+      const c1 = renderDockCellHtml(r[1], 'pos-masked', posMaskOn);
+      const c2 = renderDockCellHtml(r[2], 'pos-masked', posMaskOn);
+      return `<tr>
+        <td class="pos-hl-cell" data-pos-row="${i}" data-pos-col="0"><strong>${c0}</strong></td>
+        <td class="pos-hl-cell" data-pos-row="${i}" data-pos-col="1">${c1}</td>
+        <td class="pos-hl-cell" data-pos-row="${i}" data-pos-col="2">${c2}</td>
+        <td class="pos-manage-only"></td>
+      </tr>`;
     }).join('');
   }
 
@@ -1298,66 +1355,52 @@ APP_JS = r"""
     if (Array.isArray(state.customFormulas)) return state.customFormulas;
     return FORMULAS_DATA.map(fm => Object.assign({ cat: inferFormulaCat(fm) }, fm));
   }
-  function renderFormulaAxis() {
-    const wrap = $('#formulaAxisWrap');
-    const focus = $('#formulaFocusCard');
+  function renderFormulaGrid() {
+    const grid = $('#formulaGrid');
     const catBar = $('#formulaCatBar');
-    if (!wrap || !focus) return;
+    if (!grid) return;
     const all = getFormulaItems();
     const cats = ['all'].concat(Array.from(new Set(all.map(x => x.cat || '全书'))));
     if (catBar) {
       catBar.innerHTML = cats.map(c => `<button type="button" class="chip ${formulaCatFilter === c ? 'active' : ''}" data-fcat="${escHtml(c)}">${c === 'all' ? '全部' : escHtml(c)}</button>`).join('');
     }
     const items = formulaCatFilter === 'all' ? all : all.filter(x => (x.cat || '全书') === formulaCatFilter);
-    if (formulaActiveIdx >= items.length) formulaActiveIdx = 0;
 
-    $$('[data-axis-layout]', $('#masterDock')).forEach(b => b.classList.toggle('active', b.dataset.axisLayout === state.formulaAxisLayout));
     const fmBtn = $('#formulaMaskBtn');
     if (fmBtn) { fmBtn.classList.toggle('active', formulaMaskOn); fmBtn.textContent = formulaMaskOn ? '👁 显示全部' : '🙈 遮罩自测'; }
     const mgBtn = $('#formulaManageBtn');
     if (mgBtn) mgBtn.classList.toggle('active', formulaManageOn);
     $('#masterDock').classList.toggle('formula-manage-on', formulaManageOn);
 
-    const layoutCls = state.formulaAxisLayout === 'vertical' ? 'is-vertical' : (state.formulaAxisLayout === 'horizontal' ? 'is-horizontal' : 'is-auto');
     if (!items.length) {
-      wrap.innerHTML = '<div style="padding:16px;color:var(--text-3);font-size:13px;">该分类暂无公式节点。</div>';
-      focus.innerHTML = '';
+      grid.innerHTML = '<div style="grid-column:1/-1;padding:16px;color:var(--text-3);font-size:13px;">该分类暂无公式卡片。</div>';
       return;
     }
-    wrap.innerHTML = `
-      <div class="formula-axis-shell ${layoutCls}">
-        <button type="button" class="axis-arrow-btn prev" id="axisPrevBtn" aria-label="向左滚动">‹</button>
-        <div class="formula-axis-track" id="formulaAxisTrack">
-          ${items.map((fm, i) => `
-            <div class="formula-axis-node ${i === formulaActiveIdx ? 'active' : ''}" data-fnode="${i}">
-              <span class="mini-tag">${escHtml(fm.cat || '全书')}</span>
-              <div style="font-weight:800;font-size:13.5px;margin-bottom:3px;">${escHtml(fm.name)}</div>
-              <div class="formula-expr">${formulaMaskOn ? `<span class="formula-masked">${renderMath(fm.expr)}</span>` : renderMath(fm.expr)}</div>
-            </div>
-          `).join('')}
+    grid.innerHTML = items.map(fm => {
+      const realIdx = all.indexOf(fm);
+      if (formulaManageOn) {
+        return `<div class="formula-card">
+          <div class="formula-card-edit">
+            <input class="pos-cell-input" data-fedit="name" data-fidx="${realIdx}" value="${escHtml(fm.name)}" placeholder="名称">
+            <input class="pos-cell-input" data-fedit="cat" data-fidx="${realIdx}" value="${escHtml(fm.cat || '全书')}" placeholder="分类标签">
+            <input class="pos-cell-input" data-fedit="expr" data-fidx="${realIdx}" value="${escHtml(fm.expr)}" placeholder="公式或数字">
+            <input class="pos-cell-input" data-fedit="note" data-fidx="${realIdx}" value="${escHtml(fm.note || '')}" placeholder="说明">
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-sm" style="color:var(--err);" data-fdel="${realIdx}">删除</button>
+          </div>
+        </div>`;
+      }
+      const noteHtml = renderDockCellHtml(fm.note || '', 'formula-masked', false);
+      return `<div class="formula-card">
+        <div class="formula-card-head">
+          <h4 class="formula-card-title">${escHtml(fm.name)}</h4>
+          <span class="mini-tag" style="margin:0;flex-shrink:0;">${escHtml(fm.cat || '全书')}</span>
         </div>
-        <button type="button" class="axis-arrow-btn next" id="axisNextBtn" aria-label="向右滚动">›</button>
-      </div>
-    `;
-    const cur = items[formulaActiveIdx];
-    const realIdx = all.indexOf(cur);
-    if (formulaManageOn) {
-      focus.innerHTML = `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;">
-          <input class="pos-cell-input" data-fedit="name" data-fidx="${realIdx}" value="${escHtml(cur.name)}" placeholder="节点名称">
-          <input class="pos-cell-input" data-fedit="cat" data-fidx="${realIdx}" value="${escHtml(cur.cat || '全书')}" placeholder="章节标签">
-          <input class="pos-cell-input" data-fedit="expr" data-fidx="${realIdx}" value="${escHtml(cur.expr)}" placeholder="公式或数字">
-          <input class="pos-cell-input" data-fedit="note" data-fidx="${realIdx}" value="${escHtml(cur.note || '')}" placeholder="说明">
-        </div>
-        <div style="margin-top:6px;display:flex;justify-content:flex-end;">
-          <button type="button" class="btn btn-sm" style="color:var(--err);" data-fdel="${realIdx}">删除此节点</button>
-        </div>
-      `;
-    } else {
-      focus.innerHTML = `<strong>${escHtml(cur.name)}</strong> <span class="badge">${escHtml(cur.cat || '全书')}</span>
-        <div class="formula-expr" style="font-size:15px;margin:5px 0;">${formulaMaskOn ? `<span class="formula-masked">${renderMath(cur.expr)}</span>` : renderMath(cur.expr)}</div>
-        <div style="color:var(--text-2);font-size:13px;">${escHtml(cur.note || '')}</div>`;
-    }
+        <div class="formula-expr-box">${formulaMaskOn ? `<span class="formula-masked">${renderMath(fm.expr)}</span>` : renderMath(fm.expr)}</div>
+        <div class="formula-note" data-fnote-idx="${realIdx}">${noteHtml}</div>
+      </div>`;
+    }).join('');
   }
 
   // ===== 4-Level Expandable Mind Map =====
@@ -1725,7 +1768,26 @@ APP_JS = r"""
       return;
     }
 
-    normalList.innerHTML = cards.map(c => buildCardHtml(c, qMap, null)).join('');
+    normalList.innerHTML = CHAPTERS.map(ch => {
+      const chCards = cards.filter(c => c.ch === ch.id);
+      if (!chCards.length) return '';
+      const quizCnt = (typeof FULL_QUIZ !== 'undefined' ? FULL_QUIZ : QUIZ_BANK).filter(q => q.ch === ch.id).length;
+      return `
+        <section class="chapter" id="chapter-${ch.id}" data-ch="${ch.id}">
+          <div class="ch-head">
+            <div class="ch-head-left">
+              <span class="ch-num">${escHtml(ch.code)}</span>
+              <h2>${escHtml(ch.name)}</h2>
+              <span class="ch-meta">${escHtml(ch.weight)} · ${chCards.length} 张考点 · ${escHtml(ch.desc)}</span>
+            </div>
+            <div class="ch-head-right">
+              <button type="button" class="ch-quiz-btn" data-ch-quiz="${ch.id}">✏️ 本章小测 (${quizCnt}题)</button>
+            </div>
+          </div>
+          <div class="chapter-cards">${chCards.map(c => buildCardHtml(c, qMap, null)).join('')}</div>
+        </section>
+      `;
+    }).join('');
     mountVisualsIn(normalList);
     requestAnimationFrame(() => {
       cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -1781,6 +1843,7 @@ APP_JS = r"""
   let savedCardId = null;
   let savedZone = null;
   let savedHlBox = null;
+  let savedDockTarget = null; // { kind: 'pos', row, col, cell } | { kind: 'formula', idx, el }
 
   function nodeToEl(node) { return node ? (node.nodeType === 1 ? node : node.parentElement) : null; }
   function unwrapEl(el) {
@@ -1880,7 +1943,7 @@ APP_JS = r"""
         if (!node.nodeValue || !rangeStrictlyIntersects(range, node)) return NodeFilter.FILTER_REJECT;
         const p = node.parentElement;
         if (!p || p.closest('button, input, textarea, select, script, style, .pt-edit-ctrls, .card-tools')) return NodeFilter.FILTER_REJECT;
-        if (!p.closest('.pt-text, .detail-content, .osi-detail')) return NodeFilter.FILTER_REJECT;
+        if (!p.closest('.pt-text, .detail-content, .osi-detail, .pos-hl-cell, .formula-note')) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       }
     });
@@ -1907,7 +1970,7 @@ APP_JS = r"""
       if (seg.endOff < target.nodeValue.length) target.splitText(seg.endOff);
       if (seg.startOff > 0) target = target.splitText(seg.startOff);
       if (!target.nodeValue) continue;
-      const zone = target.parentElement && target.parentElement.closest('.pt-text, .detail-content, .osi-detail');
+      const zone = target.parentElement && target.parentElement.closest('.pt-text, .detail-content, .osi-detail, .pos-hl-cell, .formula-note');
       if (!zone) continue;
       touchedZones.add(zone);
 
@@ -1993,17 +2056,41 @@ APP_JS = r"""
     const range = sel.getRangeAt(0);
     const sEl = nodeToEl(range.startContainer);
     const eEl = nodeToEl(range.endContainer);
-    const c1 = sEl && sEl.closest('.study-card');
-    const c2 = eEl && eEl.closest('.study-card');
-    if (!c1 || c1 !== c2) { tb.style.display = 'none'; return; }
     if ((sEl && sEl.closest('[contenteditable="true"]')) || (eEl && eEl.closest('[contenteditable="true"]'))) { tb.style.display = 'none'; return; }
-    const inAllowed = (sEl && sEl.closest('.pt-text, .detail-content, .osi-detail')) || (eEl && eEl.closest('.pt-text, .detail-content, .osi-detail'));
-    if (!inAllowed) { tb.style.display = 'none'; return; }
 
-    savedRange = range.cloneRange();
-    savedCardId = c1.dataset.cardId;
-    savedZone = c1;
-    savedHlBox = (sEl && sEl.closest('.osi-detail')) || null;
+    savedDockTarget = null;
+    savedCardId = null;
+    savedHlBox = null;
+
+    // 1. Check Confusion Table cell highlight
+    const p1 = sEl && sEl.closest('.pos-hl-cell');
+    const p2 = eEl && eEl.closest('.pos-hl-cell');
+    if (p1 && p1 === p2 && !posManageOn) {
+      savedRange = range.cloneRange();
+      savedZone = p1;
+      savedDockTarget = { kind: 'pos', row: Number(p1.dataset.posRow), col: Number(p1.dataset.posCol), cell: p1 };
+    } else {
+      // 2. Check Formula Card note highlight
+      const f1 = sEl && sEl.closest('.formula-note');
+      const f2 = eEl && eEl.closest('.formula-note');
+      if (f1 && f1 === f2 && !formulaManageOn) {
+        savedRange = range.cloneRange();
+        savedZone = f1;
+        savedDockTarget = { kind: 'formula', idx: Number(f1.dataset.fnoteIdx), el: f1 };
+      } else {
+        // 3. Regular study card highlight
+        const c1 = sEl && sEl.closest('.study-card');
+        const c2 = eEl && eEl.closest('.study-card');
+        if (!c1 || c1 !== c2) { tb.style.display = 'none'; return; }
+        const inAllowed = (sEl && sEl.closest('.pt-text, .detail-content, .osi-detail')) || (eEl && eEl.closest('.pt-text, .detail-content, .osi-detail'));
+        if (!inAllowed) { tb.style.display = 'none'; return; }
+        savedRange = range.cloneRange();
+        savedCardId = c1.dataset.cardId;
+        savedZone = c1;
+        savedHlBox = (sEl && sEl.closest('.osi-detail')) || null;
+      }
+    }
+
     const rect = savedRange.getBoundingClientRect();
     tb.style.display = 'flex';
     const tbW = Math.min(440, window.innerWidth - 16);
@@ -2012,7 +2099,42 @@ APP_JS = r"""
   }
 
   function applyHighlightAction(mode, value) {
-    if (!savedRange || !savedCardId) return;
+    if (!savedRange) return;
+    // Handle Master Dock (Confusion Table or Formula Card) highlight
+    if (savedDockTarget) {
+      const target = savedDockTarget;
+      const scopeEl = target.kind === 'pos' ? target.cell : target.el;
+      if (!scopeEl || !document.body.contains(scopeEl)) return;
+      if (target.kind === 'pos') {
+        pushUndoSnapshot('confusion', 'pos', state.customConfusion ? state.customConfusion : undefined, '易混表标注');
+        const cnt = formatRangeByTextNodes(savedRange, scopeEl, mode, value);
+        if (!cnt) return;
+        const rows = getConfusionRows();
+        if (rows[target.row]) {
+          let html = sanitizeMarkupHtml(scopeEl);
+          if (target.col === 0) html = html.replace(/^\s*<strong>([\s\S]*)<\/strong>\s*$/i, '$1');
+          rows[target.row][target.col] = html;
+          state.customConfusion = rows;
+          safeSave();
+        }
+      } else if (target.kind === 'formula') {
+        pushUndoSnapshot('formulas', 'fm', state.customFormulas ? state.customFormulas : undefined, '公式说明标注');
+        const cnt = formatRangeByTextNodes(savedRange, scopeEl, mode, value);
+        if (!cnt) return;
+        const items = getFormulaItems();
+        if (items[target.idx]) {
+          items[target.idx].note = sanitizeMarkupHtml(scopeEl);
+          state.customFormulas = items;
+          safeSave();
+        }
+      }
+      window.getSelection().removeAllRanges();
+      $('#hlToolbar').style.display = 'none';
+      showToast(mode === 'clear' ? '已清除选中区域的标记' : '已标注重点并自动保存');
+      return;
+    }
+
+    if (!savedCardId) return;
     const cardEl = $('#card-' + savedCardId);
     if (!cardEl) return;
 
@@ -2485,8 +2607,33 @@ APP_JS = r"""
       ctx.restore();
     }
 
+    let carInView = true;
+    let carObs = null;
+    const wakeCar = () => {
+      if (!rafId && document.body.contains(canvas) && state.activeTab === 'study' && carInView && !document.hidden) {
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+    studyLoopWakers.add(wakeCar);
+    if (typeof IntersectionObserver === 'function') {
+      carObs = new IntersectionObserver(entries => {
+        carInView = !!(entries[0] && entries[0].isIntersecting);
+        if (carInView) wakeCar();
+      }, { rootMargin: '140px' });
+      carObs.observe(canvas);
+    }
+
     function loop() {
-      if (!document.body.contains(canvas)) { rafId = null; return; }
+      if (!document.body.contains(canvas)) {
+        rafId = null;
+        studyLoopWakers.delete(wakeCar);
+        if (carObs) { try { carObs.disconnect(); } catch (e) {} }
+        return;
+      }
+      if (state.activeTab !== 'study' || !carInView || document.hidden) {
+        rafId = null;
+        return;
+      }
       animT += 0.016;
       if (autoSpin && !dragging) { yaw += 0.0045; car3dCam.yaw = yaw; }
       draw();
@@ -3592,8 +3739,35 @@ APP_JS = r"""
         }));
       }
 
+      let carSvgInView = true;
+      let carSvgObs = null;
+      const wakeCarSvg = () => {
+        if (!rafId && document.body.contains(svg) && state.activeTab === 'study' && carSvgInView && !document.hidden) {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      };
+      studyLoopWakers.add(wakeCarSvg);
+      if (typeof IntersectionObserver === 'function') {
+        carSvgObs = new IntersectionObserver(entries => {
+          carSvgInView = !!(entries[0] && entries[0].isIntersecting);
+          if (carSvgInView) wakeCarSvg();
+        }, { rootMargin: '140px' });
+        carSvgObs.observe(svg);
+      }
+
       function tick(ts) {
-        if (!document.body.contains(svg)) { rafId = null; return; }
+        if (!document.body.contains(svg)) {
+          rafId = null;
+          studyLoopWakers.delete(wakeCarSvg);
+          if (carSvgObs) { try { carSvgObs.disconnect(); } catch (e) {} }
+          return;
+        }
+        if (state.activeTab !== 'study' || !carSvgInView || document.hidden) {
+          rafId = null;
+          lastTs = 0;
+          return;
+        }
         if (playing) {
           if (!lastTs) lastTs = ts;
           const dt = Math.min(80, ts - lastTs);
@@ -4345,7 +4519,7 @@ APP_JS = r"""
     applySettingsUi();
     updateMasteryPill();
     renderConfusionTable();
-    renderFormulaAxis();
+    renderFormulaGrid();
     renderChapterRow();
     renderStudyContent();
     if (state.activeTab === 'practice') renderPracticeTab();
@@ -4503,9 +4677,9 @@ APP_JS = r"""
       state.ambientBg = !!e.target.checked; applyThemeAndFont(); safeSave();
       showToast(state.ambientBg ? '已开启柔和动态渐变背景' : '已关闭动态背景（纯色护眼模式）');
     });
-    $('#fontDecBtn').addEventListener('click', () => { state.fontScale = Math.max(0.85, Number(((state.fontScale || 1) - 0.08).toFixed(2))); applyFontScale(); scheduleSave(200); });
+    $('#fontDecBtn').addEventListener('click', () => { state.fontScale = Math.max(0.8, Math.round((Number(state.fontScale || 1) - 0.1) * 10) / 10); applyFontScale(); scheduleSave(200); });
     $('#fontResetBtn').addEventListener('click', () => { state.fontScale = 1; applyFontScale(); scheduleSave(200); });
-    $('#fontIncBtn').addEventListener('click', () => { state.fontScale = Math.min(1.32, Number(((state.fontScale || 1) + 0.08).toFixed(2))); applyFontScale(); scheduleSave(200); });
+    $('#fontIncBtn').addEventListener('click', () => { state.fontScale = Math.min(1.5, Math.round((Number(state.fontScale || 1) + 0.1) * 10) / 10); applyFontScale(); scheduleSave(200); });
 
     // Fullscreen
     const fsBtn = $('#fullscreenBtn');
@@ -4671,36 +4845,34 @@ APP_JS = r"""
       }
       const pm = e.target.closest('.pos-masked');
       if (pm) { pm.classList.toggle('is-open'); return; }
+      const pcz = e.target.closest('#confusionTable .u-cloze');
+      if (pcz && posMaskOn) { pcz.classList.toggle('revealed'); return; }
 
-      // Formula Axis controls
-      const layBtn = e.target.closest('[data-axis-layout]');
-      if (layBtn) { state.formulaAxisLayout = layBtn.dataset.axisLayout; safeSave(); renderFormulaAxis(); return; }
+      // Formula Card Grid controls
       const fcat = e.target.closest('[data-fcat]');
-      if (fcat) { formulaCatFilter = fcat.dataset.fcat; formulaActiveIdx = 0; renderFormulaAxis(); return; }
-      if (e.target.id === 'formulaMaskBtn') { formulaMaskOn = !formulaMaskOn; renderFormulaAxis(); return; }
-      if (e.target.id === 'formulaManageBtn') { formulaManageOn = !formulaManageOn; renderFormulaAxis(); return; }
+      if (fcat) { formulaCatFilter = fcat.dataset.fcat; renderFormulaGrid(); return; }
+      if (e.target.id === 'formulaMaskBtn') { formulaMaskOn = !formulaMaskOn; renderFormulaGrid(); return; }
+      if (e.target.id === 'formulaManageBtn') { formulaManageOn = !formulaManageOn; renderFormulaGrid(); return; }
       if (e.target.id === 'formulaAddBtn') {
         const items = getFormulaItems();
-        items.push({ name: '新公式节点', cat: '全书', expr: '公式或数字', note: '点击修改说明' });
-        state.customFormulas = items; formulaActiveIdx = items.length - 1;
-        safeSave(); renderFormulaAxis(); return;
+        items.push({ name: '新公式/数字', cat: '全书', expr: '公式或数字', note: '点击修改说明或划选标重点' });
+        state.customFormulas = items;
+        safeSave(); renderFormulaGrid(); return;
       }
       if (e.target.id === 'formulaResetBtn') {
-        state.customFormulas = null; formulaActiveIdx = 0; safeSave(); renderFormulaAxis(); showToast('已恢复默认公式轴'); return;
+        state.customFormulas = null; safeSave(); renderFormulaGrid(); showToast('已恢复默认公式卡片'); return;
       }
       const fdel = e.target.closest('[data-fdel]');
       if (fdel) {
         const items = getFormulaItems();
         items.splice(Number(fdel.dataset.fdel), 1);
-        state.customFormulas = items; formulaActiveIdx = Math.max(0, formulaActiveIdx - 1);
-        safeSave(); renderFormulaAxis(); return;
+        state.customFormulas = items;
+        safeSave(); renderFormulaGrid(); return;
       }
       const fm = e.target.closest('.formula-masked');
       if (fm) { fm.classList.toggle('is-open'); return; }
-      const fn = e.target.closest('[data-fnode]');
-      if (fn) { formulaActiveIdx = Number(fn.dataset.fnode); renderFormulaAxis(); return; }
-      if (e.target.id === 'axisPrevBtn') { const tr = $('#formulaAxisTrack'); if (tr) tr.scrollBy({ left: -240, behavior: 'smooth' }); return; }
-      if (e.target.id === 'axisNextBtn') { const tr = $('#formulaAxisTrack'); if (tr) tr.scrollBy({ left: 240, behavior: 'smooth' }); return; }
+      const fcz = e.target.closest('.formula-note .u-cloze');
+      if (fcz) { fcz.classList.toggle('revealed'); return; }
     });
     $('#masterDock').addEventListener('input', e => {
       const pi = e.target.closest('.pos-cell-input[data-pos-col]');
@@ -4723,18 +4895,19 @@ APP_JS = r"""
 
     $('#toggleMmBtn').addEventListener('click', () => { state.mmOpen = !state.mmOpen; safeSave(); renderDrawers(); });
     $('#closeMmBtn').addEventListener('click', () => { state.mmOpen = false; safeSave(); renderDrawers(); });
-    $('#toggleSidebarBtn').addEventListener('click', () => {
+    $('#sidebarToggleBtn').addEventListener('click', () => {
       if (window.innerWidth <= 960) {
-        $('#structSidebar').classList.add('mobile-open');
-        $('#sidebarOverlay').classList.add('open');
+        const sb = $('#structSidebar');
+        const ov = $('#sidebarOverlay');
+        const willOpen = !sb.classList.contains('mobile-open');
+        sb.classList.toggle('mobile-open', willOpen);
+        ov.classList.toggle('open', willOpen);
+        $('#sidebarToggleBtn').classList.toggle('active', willOpen);
+        $('#sidebarToggleBtn').setAttribute('aria-expanded', String(willOpen));
       } else {
         state.sidebarOpen = state.sidebarOpen === false ? true : false;
         safeSave(); renderDrawers();
       }
-    });
-    $('#mobileSidebarBtn').addEventListener('click', () => {
-      $('#structSidebar').classList.add('mobile-open');
-      $('#sidebarOverlay').classList.add('open');
     });
     $('#sidebarOverlay').addEventListener('click', closeMobileSidebar);
     $('#hideSidebarBtn').addEventListener('click', () => {
@@ -4794,14 +4967,26 @@ APP_JS = r"""
       const chBtn = e.target.closest('[data-tree-toggle]');
       if (chBtn) {
         const chId = chBtn.dataset.treeToggle;
-        if (state.activeChapter === chId && !(state.search || '').trim()) {
+        if ((state.search || '').trim()) {
+          state.activeChapter = chId;
+          state.structOpenChs[chId] = true;
+          exitSearch({ restoreScroll: false });
+          closeMobileSidebar();
+          return;
+        }
+        if (state.activeChapter === 'all') {
+          state.structOpenChs[chId] = !state.structOpenChs[chId];
+          safeSave(); renderStructTree();
+          const sec = $('#chapter-' + chId);
+          if (sec) sec.scrollIntoView({ behavior: isEnhancedMotion() ? 'smooth' : 'auto', block: 'start' });
+          closeMobileSidebar();
+        } else if (state.activeChapter === chId) {
           state.structOpenChs[chId] = !state.structOpenChs[chId];
           safeSave(); renderStructTree();
         } else {
           state.activeChapter = chId;
           state.structOpenChs[chId] = true;
-          if ((state.search || '').trim()) exitSearch({ restoreScroll: false });
-          else { safeSave(); renderChapterRow(); renderStudyContent(); }
+          safeSave(); renderChapterRow(); renderStudyContent();
           closeMobileSidebar();
         }
         return;
@@ -4842,7 +5027,7 @@ APP_JS = r"""
       if (state.activeTab !== 'study' || (window.innerWidth > 960 && state.sidebarOpen === false)) return;
       const list = !$('#searchResultsList').hidden ? $('#searchResultsList') : $('#cardsList');
       if (!list) return;
-      const cards = $$('.study-card', list);
+      const cards = getVisibleViewportCards(list);
       const topLine = getStickyTopLine() + 30;
       let curId = null;
       for (let i = 0; i < cards.length; i++) {
@@ -5012,6 +5197,14 @@ APP_JS = r"""
       if (e.target.closest('#searchExpandAllBtn')) {
         searchExpandAll = !searchExpandAll;
         renderStudyContent();
+        return;
+      }
+      const chQuizBtn = e.target.closest('[data-ch-quiz]');
+      if (chQuizBtn) {
+        const chId = chQuizBtn.dataset.chQuiz;
+        state.practiceSub = 'quiz';
+        selectQuizMode(chId);
+        switchMainTab('practice');
         return;
       }
 
@@ -5683,7 +5876,7 @@ APP_JS = r"""
     updateUndoBtn();
     renderDrawers();
     renderConfusionTable();
-    renderFormulaAxis();
+    renderFormulaGrid();
     updateMasteryPill();
     renderChapterRow();
     renderFilterChips();

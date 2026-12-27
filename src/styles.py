@@ -1875,7 +1875,9 @@ html[data-font="mono"] { --font-sans: "Maple Mono NF CN", ui-monospace, "Cascadi
   font-size: 14px; padding: 0; flex-shrink: 0; transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 .topbar-icon-btn:hover { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
-.mobile-sidebar-btn { display: none; font-size: 15px; font-weight: 700; }
+.sidebar-toggle-btn { display: grid; font-size: 15px; font-weight: 700; }
+.sidebar-toggle-btn.active { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+.topbar.view-non-study .sidebar-toggle-btn { visibility: hidden; pointer-events: none; }
 
 /* Sliding Tab Ink Pill (Enhanced Motion) */
 .nav-pills { position: relative; }
@@ -2031,7 +2033,6 @@ html[data-mode="dark"] .btn.starred-filter-btn.active:hover {
 }
 .sidebar-overlay.open { display: block; }
 @media (max-width: 960px) {
-  .mobile-sidebar-btn { display: grid; }
   .sidebar-resize-handle { display: none; }
   .study-layout { grid-template-columns: minmax(0, 1fr); }
   .struct-sidebar {
@@ -2282,6 +2283,7 @@ html[data-mode="dark"] .badge-search-tier {
 .dock-sub-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px;
 }
+.dock-hl-hint { font-size: 11.5px; color: var(--text-3); margin-left: auto; }
 .pos-manage-only { display: none; }
 #masterDock.pos-manage-on .pos-manage-only { display: inline-flex; }
 #masterDock.pos-manage-on th.pos-manage-only,
@@ -2291,77 +2293,142 @@ html[data-mode="dark"] .badge-search-tier {
 .pos-masked, .formula-masked {
   display: inline-block; padding: 0 5px; border-radius: 4px; cursor: pointer;
   background: var(--border-strong); color: transparent; user-select: none;
+  transition: background 0.15s, color 0.15s;
+}
+.pos-masked:not(.is-open):hover, .formula-masked:not(.is-open):hover {
+  outline: 1.5px solid var(--accent); outline-offset: 1px;
 }
 .pos-masked.is-open, .formula-masked.is-open { background: var(--ok-soft); color: var(--ok); }
+#confusionTable td.pos-hl-cell { line-height: 1.62; }
+#confusionTable.pos-mask-active .u-cloze:not(.revealed) {
+  background: var(--border-strong); color: transparent !important; border-bottom-color: transparent;
+  cursor: pointer; user-select: none;
+}
+#confusionTable.pos-mask-active .u-cloze:not(.revealed):hover {
+  outline: 1.5px solid var(--accent); outline-offset: 1px;
+}
+#confusionTable.pos-mask-active .u-cloze.revealed {
+  background: var(--ok-soft); color: var(--ok) !important; border-bottom-color: var(--ok);
+}
+#confusionTable .u-cloze { cursor: pointer; }
 .pos-cell-input {
   width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text);
   font-family: inherit; font-size: 12.5px; padding: 4px 6px; border-radius: 6px;
 }
 
-.formula-axis-switch { display: inline-flex; gap: 3px; }
+/* Non-Chronological Formula & Key-Number Reference Card Grid */
 .formula-cat-bar { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.formula-axis-shell { position: relative; }
-.formula-axis-track {
-  display: flex; gap: 12px; padding: 14px 8px; overflow-x: auto; position: relative;
-  scroll-snap-type: x proximity; scrollbar-width: thin;
+.formula-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 12px;
 }
-.formula-axis-track::before {
-  content: ""; position: absolute; left: 16px; right: 16px; top: 34px; height: 2px;
-  background: linear-gradient(90deg, var(--accent-soft), var(--accent), var(--accent-soft));
-  pointer-events: none;
+.formula-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.16s, box-shadow 0.16s;
 }
-.formula-axis-node {
-  position: relative; flex: 0 0 215px; scroll-snap-align: start;
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
-  padding: 28px 11px 10px; cursor: pointer; transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s;
+.formula-card:hover { border-color: var(--accent); box-shadow: var(--shadow-lg); }
+.formula-card-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
 }
-.formula-axis-node::before {
-  content: ""; position: absolute; top: 15px; left: 16px; width: 10px; height: 10px;
-  border-radius: 999px; background: var(--surface-solid); border: 2.5px solid var(--accent);
+.formula-card-title { margin: 0; font-size: calc(14.5px * var(--font-scale)); font-weight: 800; line-height: 1.38; color: var(--text); }
+.formula-expr-box {
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 11px;
+  font-family: var(--font-mono);
+  font-size: calc(14px * var(--font-scale));
+  font-weight: 700;
+  color: var(--accent-text);
+  line-height: 1.5;
+  overflow-x: auto;
 }
-.formula-axis-node.active {
-  border-color: var(--accent); background: var(--accent-soft); box-shadow: var(--shadow);
-  transform: translateY(-2px);
+.formula-expr-box .formula-masked { display: block; width: 100%; padding: 2px 6px; }
+.formula-note {
+  font-size: calc(12.8px * var(--font-scale));
+  color: var(--text-2);
+  line-height: 1.58;
 }
-.formula-axis-node.active::before { background: var(--accent); }
-.formula-axis-shell.is-vertical .formula-axis-track {
-  flex-direction: column; overflow-x: visible; padding: 8px 4px 8px 26px;
+.formula-note .u-cloze { cursor: pointer; }
+.formula-card-edit { display: flex; flex-direction: column; gap: 6px; }
+
+/* Xigai-Style Chapter Sections & Strong Visual Boundaries */
+.chapter {
+  margin-top: 40px;
+  margin-bottom: 30px;
+  padding-top: 20px;
+  border-top: 2px solid var(--border);
+  scroll-margin-top: 112px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1200px;
 }
-.formula-axis-shell.is-vertical .formula-axis-track::before {
-  left: 11px; right: auto; top: 14px; bottom: 14px; width: 2px; height: auto;
-  background: linear-gradient(180deg, var(--accent-soft), var(--accent), var(--accent-soft));
+.chapter:first-child {
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: none;
 }
-.formula-axis-shell.is-vertical .formula-axis-node {
-  flex: none; width: 100%; padding: 10px 12px;
-}
-.formula-axis-shell.is-vertical .formula-axis-node::before {
-  top: 16px; left: -20px;
-}
-@media (max-width: 900px) {
-  .formula-axis-shell.is-auto .formula-axis-track {
-    flex-direction: column; overflow-x: visible; padding: 8px 4px 8px 26px;
+@media (min-width: 961px) {
+  .topbar.is-compact ~ .container .chapter {
+    scroll-margin-top: 66px;
   }
-  .formula-axis-shell.is-auto .formula-axis-track::before {
-    left: 11px; right: auto; top: 14px; bottom: 14px; width: 2px; height: auto;
-  }
-  .formula-axis-shell.is-auto .formula-axis-node { flex: none; width: 100%; padding: 10px 12px; }
-  .formula-axis-shell.is-auto .formula-axis-node::before { top: 16px; left: -20px; }
 }
-.formula-focus-card {
-  margin-top: 10px; padding: 11px 13px; border-radius: 10px;
-  background: var(--bg-subtle); border: 1px solid var(--border); border-left: 3px solid var(--accent);
-  font-size: 13.5px; line-height: 1.6;
-}
-.axis-arrow-btn {
-  position: absolute; top: 50%; transform: translateY(-50%); z-index: 3;
-  width: 28px; height: 28px; border-radius: 999px; border: 1px solid var(--border-strong);
-  background: var(--surface-solid); color: var(--text); cursor: pointer; display: grid; place-items: center;
+.ch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 74%);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--accent);
+  border-radius: 12px;
   box-shadow: var(--shadow);
 }
-.axis-arrow-btn.prev { left: 2px; }
-.axis-arrow-btn.next { right: 2px; }
-.formula-axis-shell.is-vertical .axis-arrow-btn { display: none; }
-@media (max-width: 900px) { .formula-axis-shell.is-auto .axis-arrow-btn { display: none; } }
+.ch-head-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.ch-head-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.ch-num {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--accent);
+  padding: 3px 10px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+.ch-head h2 {
+  margin: 0;
+  font-size: calc(20px * var(--font-scale));
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--text);
+}
+.ch-meta {
+  font-size: 12.5px;
+  color: var(--text-2);
+  width: 100%;
+  margin-top: -2px;
+}
+.ch-quiz-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft); color: var(--accent-text);
+  border-radius: 999px; padding: 4px 12px;
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.ch-quiz-btn:hover { background: var(--accent); color: #fff; }
+.chapter-cards { display: flex; flex-direction: column; gap: 14px; }
 
 /* Quiz Paper & Quiz Directory */
 .sub-switch { flex-wrap: wrap; }

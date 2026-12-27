@@ -82,7 +82,7 @@ def build():
     <div class="topbar-inner">
       <div class="topbar-row-top">
         <div class="brand">
-          <button type="button" class="topbar-toggle-btn mobile-sidebar-btn" id="mobileSidebarBtn" title="展开课程目录" aria-label="展开课程目录">☰</button>
+          <button type="button" class="topbar-toggle-btn sidebar-toggle-btn active" id="sidebarToggleBtn" title="展开/收起课程目录" aria-label="展开或收起课程目录" aria-expanded="true">☰</button>
           <div class="brand-badge">ICN</div>
           <div class="brand-title">工业控制网络期末复习</div>
         </div>
@@ -123,9 +123,8 @@ def build():
         <span class="tb-sep" aria-hidden="true"></span>
 
         <div class="tb-group">
-          <button type="button" class="btn" id="toggleDockBtn" title="展开/收起考前速查总舱（防混/口诀/公式轴/考情）">🧭 总舱</button>
+          <button type="button" class="btn" id="toggleDockBtn" title="展开/收起考前速查总舱（防混/口诀/公式/考情）">🧭 总舱</button>
           <button type="button" class="btn" id="toggleMmBtn" title="展开/收起 4 级思维导图">🗺️ 导图</button>
-          <button type="button" class="btn" id="toggleSidebarBtn" title="显示/隐藏左侧课程结构图">🌲 结构</button>
         </div>
 
         <span class="tb-sep" aria-hidden="true"></span>
@@ -189,7 +188,7 @@ def build():
       <!-- Collapsible Interactive Hero Guide Box -->
       <section class="hero-guide" id="heroGuide">
         <div class="hero-head">
-          <h1 class="hero-title">《工业控制网络》交互式复习指南 · v2.0</h1>
+          <h1 class="hero-title">《工业控制网络》交互式复习指南 · v2.1</h1>
           <button type="button" class="btn btn-sm" id="heroToggleBtn" aria-expanded="true">收起指南 ▴</button>
         </div>
         <p class="hero-sub">覆盖 CH1–CH6（36 张考点卡片 · 19 张高清矢量 SVG · 3D 轿车 CAN 总线 · 6 组交互实验 · 30 道可重刷题库 · 22 张 3D 闪卡 · 4 套百分模拟卷），单文件离线可用。</p>
@@ -204,7 +203,7 @@ def build():
           </div>
           <div class="hero-demo-card">
             <div class="hero-demo-title">③ 侧栏题目树 &amp; 拖拽调宽</div>
-            <div class="hero-demo-body">拖动左侧目录右边缘调宽（双击复位），点 <code>展开题目</code> 查看章内全部考点并实时跟随定位。</div>
+            <div class="hero-demo-body">点击左上角 <code>☰</code> 按钮展开/收起目录；拖动目录右边缘调宽（双击复位），点 <code>展开题目</code> 查看章内全部考点。</div>
           </div>
           <div class="hero-demo-card">
             <div class="hero-demo-title">④ 3D 实车 CAN &amp; 高清灯箱</div>
@@ -265,7 +264,7 @@ def build():
         <div class="dock-tabs">
           <button type="button" class="dock-tab active" data-dock="confusion">⚖️ 易混防混表</button>
           <button type="button" class="dock-tab" data-dock="mnemonics">🎵 考前口诀墙</button>
-          <button type="button" class="dock-tab" data-dock="formulas">📐 公式与关键数字轴</button>
+          <button type="button" class="dock-tab" data-dock="formulas">📐 核心公式与关键数字</button>
           <button type="button" class="dock-tab" data-dock="exam">📋 100分考情与勘误</button>
         </div>
         <div class="dock-subpanel active" data-dock-panel="confusion">
@@ -274,6 +273,7 @@ def build():
             <button type="button" class="btn btn-sm" id="posManageBtn">⚙️ 编辑条目</button>
             <button type="button" class="btn btn-sm btn-primary pos-manage-only" id="posAddBtn">＋ 新增条目</button>
             <button type="button" class="btn btn-sm pos-manage-only" id="posResetBtn">↺ 恢复默认</button>
+            <span class="dock-hl-hint">划选任意单元格文字可直接标荧光/波浪/文字色/挖空</span>
           </div>
           <div class="table-wrap">
             <table class="clean-table" id="confusionTable">
@@ -285,19 +285,14 @@ def build():
         <div class="dock-subpanel" data-dock-panel="mnemonics"><div class="mini-grid">{mnem_cards}</div></div>
         <div class="dock-subpanel" data-dock-panel="formulas">
           <div class="dock-sub-toolbar">
-            <div class="formula-axis-switch" role="group" aria-label="轴线方向">
-              <button type="button" class="chip active" data-axis-layout="auto">自动</button>
-              <button type="button" class="chip" data-axis-layout="horizontal">横轴</button>
-              <button type="button" class="chip" data-axis-layout="vertical">竖轴</button>
-            </div>
             <div class="formula-cat-bar" id="formulaCatBar"></div>
             <button type="button" class="btn btn-sm" id="formulaMaskBtn">🙈 遮罩自测</button>
-            <button type="button" class="btn btn-sm" id="formulaManageBtn">⚙️ 编辑节点</button>
-            <button type="button" class="btn btn-sm btn-primary formula-manage-only" id="formulaAddBtn">＋ 新增节点</button>
+            <button type="button" class="btn btn-sm" id="formulaManageBtn">⚙️ 编辑公式</button>
+            <button type="button" class="btn btn-sm btn-primary formula-manage-only" id="formulaAddBtn">＋ 新增公式</button>
             <button type="button" class="btn btn-sm formula-manage-only" id="formulaResetBtn">↺ 恢复默认</button>
+            <span class="dock-hl-hint">划选公式说明可标注重点</span>
           </div>
-          <div id="formulaAxisWrap"></div>
-          <div class="formula-focus-card" id="formulaFocusCard"></div>
+          <div class="formula-grid" id="formulaGrid"></div>
         </div>
         <div class="dock-subpanel" data-dock-panel="exam">
           <div class="table-wrap">
