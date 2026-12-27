@@ -325,7 +325,24 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
       background: repeating-linear-gradient(
         -18deg, transparent 0px, transparent 74px, var(--wall-shade) 74px, var(--wall-shade) 88px
       );
-      filter: blur(18px); opacity: 0.48; transform: skewX(-12deg);
+      filter: blur(18px); opacity: 0.48;
+      transform: translate3d(var(--px, 0px), var(--py, 0px), 0) skewX(-12deg);
+      will-change: transform;
+    }}
+    .cursor-sunbeam {{
+      position: fixed; left: 0; top: 0; width: 520px; height: 520px;
+      border-radius: 50%; pointer-events: none; z-index: 0;
+      will-change: transform;
+      transform: translate3d(-999px, -999px, 0);
+      background: radial-gradient(circle, rgba(255, 244, 214, 0.52) 0%, rgba(246, 224, 178, 0.16) 45%, transparent 72%);
+      transition: opacity 0.3s ease;
+    }}
+    [data-mode="dark"] .cursor-sunbeam {{
+      background: radial-gradient(circle, rgba(255, 206, 128, 0.16) 0%, rgba(255, 188, 96, 0.05) 45%, transparent 72%);
+    }}
+    .ambient-canvas {{
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 0;
     }}
 
     /* ===== Top Studio Header ===== */
@@ -452,7 +469,7 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
     .desk-canvas {{
       position: relative;
       width: 100%;
-      min-height: 660px;
+      min-height: 684px;
       border-radius: 24px;
       border: 1px solid var(--border-strong);
       overflow: hidden;
@@ -485,9 +502,11 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
     }}
     /* Subtle window sunlight leaf shadow over desk */
     .desk-sun-shafts {{
-      position: absolute; inset: 0; pointer-events: none; z-index: 1;
+      position: absolute; inset: -16px; pointer-events: none; z-index: 1;
       background:
         linear-gradient(126deg, rgba(255, 251, 236, 0.34) 0%, transparent 36%, rgba(86, 62, 34, 0.06) 52%, rgba(255, 248, 226, 0.16) 72%, transparent 100%);
+      transform: translate3d(var(--dx-sun, 0px), var(--dy-sun, 0px), 0);
+      will-change: transform;
     }}
     [data-mode="dark"] .desk-sun-shafts {{
       background: radial-gradient(circle at 22% 18%, rgba(255, 206, 128, 0.14), transparent 52%);
@@ -512,10 +531,11 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
       transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0) rotate(0deg) scale(1.04);
       filter: drop-shadow(0 24px 30px rgba(42, 28, 14, 0.28));
     }}
-    .desk-item.is-focus-lift {{
-      z-index: 95 !important;
-      transform: translate3d(var(--dx, 0px), calc(var(--dy, 0px) - 24px), 0) rotate(0deg) scale(1.07);
-      filter: drop-shadow(0 30px 40px rgba(36, 24, 12, 0.34));
+    .desk-item.is-book-lifted,
+    .shelf-draggable.is-book-lifted {{
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.16s ease !important;
     }}
 
     /* Tiny Hero Title Plate resting naturally on desk upper-left */
@@ -573,6 +593,140 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
     }}
     .cal-digit.is-urgent {{ color: var(--err); border-color: var(--err); background: var(--err-soft); }}
     .cal-sub {{ margin-top: 9px; font-size: 11.2px; color: var(--ink-3); font-weight: 600; }}
+    .cal-expand-btn {{
+      position: absolute; top: -11px; right: 12px; z-index: 3;
+      border: 1px solid var(--border-strong); background: var(--paper); color: var(--ink-2);
+      font-family: inherit; font-size: 10px; font-weight: 800; line-height: 1;
+      padding: 4px 8px; border-radius: 999px; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(54, 38, 22, 0.14);
+      transition: all 0.15s ease;
+    }}
+    .cal-expand-btn:hover {{ border-color: var(--accent-warm); color: var(--accent-warm); background: var(--paper); }}
+    .cal-extra-strip {{
+      margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--border-strong);
+      font-size: 10.2px; font-weight: 700; color: var(--ink-2); line-height: 1.4;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px;
+    }}
+    .cal-extra-chip {{ white-space: nowrap; }}
+    .cal-extra-chip b {{ font-family: var(--font-mono); color: var(--accent-warm); font-weight: 800; margin-left: 2px; }}
+    /* Mini Expandable Flip-Calendar for Exams #2..#4 */
+    .flip-cal-mini {{
+      position: relative; width: 178px;
+      background: var(--paper); border: 1px solid var(--border-strong);
+      border-top: 4px solid var(--mini-c, var(--accent));
+      border-radius: 13px; padding: 15px 12px 10px;
+      box-shadow:
+        0 4px 0 -2px var(--paper-edge),
+        0 5px 0 -1px var(--border-strong),
+        0 14px 22px -6px rgba(54, 38, 22, 0.22);
+      text-align: center;
+    }}
+    .flip-cal-mini .cal-rings {{ top: -8px; gap: 38px; }}
+    .flip-cal-mini .cal-ring {{ width: 9px; height: 18px; }}
+    .flip-cal-mini .cal-kicker {{ font-size: 10.5px; margin-bottom: 6px; color: var(--mini-c, var(--accent)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+    .flip-cal-mini .cal-digit {{ min-width: 26px; height: 34px; font-size: 18px; border-radius: 6px; }}
+    .flip-cal-mini .cal-label {{ font-size: 11px; }}
+    .flip-cal-mini .cal-sub {{ margin-top: 6px; font-size: 10px; }}
+
+    /* Desk Item: Draggable Offline Electronic Wooden Fish (Muyu) */
+    .desk-muyu {{
+      position: relative; width: 164px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }}
+    .muyu-stage {{
+      position: relative; width: 144px; height: 118px;
+      display: grid; place-items: center;
+    }}
+    .muyu-cushion {{
+      position: absolute; bottom: 4px; width: 128px; height: 52px; border-radius: 50%;
+      background:
+        radial-gradient(ellipse at 42% 35%, #d99474 0%, #b5654d 58%, #854330 100%);
+      box-shadow:
+        inset 0 2px 5px rgba(255, 232, 212, 0.35),
+        inset 0 -4px 8px rgba(48, 20, 12, 0.35),
+        0 12px 18px -4px rgba(52, 32, 18, 0.34);
+    }}
+    .muyu-cushion::after {{
+      content: ""; position: absolute; inset: 7px 10px; border-radius: 50%;
+      border: 1.4px dashed rgba(255, 232, 200, 0.48);
+      pointer-events: none;
+    }}
+    .muyu-ripple {{
+      position: absolute; left: 50%; top: 52%; width: 78px; height: 52px;
+      transform: translate(-50%, -50%) scale(0.75);
+      border-radius: 50%; border: 2px solid rgba(214, 158, 76, 0.78);
+      opacity: 0; pointer-events: none;
+    }}
+    .muyu-fish-svg {{
+      position: relative; z-index: 2; width: 112px; height: 86px;
+      margin-top: -10px;
+      transform-origin: 50% 78%;
+      filter: drop-shadow(0 8px 10px rgba(44, 24, 12, 0.32));
+      transition: transform 0.14s cubic-bezier(0.22, 0.9, 0.32, 1.3);
+    }}
+    .muyu-mallet {{
+      position: absolute; right: 2px; top: 4px; width: 62px; height: 52px; z-index: 4;
+      transform-origin: 86% 24%;
+      transform: rotate(10deg);
+      pointer-events: none;
+      filter: drop-shadow(0 4px 6px rgba(40, 24, 12, 0.28));
+    }}
+    .muyu-stage.is-knocking .muyu-fish-svg {{
+      animation: muyuSquish 0.24s cubic-bezier(0.22, 0.9, 0.34, 1.35);
+    }}
+    .muyu-stage.is-knocking .muyu-mallet {{
+      animation: muyuMalletHit 0.26s cubic-bezier(0.28, 0.92, 0.36, 1);
+    }}
+    .muyu-stage.is-knocking .muyu-ripple {{
+      animation: muyuRippleOut 0.56s ease-out;
+    }}
+    @keyframes muyuSquish {{
+      0% {{ transform: scale(1, 1); }}
+      35% {{ transform: scale(1.05, 0.86) translateY(4px); }}
+      70% {{ transform: scale(0.97, 1.04) translateY(-1px); }}
+      100% {{ transform: scale(1, 1); }}
+    }}
+    @keyframes muyuMalletHit {{
+      0% {{ transform: rotate(10deg); }}
+      30% {{ transform: rotate(-28deg) translate(-4px, 6px); }}
+      100% {{ transform: rotate(10deg); }}
+    }}
+    @keyframes muyuRippleOut {{
+      0% {{ opacity: 0.9; transform: translate(-50%, -50%) scale(0.75); }}
+      100% {{ opacity: 0; transform: translate(-50%, -50%) scale(1.95); }}
+    }}
+    .muyu-float {{
+      position: absolute; left: 50%; top: 8px; z-index: 12;
+      transform: translateX(-50%);
+      white-space: nowrap; font-family: var(--font-serif);
+      font-size: 13px; font-weight: 900; color: #b56522;
+      text-shadow: 0 1px 0 rgba(255, 250, 238, 0.95);
+      pointer-events: none;
+      animation: muyuFloatUp 0.85s ease-out forwards;
+    }}
+    [data-mode="dark"] .muyu-float {{ color: #f6cf7f; text-shadow: 0 2px 6px rgba(0,0,0,0.7); }}
+    @keyframes muyuFloatUp {{
+      0% {{ opacity: 0; transform: translate(-50%, 6px) scale(0.9); }}
+      18% {{ opacity: 1; transform: translate(-50%, -4px) scale(1.06); }}
+      100% {{ opacity: 0; transform: translate(-50%, -48px) scale(1); }}
+    }}
+    .muyu-bar {{
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 6px; border-radius: 999px;
+      background: color-mix(in srgb, var(--paper) 92%, transparent);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
+      font-size: 10.8px; font-weight: 800; color: var(--ink);
+    }}
+    .muyu-count {{ padding: 0 5px; font-family: var(--font-mono); white-space: nowrap; }}
+    .muyu-ctrl {{
+      border: 1px solid transparent; background: var(--paper-2); color: var(--ink-2);
+      font-family: inherit; font-size: 10px; font-weight: 800; line-height: 1;
+      padding: 4px 6px; border-radius: 999px; cursor: pointer;
+      transition: all 0.14s ease;
+    }}
+    .muyu-ctrl:hover {{ border-color: var(--accent-warm); color: var(--accent-warm); }}
+    .muyu-ctrl.active {{ background: var(--accent-warm); color: #fff; border-color: var(--accent-warm); }}
 
     /* Desk Item: Round Birch-Wood Mastery Coaster */
     .desk-coaster {{
@@ -1191,7 +1345,7 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
     }}
     [data-mode="dark"] .c-preview-badge {{ background: rgba(224, 175, 104, 0.16); color: #f6d594; border-color: #e0af68; }}
 
-    /* ===== Scheme 5 Bi-Fold Minimalist Open Book Spread Modal ===== */
+    /* ===== Scheme 5 Bi-Fold Minimalist Open Book Spread Modal (FLIP + Real 3D Cover Hinge) ===== */
     .modal-backdrop {{
       display: none; position: fixed; inset: 0; z-index: 120;
       background: rgba(38, 30, 22, 0.44); backdrop-filter: blur(5px);
@@ -1200,19 +1354,74 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
     .modal-backdrop.open {{ display: flex; }}
     .modal-backdrop.align-top {{ align-items: flex-start; padding-top: 10vh; }}
 
+    .modal-backdrop.book-modal-bg {{
+      display: flex;
+      visibility: hidden; opacity: 0; pointer-events: none;
+      transition: opacity 0.34s ease, visibility 0.34s ease;
+    }}
+    .modal-backdrop.book-modal-bg.open {{
+      visibility: visible; opacity: 1; pointer-events: auto;
+    }}
+    .modal-backdrop.book-modal-bg.is-closing {{
+      opacity: 0; pointer-events: none;
+    }}
+    .folio-stage {{
+      perspective: 1600px;
+      display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 100%; pointer-events: none;
+    }}
     .folio-book {{
-      position: relative;
+      position: relative; pointer-events: auto;
       width: min(830px, 96vw); max-height: 86vh;
       display: grid; grid-template-columns: 1fr 1fr;
       background: var(--paper); border: 1px solid var(--border-strong); border-radius: 14px;
       box-shadow: 0 32px 72px rgba(30, 20, 12, 0.30), 0 0 0 1px rgba(255,255,255,0.4) inset;
-      overflow: hidden;
-      animation: folioOpen 0.34s cubic-bezier(0.2, 0.92, 0.28, 1);
-      transform-origin: center bottom;
+      transform-style: preserve-3d;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.30s ease;
     }}
-    @keyframes folioOpen {{
-      from {{ opacity: 0; transform: perspective(1000px) translateY(20px) scale(0.92) rotateX(8deg); }}
-      to {{ opacity: 1; transform: perspective(1000px) translateY(0) scale(1) rotateX(0deg); }}
+    .folio-book.no-trans {{ transition: none !important; }}
+    .folio-book.no-trans .folio-cover-leaf {{ transition: none !important; }}
+    .folio-cover-leaf {{
+      position: absolute; top: 0; right: 0; width: 50%; height: 100%;
+      z-index: 6; pointer-events: none;
+      border-radius: 0 14px 14px 0;
+      transform-origin: left center;
+      transform: rotateY(0deg);
+      backface-visibility: hidden;
+      background:
+        radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1px),
+        linear-gradient(148deg, rgba(255,252,244,0.16) 0%, transparent 45%, rgba(0,0,0,0.22) 100%),
+        var(--book-accent, #4d6b8a);
+      background-size: 7px 7px, 100% 100%, 100% 100%;
+      box-shadow: inset 12px 0 22px rgba(0,0,0,0.22), 0 10px 26px rgba(0,0,0,0.26);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      padding: 28px; color: #fffaf0; opacity: 1;
+      transition: transform 0.50s cubic-bezier(0.22, 0.96, 0.32, 1), opacity 0.24s ease 0.18s;
+    }}
+    .folio-cover-kicker {{ font-family: var(--font-mono); font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: 0.85; }}
+    .folio-cover-label {{
+      background: #fbf5e8; color: #2a211a; padding: 18px 22px; border-radius: 3px;
+      text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+      transform: rotate(-1.2deg);
+    }}
+    .folio-cover-label h3 {{ margin: 0; font-family: var(--font-serif); font-size: 22px; font-weight: 900; }}
+    .folio-cover-label span {{ display: block; margin-top: 5px; font-family: var(--font-mono); font-size: 11px; color: #7a6856; font-weight: 700; }}
+    .folio-book.is-unfolded .folio-cover-leaf {{
+      transform: rotateY(-176deg);
+      opacity: 0;
+    }}
+    .folio-book.is-folding .folio-cover-leaf {{
+      transform: rotateY(0deg);
+      opacity: 1;
+      transition: transform 0.36s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.16s ease;
+    }}
+    .folio-book .folio-page {{
+      transition: opacity 0.26s ease;
+    }}
+    .folio-book.is-folding .folio-page {{
+      opacity: 0.22;
     }}
     .folio-book::before {{
       content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 32px;
@@ -1220,14 +1429,14 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
       background: linear-gradient(90deg, transparent, rgba(50, 36, 22, 0.08) 46%, rgba(50, 36, 22, 0.14) 50%, rgba(50, 36, 22, 0.06) 56%, transparent);
     }}
     .washi-tape {{
-      position: absolute; top: 10px; right: -22px; width: 96px; height: 22px; z-index: 4;
+      position: absolute; top: 8px; right: -12px; width: 78px; height: 20px; z-index: 5;
       background: var(--washi); transform: rotate(34deg); pointer-events: none;
       box-shadow: 0 1px 3px rgba(0,0,0,0.08);
       border-left: 1px dashed rgba(255,255,255,0.5); border-right: 1px dashed rgba(255,255,255,0.5);
     }}
-    .folio-page {{ padding: 28px 30px; overflow-y: auto; max-height: 86vh; display: flex; flex-direction: column; gap: 14px; }}
-    .folio-left {{ background: var(--paper); }}
-    .folio-right {{ background: linear-gradient(135deg, var(--paper) 0%, var(--paper-2) 100%); }}
+    .folio-page {{ padding: 28px 30px; overflow-y: auto; max-height: 86vh; display: flex; flex-direction: column; gap: 14px; border-radius: 14px; }}
+    .folio-left {{ background: var(--paper); border-top-right-radius: 0; border-bottom-right-radius: 0; }}
+    .folio-right {{ background: linear-gradient(135deg, var(--paper) 0%, var(--paper-2) 100%); border-top-left-radius: 0; border-bottom-left-radius: 0; }}
     .folio-kicker-row {{
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--ink-3);
@@ -1366,7 +1575,11 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
   </style>
 </head>
 <body>
-  <div class="sunlit-backdrop" aria-hidden="true"><div class="window-shadow"></div></div>
+  <div class="sunlit-backdrop" aria-hidden="true">
+    <div class="window-shadow" id="windowShadow"></div>
+    <div class="cursor-sunbeam" id="cursorSunbeam"></div>
+    <canvas class="ambient-canvas" id="ambientCanvas"></canvas>
+  </div>
 
   <header class="topbar">
     <div class="topbar-inner">
@@ -1416,7 +1629,7 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
          =============================================================== -->
     <section class="scene-view active" id="viewDesk" aria-label="书桌封面">
       <div class="desk-toolbar">
-        <span class="desk-hint">🖱️ 书本与桌面小物均可拖拽摆放 · 点击书本取出置顶并摊开预览</span>
+        <span class="desk-hint">🖱️ 书本、木鱼、便利贴与多场倒计时均可拖拽 · 点击木鱼攒功德 · 鼠标移动背景灵动响应</span>
         <div class="desk-tb-actions">
           <button type="button" class="btn btn-sm" id="resetDeskBtn">↺ 整理桌面</button>
           <button type="button" class="btn btn-sm btn-espresso" data-goto-scene="library">📚 走进藏书书房 →</button>
@@ -1506,11 +1719,14 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
   </main>
 
   <!-- Scheme 5 Bi-Fold Minimalist Open Book Spread Modal -->
-  <div class="modal-backdrop" id="bookModal" role="dialog" aria-modal="true" aria-label="课程笔记预览折页">
-    <div class="folio-book" id="folioBook">
-      <div class="washi-tape" aria-hidden="true"></div>
-      <div class="folio-page folio-left" id="folioLeft"></div>
-      <div class="folio-page folio-right" id="folioRight"></div>
+  <div class="modal-backdrop book-modal-bg" id="bookModal" role="dialog" aria-modal="true" aria-label="课程笔记预览折页">
+    <div class="folio-stage" id="folioStage">
+      <div class="folio-book" id="folioBook">
+        <div class="washi-tape" aria-hidden="true"></div>
+        <div class="folio-page folio-left" id="folioLeft"></div>
+        <div class="folio-page folio-right" id="folioRight"></div>
+        <div class="folio-cover-leaf" id="folioCoverLeaf" aria-hidden="true"></div>
+      </div>
     </div>
   </div>
 
@@ -1560,6 +1776,7 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
         <input type="text" class="form-input" id="examNoteInput" placeholder="考场/备注（选填）" />
         <button type="submit" class="btn btn-espresso">添加</button>
       </form>
+      <p style="margin:0 0 10px;font-size:12.2px;color:var(--ink-2);background:var(--paper-2);border:1px solid var(--border);border-radius:9px;padding:7px 10px;">💡 提示：添加多场考试后，考前书桌会自动<strong>展开多个可拖拽的迷你倒计时台历</strong>（也可在主台历右上角一键收合 / 展开）。</p>
       <div id="examManageList"></div>
     </div>
   </div>
@@ -1630,6 +1847,8 @@ const REPO_URL = {repo_url_json};
     "💡 记得偶尔站起来活动一下肩颈哦～"
   ];
   const SHELF_PROPS = ["prop:idle-sage", "prop:idle-rose", "prop:idle-stack", "prop:plant", "prop:hourglass", "prop:lamp"];
+  const MUYU_BLESSINGS = ["功德 +1", "稳过 +1", "绩点 +0.01", "考点全会 +1", "不挂科 +1", "期末高分 +1"];
+  const MINI_CAL_COLORS = ["#4d6b8a", "#5f7a61", "#b07d4f", "#7a6386"];
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
@@ -1660,7 +1879,11 @@ const REPO_URL = {repo_url_json};
     deskPositions: {{}},
     deskZ: {{}},
     shelfLayout: null,
-    stickyNote: DEFAULT_STICKY
+    stickyNote: DEFAULT_STICKY,
+    meritCount: 0,
+    muyuMuted: false,
+    muyuAuto: false,
+    calExpanded: true
   }};
 
   let topZ = 10;
@@ -1669,6 +1892,12 @@ const REPO_URL = {repo_url_json};
   let filterText = "";
   let hourglassFlipped = false;
   let cupQuoteIdx = 0;
+  let muyuAudioCtx = null;
+  let muyuAutoTimer = null;
+  let muyuBlessIdx = 0;
+  let activeBookSourceEl = null;
+  let bookCloseTimer = null;
+  let isClosingBook = false;
 
   function isPreviewMode() {{ return !!pState.previewMode; }}
   function getVisibleCourses(allCourses, previewFlag) {{
@@ -1703,6 +1932,10 @@ const REPO_URL = {repo_url_json};
     if (!pState.deskPositions || typeof pState.deskPositions !== "object") pState.deskPositions = {{}};
     if (!pState.deskZ || typeof pState.deskZ !== "object") pState.deskZ = {{}};
     if (typeof pState.stickyNote !== "string") pState.stickyNote = DEFAULT_STICKY;
+    pState.meritCount = Math.max(0, Number(pState.meritCount) || 0);
+    pState.muyuMuted = !!pState.muyuMuted;
+    pState.muyuAuto = !!pState.muyuAuto;
+    if (typeof pState.calExpanded !== "boolean") pState.calExpanded = true;
     Object.values(pState.deskZ).forEach(z => {{ if (Number(z) > topZ) topZ = Number(z); }});
   }}
 
@@ -1816,11 +2049,115 @@ const REPO_URL = {repo_url_json};
     if (sc === "library") renderShelf();
   }}
 
+  function getSortedExams() {{
+    const enriched = pState.exams.map(ex => Object.assign({{}}, ex, {{ d: daysUntil(ex.date) }}));
+    const upcoming = enriched.filter(x => x.d !== null && x.d >= 0).sort((a, b) => a.d - b.d);
+    const past = enriched.filter(x => x.d === null || x.d < 0).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return upcoming.concat(past);
+  }}
   function getExamSummary() {{
-    const upcoming = pState.exams
-      .map(ex => Object.assign({{}}, ex, {{ d: daysUntil(ex.date) }}))
-      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    return upcoming.find(x => x.d !== null && x.d >= 0) || upcoming[0] || null;
+    return getSortedExams()[0] || null;
+  }}
+
+  /* =====================================================================
+     OFFLINE ELECTRONIC WOODEN FISH (Web Audio API Synth + Merit Counter)
+     Inspired by open-source huhao121/cyber-muyu & TongY1n/ui-muyu
+     ===================================================================== */
+  function playMuyuSound() {{
+    if (pState.muyuMuted) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {{
+      if (!muyuAudioCtx) muyuAudioCtx = new AC();
+      if (muyuAudioCtx.state === "suspended") muyuAudioCtx.resume().catch(() => {{}});
+      const ctx = muyuAudioCtx;
+      const now = ctx.currentTime;
+
+      // Primary hollow wood resonant knock
+      const osc = ctx.createOscillator();
+      const bodyFilter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(295, now + 0.075);
+      bodyFilter.type = "bandpass";
+      bodyFilter.frequency.setValueAtTime(520, now);
+      bodyFilter.Q.setValueAtTime(3.2, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.55, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.175);
+      osc.connect(bodyFilter);
+      bodyFilter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.185);
+
+      // Woody overtone ping
+      const over = ctx.createOscillator();
+      const overGain = ctx.createGain();
+      over.type = "triangle";
+      over.frequency.setValueAtTime(890, now);
+      over.frequency.exponentialRampToValueAtTime(620, now + 0.05);
+      overGain.gain.setValueAtTime(0.001, now);
+      overGain.gain.linearRampToValueAtTime(0.18, now + 0.003);
+      overGain.gain.exponentialRampToValueAtTime(0.001, now + 0.092);
+      over.connect(overGain);
+      overGain.connect(ctx.destination);
+      over.start(now);
+      over.stop(now + 0.1);
+
+      // Brief mallet impact transient (16ms filtered noise burst)
+      const len = Math.max(1, Math.floor(ctx.sampleRate * 0.016));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const nFilter = ctx.createBiquadFilter();
+      nFilter.type = "bandpass";
+      nFilter.frequency.setValueAtTime(1750, now);
+      nFilter.Q.setValueAtTime(2.0, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.28, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+      noise.connect(nFilter);
+      nFilter.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+    }} catch (e) {{}}
+  }}
+
+  function knockMuyu() {{
+    const stage = $("#muyuStage");
+    pState.meritCount = (Number(pState.meritCount) || 0) + 1;
+    savePortalState();
+    const cntEl = $("#muyuCountText");
+    if (cntEl) cntEl.textContent = `佛脚 +${{pState.meritCount}}`;
+    playMuyuSound();
+    if (stage) {{
+      stage.classList.remove("is-knocking");
+      void stage.offsetWidth;
+      stage.classList.add("is-knocking");
+      const pop = document.createElement("span");
+      pop.className = "muyu-float";
+      pop.textContent = MUYU_BLESSINGS[muyuBlessIdx % MUYU_BLESSINGS.length];
+      muyuBlessIdx++;
+      const jitter = Math.round((Math.random() - 0.5) * 28);
+      pop.style.marginLeft = jitter + "px";
+      stage.appendChild(pop);
+      setTimeout(() => pop.remove(), 860);
+    }}
+  }}
+
+  function syncMuyuAutoTimer() {{
+    if (muyuAutoTimer) {{ clearInterval(muyuAutoTimer); muyuAutoTimer = null; }}
+    const ab = $("#muyuAutoBtn");
+    if (ab) ab.classList.toggle("active", !!pState.muyuAuto);
+    if (pState.muyuAuto) {{
+      muyuAutoTimer = setInterval(() => {{
+        if (!document.hidden && pState.scene === "desk") knockMuyu();
+      }}, 880);
+    }}
   }}
 
   function renderGlobalStats() {{
@@ -1871,16 +2208,20 @@ const REPO_URL = {repo_url_json};
     const canvas = $("#deskCanvas");
     const cw = Math.max(920, (canvas && canvas.clientWidth) || 1180);
     const pos = {{
-      "widget:cal": {{ x: 34, y: 102, rot: -4 }},
-      "widget:coaster": {{ x: 52, y: 278, rot: 0 }},
-      "widget:cup": {{ x: 248, y: 492, rot: -6 }},
-      "widget:sticky": {{ x: 516, y: 432, rot: -3 }},
-      "widget:idle-pad": {{ x: Math.min(cw - 208, 976), y: 388, rot: 7 }}
+      "widget:cal": {{ x: 34, y: 96, rot: -4 }},
+      "widget:cal:1": {{ x: 36, y: 522, rot: -2 }},
+      "widget:cal:2": {{ x: 240, y: 366, rot: 3 }},
+      "widget:cal:3": {{ x: 660, y: 366, rot: -3 }},
+      "widget:coaster": {{ x: 50, y: (pState.exams.length > 1 && !pState.calExpanded) ? 292 : 260, rot: 0 }},
+      "widget:cup": {{ x: 246, y: 518, rot: -6 }},
+      "widget:sticky": {{ x: 442, y: 466, rot: -3 }},
+      "widget:muyu": {{ x: 716, y: 488, rot: -2 }},
+      "widget:idle-pad": {{ x: Math.min(cw - 208, 976), y: 392, rot: 7 }}
     }};
     const bookSpots = [
-      {{ x: 318, y: 84, rot: -6 }},
-      {{ x: 586, y: 98, rot: 5 }},
-      {{ x: 856, y: 78, rot: -3 }},
+      {{ x: 316, y: 78, rot: -6 }},
+      {{ x: 582, y: 86, rot: 5 }},
+      {{ x: 852, y: 76, rot: -3 }},
       {{ x: 392, y: 368, rot: 4 }},
       {{ x: 742, y: 368, rot: -5 }}
     ];
@@ -1895,30 +2236,62 @@ const REPO_URL = {repo_url_json};
     const stats = renderGlobalStats();
     const visibleCourses = getVisibleCourses();
     const defaults = defaultDeskPositions(visibleCourses);
-    const nextEx = getExamSummary();
+    const sortedExams = getSortedExams();
+    const nextEx = sortedExams[0] || null;
+    const extraExams = sortedExams.slice(1);
     const circ = 326.7;
     const dashOff = (circ * (1 - stats.pct / 100)).toFixed(1);
 
+    const buildCalTiles = ex => {{
+      if (!ex) return `<span class="cal-label">距期末</span><span class="cal-digit">—</span><span class="cal-digit">—</span><span class="cal-label">天</span>`;
+      if (ex.d === 0) return `<span class="cal-digit is-urgent" style="width:auto;padding:0 12px;font-size:18px;">今天</span>`;
+      if (ex.d > 0) {{
+        const s = String(ex.d).padStart(2, "0");
+        const urg = ex.d <= 7 ? "is-urgent" : "";
+        return `<span class="cal-label">还剩</span>` + s.split("").map(ch => `<span class="cal-digit ${{urg}}">${{ch}}</span>`).join("") + `<span class="cal-label">天</span>`;
+      }}
+      return `<span class="cal-label">已考完</span><span class="cal-digit" style="font-size:16px;">✓</span>`;
+    }};
+
     let calKicker = "考试日程台历";
-    let calTiles = `<span class="cal-label">距期末</span><span class="cal-digit">—</span><span class="cal-digit">—</span><span class="cal-label">天</span>`;
     let calSub = "点击设定考试日期 ✎";
     if (nextEx) {{
-      if (nextEx.d === 0) {{
-        calKicker = nextEx.name;
-        calTiles = `<span class="cal-digit is-urgent" style="width:auto;padding:0 12px;font-size:19px;">今天</span>`;
-        calSub = `${{nextEx.date}}${{nextEx.note ? " · " + nextEx.note : ""}} · 稳住必过`;
-      }} else if (nextEx.d > 0) {{
-        const s = String(nextEx.d).padStart(2, "0");
-        const urg = nextEx.d <= 7 ? "is-urgent" : "";
-        calKicker = `冲刺 · ${{nextEx.name}}`;
-        calTiles = `<span class="cal-label">还剩</span>` + s.split("").map(ch => `<span class="cal-digit ${{urg}}">${{ch}}</span>`).join("") + `<span class="cal-label">天</span>`;
-        calSub = `${{nextEx.date}}${{nextEx.note ? " · " + nextEx.note : ""}} · 点击管理`;
-      }} else {{
-        calKicker = nextEx.name;
-        calTiles = `<span class="cal-label">已考完</span><span class="cal-digit" style="font-size:18px;">✓</span>`;
-        calSub = "点击添加下一门考试 ✎";
-      }}
+      calKicker = nextEx.d > 0 ? `冲刺 · ${{nextEx.name}}` : nextEx.name;
+      if (nextEx.d === 0) calSub = `${{nextEx.date}}${{nextEx.note ? " · " + nextEx.note : ""}} · 稳住必过`;
+      else if (nextEx.d > 0) calSub = `${{nextEx.date}}${{nextEx.note ? " · " + nextEx.note : ""}} · 点击管理`;
+      else calSub = "点击添加下一门考试 ✎";
     }}
+    if (extraExams.length > 3 && pState.calExpanded) {{
+      calSub += ` · +${{extraExams.length - 3}}场更多`;
+    }}
+    const calExpandBtnHtml = extraExams.length > 0
+      ? `<button type="button" class="cal-expand-btn no-drag" id="calExpandToggleBtn" title="${{pState.calExpanded ? "收合多余倒计时" : "展开多个可拖拽倒计时"}}">${{pState.calExpanded ? "⊟ 收合" : "⊞ +" + extraExams.length + "场"}}</button>`
+      : "";
+    const calCollapsedExtraHtml = (extraExams.length > 0 && !pState.calExpanded)
+      ? `<div class="cal-extra-strip">` + extraExams.slice(0, 2).map(ex => {{
+          const dTxt = ex.d === 0 ? "今天" : (ex.d > 0 ? `${{ex.d}}天` : "完");
+          const sName = String(ex.name || "").slice(0, 4);
+          return `<span class="cal-extra-chip">${{escHtml(sName)}}<b>${{dTxt}}</b></span>`;
+        }}).join("") + (extraExams.length > 2 ? `<span class="cal-extra-chip" style="color:var(--ink-3);">+${{extraExams.length - 2}}场</span>` : "") + `</div>`
+      : "";
+
+    const extraMiniCalsHtml = (pState.calExpanded && extraExams.length > 0)
+      ? extraExams.slice(0, 3).map((ex, idx) => {{
+          const wid = "widget:cal:" + (idx + 1);
+          const col = MINI_CAL_COLORS[idx % MINI_CAL_COLORS.length];
+          const sub = `${{ex.date}}${{ex.note ? " · " + ex.note : ""}}`;
+          return `
+            <div class="desk-item" data-desk-id="${{wid}}" data-mini-cal="1" role="button" tabindex="0" aria-label="${{escHtml(ex.name)}}倒计时">
+              <div class="flip-cal-mini" style="--mini-c:${{col}};">
+                <div class="cal-rings" aria-hidden="true"><span class="cal-ring"></span><span class="cal-ring"></span></div>
+                <div class="cal-kicker">${{escHtml(ex.name)}}</div>
+                <div class="cal-tiles">${{buildCalTiles(ex)}}</div>
+                <div class="cal-sub">${{escHtml(sub)}}</div>
+              </div>
+            </div>
+          `;
+        }}).join("")
+      : "";
 
     const contHtml = stats.lastCourse
       ? `<a class="btn btn-espresso desk-cont-btn no-drag" href="${{escHtml(courseHref(stats.lastCourse))}}" data-visit-slug="${{escHtml(stats.lastCourse.slug)}}">▶ 继续：${{escHtml(shortSpineTitle(stats.lastCourse.title).slice(0, 6))}}</a>`
@@ -1928,11 +2301,15 @@ const REPO_URL = {repo_url_json};
       <div class="desk-item" data-desk-id="widget:cal" id="deskCal" role="button" tabindex="0" aria-label="考试倒计时台历">
         <div class="flip-cal">
           <div class="cal-rings" aria-hidden="true"><span class="cal-ring"></span><span class="cal-ring"></span></div>
+          ${{calExpandBtnHtml}}
           <div class="cal-kicker">${{escHtml(calKicker)}}</div>
-          <div class="cal-tiles">${{calTiles}}</div>
+          <div class="cal-tiles">${{buildCalTiles(nextEx)}}</div>
           <div class="cal-sub">${{escHtml(calSub)}}</div>
+          ${{calCollapsedExtraHtml}}
         </div>
       </div>
+
+      ${{extraMiniCalsHtml}}
 
       <div class="desk-item" data-desk-id="widget:coaster" id="deskCoaster" aria-label="总掌握进度杯垫">
         <div class="desk-coaster">
@@ -1970,6 +2347,46 @@ const REPO_URL = {repo_url_json};
         <div class="desk-sticky">
           <div class="sticky-head"><span>📌 考前便签</span><span>自动保存</span></div>
           <textarea class="sticky-textarea no-drag" id="deskStickyInput" rows="4" aria-label="编辑考前便签">${{escHtml(pState.stickyNote)}}</textarea>
+        </div>
+      </div>
+
+      <div class="desk-item" data-desk-id="widget:muyu" id="deskMuyu" role="button" tabindex="0" aria-label="电子木鱼（点击攒功德 / 拖拽摆放）" title="点击敲击电子木鱼攒功德，按住拖拽摆放">
+        <div class="desk-muyu">
+          <div class="muyu-stage" id="muyuStage">
+            <div class="muyu-cushion" aria-hidden="true"></div>
+            <div class="muyu-ripple" aria-hidden="true"></div>
+            <svg class="muyu-fish-svg" viewBox="0 0 140 106" fill="none" aria-hidden="true">
+              <defs>
+                <radialGradient id="muyuWood" cx="40%" cy="32%" r="72%">
+                  <stop offset="0%" stop-color="#c9935b"/>
+                  <stop offset="52%" stop-color="#8b542b"/>
+                  <stop offset="100%" stop-color="#532d14"/>
+                </radialGradient>
+                <linearGradient id="muyuRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ebd1a2" stop-opacity="0.72"/>
+                  <stop offset="100%" stop-color="#5e3214" stop-opacity="0.2"/>
+                </linearGradient>
+              </defs>
+              <path d="M18 60C18 28 42 12 76 14C108 16 126 36 126 59C126 78 106 94 74 96C42 98 18 82 18 60Z" fill="url(#muyuWood)" stroke="#472610" stroke-width="2"/>
+              <path d="M36 28C54 18 82 18 102 28" stroke="url(#muyuRim)" stroke-width="4.5" stroke-linecap="round"/>
+              <ellipse cx="48" cy="36" rx="14" ry="6" fill="rgba(255,236,204,0.22)" transform="rotate(-14 48 36)"/>
+              <path d="M30 62C48 67 84 68 114 60" stroke="#2c1507" stroke-width="7.5" stroke-linecap="round"/>
+              <circle cx="96" cy="48" r="7.5" fill="#2c1507"/>
+              <path d="M88 53C92 50 98 50 102 53" stroke="#d5a368" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+              <path d="M22 60C22 72 34 84 54 88" stroke="#6c3e1d" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+            </svg>
+            <svg class="muyu-mallet" viewBox="0 0 80 64" fill="none" aria-hidden="true">
+              <line x1="16" y1="42" x2="72" y2="14" stroke="#7c4b26" stroke-width="6.5" stroke-linecap="round"/>
+              <line x1="16" y1="42" x2="72" y2="14" stroke="#b9834f" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+              <ellipse cx="15" cy="43" rx="12" ry="9" transform="rotate(-24 15 43)" fill="#d8a872" stroke="#5b3416" stroke-width="1.8"/>
+              <ellipse cx="12" cy="40" rx="5" ry="3" transform="rotate(-24 12 40)" fill="rgba(255,244,224,0.55)"/>
+            </svg>
+          </div>
+          <div class="muyu-bar no-drag">
+            <span class="muyu-count" id="muyuCountText">佛脚 +${{pState.meritCount}}</span>
+            <button type="button" class="muyu-ctrl" id="muyuMuteBtn" title="${{pState.muyuMuted ? "开启木鱼音效" : "静音"}}">${{pState.muyuMuted ? "🔇" : "🔊"}}</button>
+            <button type="button" class="muyu-ctrl ${{pState.muyuAuto ? "active" : ""}}" id="muyuAutoBtn" title="自动敲击攒功德">自动</button>
+          </div>
         </div>
       </div>
 
@@ -2024,6 +2441,44 @@ const REPO_URL = {repo_url_json};
         savePortalState();
       }});
     }}
+    // Bind calendar expand/collapse toggle
+    const calExpBtn = $("#calExpandToggleBtn");
+    if (calExpBtn) {{
+      calExpBtn.addEventListener("click", e => {{
+        e.stopPropagation();
+        pState.calExpanded = !pState.calExpanded;
+        savePortalState();
+        renderDesk();
+      }});
+    }}
+    // Bind wooden fish controls
+    const muyuMute = $("#muyuMuteBtn");
+    if (muyuMute) {{
+      muyuMute.addEventListener("click", e => {{
+        e.stopPropagation();
+        pState.muyuMuted = !pState.muyuMuted;
+        savePortalState();
+        muyuMute.textContent = pState.muyuMuted ? "🔇" : "🔊";
+        muyuMute.title = pState.muyuMuted ? "开启木鱼音效" : "静音";
+        showToast(pState.muyuMuted ? "🔇 木鱼已静音" : "🔊 木鱼音效已开启");
+      }});
+    }}
+    const muyuAuto = $("#muyuAutoBtn");
+    if (muyuAuto) {{
+      muyuAuto.addEventListener("click", e => {{
+        e.stopPropagation();
+        pState.muyuAuto = !pState.muyuAuto;
+        savePortalState();
+        syncMuyuAutoTimer();
+        showToast(pState.muyuAuto ? "🙏 已开启自动敲击攒功德" : "已暂停自动敲击");
+      }});
+      muyuAuto.classList.toggle("active", !!pState.muyuAuto);
+    }}
+    const muyuCnt = $("#muyuCountText");
+    if (muyuCnt) {{
+      muyuCnt.style.cursor = "pointer";
+      muyuCnt.addEventListener("click", e => {{ e.stopPropagation(); knockMuyu(); }});
+    }}
 
     // Position and wire pointer dragging on every desk item
     $$(".desk-item", $("#deskItemsMount")).forEach(el => {{
@@ -2036,8 +2491,9 @@ const REPO_URL = {repo_url_json};
       if (pState.deskZ[id]) el.style.zIndex = String(pState.deskZ[id]);
 
       const onTap = () => {{
-        if (id === "widget:cal") {{ renderExamManageList(); $("#examModal").classList.add("open"); }}
+        if (id === "widget:cal" || el.dataset.miniCal === "1") {{ renderExamManageList(); $("#examModal").classList.add("open"); }}
         else if (id === "widget:idle-pad") {{ $("#addGuideModal").classList.add("open"); }}
+        else if (id === "widget:muyu") {{ knockMuyu(); }}
         else if (id === "widget:cup") {{
           showToast(CHEER_QUOTES[cupQuoteIdx % CHEER_QUOTES.length]);
           cupQuoteIdx++;
@@ -2046,11 +2502,7 @@ const REPO_URL = {repo_url_json};
         }} else if (el.dataset.deskBook) {{
           const slug = el.dataset.deskBook;
           topZ++; pState.deskZ[id] = topZ; el.style.zIndex = String(topZ); savePortalState();
-          el.classList.add("is-focus-lift");
-          setTimeout(() => {{
-            openBookSpread(slug);
-            setTimeout(() => el.classList.remove("is-focus-lift"), 180);
-          }}, 120);
+          openBookSpread(slug, el);
         }}
       }};
       makeDeskDraggable(el, id, defaults[id], onTap);
@@ -2370,7 +2822,7 @@ const REPO_URL = {repo_url_json};
 
       const handleTap = () => {{
         if (el.dataset.shelfBook) {{
-          openBookSpread(el.dataset.shelfBook);
+          openBookSpread(el.dataset.shelfBook, el);
         }} else if (el.dataset.shelfProp === "lamp") {{
           applyMode(pState.mode === "dark" ? "light" : "dark");
           savePortalState();
@@ -2494,11 +2946,37 @@ const REPO_URL = {repo_url_json};
   }}
 
   /* =====================================================================
-     SCHEME 5: BI-FOLD OPEN BOOK SPREAD MODAL
+     SCHEME 5: BI-FOLD OPEN BOOK SPREAD MODAL (FLIP + 3D COVER HINGE)
      ===================================================================== */
-  function openBookSpread(slug) {{
+  function computeBookFlipTransform(sourceEl, dstEl) {{
+    if (!sourceEl || !sourceEl.isConnected || !dstEl) {{
+      return "translate3d(0px, 26px, 0px) scale(0.84, 0.84) rotateX(10deg)";
+    }}
+    const sr = sourceEl.getBoundingClientRect();
+    const dr = dstEl.getBoundingClientRect();
+    if (sr.width < 10 || sr.height < 10 || dr.width < 10 || dr.height < 10) {{
+      return "translate3d(0px, 26px, 0px) scale(0.84, 0.84) rotateX(10deg)";
+    }}
+    const tx = Math.round((sr.left + sr.width / 2) - (dr.left + dr.width / 2));
+    const ty = Math.round((sr.top + sr.height / 2) - (dr.top + dr.height / 2));
+    const sx = Math.max(0.18, Math.min(0.65, sr.width / dr.width));
+    const sy = Math.max(0.30, Math.min(0.78, sr.height / dr.height));
+    return `translate3d(${{tx}}px, ${{ty}}px, 0px) scale(${{sx.toFixed(3)}}, ${{sy.toFixed(3)}}) rotate(-4deg)`;
+  }}
+
+  function openBookSpread(slug, sourceEl) {{
     const idx = COURSES.findIndex(c => c.slug === slug);
     if (idx < 0) return;
+    if (bookCloseTimer) {{ clearTimeout(bookCloseTimer); bookCloseTimer = null; }}
+    isClosingBook = false;
+    if (activeBookSourceEl && activeBookSourceEl !== sourceEl) {{
+      activeBookSourceEl.classList.remove("is-book-lifted");
+    }}
+    const resolvedSrc = sourceEl || (pState.scene === "desk"
+      ? $(`[data-desk-book="${{slug}}"]`)
+      : $(`[data-shelf-book="${{slug}}"]`)) || null;
+    activeBookSourceEl = resolvedSrc;
+
     const c = COURSES[idx];
     pulledSlug = slug;
     $$(".book-3d").forEach(el => {{
@@ -2521,7 +2999,9 @@ const REPO_URL = {repo_url_json};
     const circ = 163.4;
     const dashOff = (circ * (1 - p.pct / 100)).toFixed(1);
 
-    $("#folioBook").style.setProperty("--book-accent", col);
+    const modal = $("#bookModal");
+    const folio = $("#folioBook");
+    folio.style.setProperty("--book-accent", col);
     $("#folioLeft").innerHTML = `
       <div class="folio-kicker-row">
         <span>No. ${{noStr}} · ${{escHtml(c.category || c.tag || "课程")}} · ${{escHtml(c.version || "v1.0")}}</span>
@@ -2567,13 +3047,179 @@ const REPO_URL = {repo_url_json};
         ${{brLink}}
       </div>
     `;
-    $("#bookModal").classList.add("open");
+
+    $("#folioCoverLeaf").innerHTML = `
+      <div class="folio-cover-kicker">NO. ${{noStr}} · ${{escHtml(c.category || c.tag || "课程")}}</div>
+      <div class="folio-cover-label">
+        <h3>${{escHtml(shortSpineTitle(c.title))}}</h3>
+        <span>${{(c.stats && c.stats.cards) || 0}} 卡 · ${{(c.stats && c.stats.quizzes) || 0}} 题</span>
+      </div>
+    `;
+
+    // FLIP start frame: book begins closed over source spot
+    folio.classList.add("no-trans");
+    folio.classList.remove("is-unfolded", "is-folding");
+    folio.style.transform = "none";
+    modal.classList.remove("is-closing");
+    modal.classList.add("open");
+    const startTx = computeBookFlipTransform(resolvedSrc, folio);
+    folio.style.transform = startTx;
+    if (resolvedSrc) resolvedSrc.classList.add("is-book-lifted");
+    void folio.offsetWidth;
+
+    requestAnimationFrame(() => {{
+      folio.classList.remove("no-trans");
+      folio.style.transform = "translate3d(0px, 0px, 0px) scale(1, 1) rotate(0deg)";
+      folio.classList.add("is-unfolded");
+    }});
   }}
 
   function closeBookSpread() {{
-    $("#bookModal").classList.remove("open");
-    pulledSlug = null;
-    $$(".book-3d.is-pulled").forEach(el => el.classList.remove("is-pulled"));
+    const modal = $("#bookModal");
+    const folio = $("#folioBook");
+    if (!modal || !modal.classList.contains("open") || isClosingBook) return;
+    isClosingBook = true;
+    const endTx = computeBookFlipTransform(activeBookSourceEl, folio);
+    folio.classList.remove("is-unfolded");
+    folio.classList.add("is-folding");
+    modal.classList.add("is-closing");
+    folio.style.transform = endTx;
+
+    bookCloseTimer = setTimeout(() => {{
+      modal.classList.remove("open", "is-closing");
+      folio.classList.remove("is-folding");
+      folio.style.transform = "";
+      if (activeBookSourceEl) {{
+        activeBookSourceEl.classList.remove("is-book-lifted");
+        activeBookSourceEl = null;
+      }}
+      pulledSlug = null;
+      $$(".book-3d.is-pulled").forEach(el => el.classList.remove("is-pulled"));
+      isClosingBook = false;
+      bookCloseTimer = null;
+    }}, 370);
+  }}
+
+  /* =====================================================================
+     MOUSE-REACTIVE SUNLIT BACKDROP (Dust Motes Canvas + Parallax Sunbeams)
+     ===================================================================== */
+  function initInteractiveBackdrop() {{
+    const canvas = $("#ambientCanvas");
+    const sunbeam = $("#cursorSunbeam");
+    const winShadow = $("#windowShadow");
+    const deskSun = $(".desk-sun-shafts");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let vw = window.innerWidth, vh = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const resize = () => {{
+      vw = window.innerWidth; vh = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.max(1, Math.floor(vw * dpr));
+      canvas.height = Math.max(1, Math.floor(vh * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }};
+    resize();
+    window.addEventListener("resize", resize);
+
+    const MOTE_COUNT = 34;
+    const motes = Array.from({{ length: MOTE_COUNT }}, (_, i) => ({{
+      x: Math.random() * vw,
+      y: Math.random() * vh,
+      r: 1.6 + Math.random() * 2.8,
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: -0.08 - Math.random() * 0.18,
+      sway: Math.random() * Math.PI * 2,
+      alpha: 0.24 + (i % 5) * 0.08
+    }}));
+
+    let targetX = vw * 0.55, targetY = vh * 0.35;
+    let curX = targetX, curY = targetY;
+    let pointerActive = false;
+    let rafId = 0;
+
+    if (!reduceMotion) {{
+      window.addEventListener("pointermove", e => {{
+        targetX = e.clientX;
+        targetY = e.clientY;
+        pointerActive = true;
+      }}, {{ passive: true }});
+    }}
+
+    const drawFrame = t => {{
+      const isDark = pState.mode === "dark";
+      ctx.clearRect(0, 0, vw, vh);
+
+      curX += (targetX - curX) * 0.08;
+      curY += (targetY - curY) * 0.08;
+      const nx = (curX / Math.max(1, vw) - 0.5) * 2;
+      const ny = (curY / Math.max(1, vh) - 0.5) * 2;
+
+      if (!reduceMotion) {{
+        if (winShadow) {{
+          winShadow.style.setProperty("--px", (-18 * nx).toFixed(1) + "px");
+          winShadow.style.setProperty("--py", (-12 * ny).toFixed(1) + "px");
+        }}
+        if (sunbeam && pointerActive) {{
+          sunbeam.style.transform = `translate3d(${{(curX - 260).toFixed(1)}}px, ${{(curY - 260).toFixed(1)}}px, 0)`;
+        }}
+        if (deskSun) {{
+          deskSun.style.setProperty("--dx-sun", (14 * nx).toFixed(1) + "px");
+          deskSun.style.setProperty("--dy-sun", (9 * ny).toFixed(1) + "px");
+        }}
+      }}
+
+      for (let i = 0; i < motes.length; i++) {{
+        const m = motes[i];
+        let glowBoost = 0;
+        if (!reduceMotion) {{
+          m.sway += 0.008;
+          m.x += m.vx + Math.sin(m.sway) * 0.14;
+          m.y += m.vy;
+          if (pointerActive) {{
+            const dx = m.x - curX;
+            const dy = m.y - curY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 1 && dist < 155) {{
+              const force = (1 - dist / 155) * 0.52;
+              m.x += (dx / dist) * force - (dy / dist) * force * 0.42;
+              m.y += (dy / dist) * force + (dx / dist) * force * 0.42;
+              glowBoost = (1 - dist / 155) * 0.35;
+            }}
+          }}
+          if (m.y < -12) {{ m.y = vh + 12; m.x = Math.random() * vw; }}
+          if (m.x < -12) m.x = vw + 12;
+          if (m.x > vw + 12) m.x = -12;
+        }}
+        const pulse = reduceMotion ? 0 : Math.sin((t || 0) * 0.0012 + m.sway) * 0.08;
+        const a = Math.max(0.08, Math.min(0.78, m.alpha + pulse + glowBoost));
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r + glowBoost * 2.1, 0, Math.PI * 2);
+        ctx.fillStyle = isDark
+          ? `rgba(255, 214, 134, ${{a.toFixed(3)}})`
+          : `rgba(218, 178, 108, ${{(a * 0.72).toFixed(3)}})`;
+        ctx.fill();
+      }}
+    }};
+
+    const tick = t => {{
+      rafId = 0;
+      if (document.hidden) return;
+      drawFrame(t);
+      if (!reduceMotion) rafId = requestAnimationFrame(tick);
+    }};
+
+    if (reduceMotion) {{
+      drawFrame(0);
+    }} else {{
+      rafId = requestAnimationFrame(tick);
+      document.addEventListener("visibilitychange", () => {{
+        if (!document.hidden && !rafId) rafId = requestAnimationFrame(tick);
+      }});
+    }}
   }}
 
   // ===== Ctrl+K Cross-Course Search =====
@@ -2656,7 +3302,7 @@ const REPO_URL = {repo_url_json};
         if (data.courses && typeof data.courses === "object") {{
           Object.keys(data.courses).forEach(k => {{ try {{ localStorage.setItem(k, JSON.stringify(data.courses[k])); restored++; }} catch (e) {{}} }});
         }}
-        renderDesk(); renderShelf(); renderBackupSummary();
+        renderDesk(); renderShelf(); renderBackupSummary(); syncMuyuAutoTimer();
         showToast(`✅ 已恢复 ${{restored}} 本笔记及自定义书桌/书架布局！`);
       }} catch (e) {{ showToast("解析备份文件失败，请确认文件完整。"); }}
     }};
@@ -2816,6 +3462,8 @@ const REPO_URL = {repo_url_json};
   renderDesk();
   applyScene(pState.scene);
   bindEvents();
+  syncMuyuAutoTimer();
+  initInteractiveBackdrop();
 }})();
   </script>
 </body>
