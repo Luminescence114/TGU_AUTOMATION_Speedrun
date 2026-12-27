@@ -7,6 +7,7 @@
 - **总导航首页**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/>
 - **工业控制网络（`icn`）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/icn/>
 - **习近平新时代中国特色社会主义思想概论（`xigai`）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/xigai/>
+- **智能控制技术（`ict` · 🧪 测试预览中）**：<https://luminescence114.github.io/TGU_AUTOMATION_Speedrun/ict/>（首页默认隐藏，管理员开启预览或访问 `?preview=1` 可见）
 
 > 提示：以上链接均为公开页面，**无需登录 GitHub 即可直接打开**，长期有效。如果在国内部分网络下访问较慢，也可以切到对应分支下载单文件 `index.html`（或 `dist/` 下的中文文件名版本），双击即可离线打开。
 
@@ -18,6 +19,7 @@
 - **全站笔记打包备份**：一键合并导出/恢复门户与所有课程的本地进度、高亮、批注与错题本（`.json`）。
 - **自定义考试倒计时**：本地增删各科考试日期与考场备注，临近 `<= 7` 天自动高亮提醒。
 - **更易扩展的知识库结构**：支持分类筛选（`category`）、关键词直搜、置顶常用（`📌`）、卡片/列表视图切换与 `⬇️ 离线版` 一键下载；支持登记无 `branch` 的外部专题链接（`url`）。
+- **公开 / 管理员测试预览双模式（`visibility`）**：在 `courses.json` 为任意课程设置 `"visibility": "preview"`，首页卡片、统计、搜索与备份会默认对普通访客隐藏；管理员点击页脚 **`🔒 管理员预览`**（或按 `Ctrl+Shift+D` / 访问 `?preview=1`）即可进入测试预览模式调试。注意：GitHub Pages 为纯静态公开托管，此模式用于**首页入口与调试视图隔离**，并非服务端账号鉴权。
 
 ## 仓库分支结构
 
@@ -26,6 +28,7 @@
 | `main` | 总体说明、`skills/` 目录、课程配置与 Pages 聚合发布脚本 | — | 默认分支 |
 | `icn` | 《工业控制网络》期末复习指南（CH1–CH6） | `icn-v2.1.0` | v2.1.0 默认全章与习概同款章节大标题、防混表划词标注、公式卡片网格、左上目录开关与无卡顿切换 |
 | `xigai` | 《习概》全书总复习网页（导论–第十七章） | `xigai-v1.0.0` ~ `xigai-v2.10.2` | v2.10.2 挖空改为仅点击显现（移除悬浮偷看）、章级剪枝优化速背→原文切换 |
+| `ict` | 《智能控制技术》期末复习指南（CH1–CH5） | `ict-v2.0.0` | 🧪 测试预览（`visibility: "preview"`）：完整对齐 Skill v2.3，含 13 例计算推演与随机变式 |
 
 ### `main` 分支目录结构
 

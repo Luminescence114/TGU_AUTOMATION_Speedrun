@@ -53,8 +53,8 @@ def strip_tags(raw: str) -> str:
 
 
 def extract_js_json_array(text: str, var_name: str):
-    """Extract a JSON array assigned to `const <var_name> = [...];` using bracket matching."""
-    m = re.search(rf"\b(?:const|let|var)\s+{re.escape(var_name)}\s*=\s*\[", text)
+    """Extract a JSON array assigned to `const <var_name> = [...];` or `window.<var_name> = [...];`."""
+    m = re.search(rf"(?:\b(?:const|let|var)\s+|window\.){re.escape(var_name)}\s*=\s*\[", text)
     if not m:
         return None
     start = m.end() - 1
@@ -87,25 +87,30 @@ def extract_js_json_array(text: str, var_name: str):
 
 def extract_course_index(html_text: str, slug: str) -> tuple[str, list[dict]]:
     """Extract (detected_storage_key, lightweight_index_items) from any course index.html."""
-    key_m = re.search(r"""STORAGE_KEY\s*=\s*['"]([^'"]+)['"]""", html_text)
+    key_m = re.search(r"""(?:STORAGE_KEY|STORE_KEY)\s*=\s*['"]([^'"]+)['"]""", html_text)
     detected_key = key_m.group(1) if key_m else ""
 
     items: list[dict] = []
 
-    # 1. Data-driven course (e.g., ICN: const CHAPTERS = [...]; const CARDS_DATA = [...];)
+    # 1. Data-driven course (e.g., ICN: CHAPTERS/CARDS_DATA; ICT: window.ICT_CHAPTERS/ICT_CARDS)
     chapters_data = extract_js_json_array(html_text, "CHAPTERS")
     cards_data = extract_js_json_array(html_text, "CARDS_DATA")
+    ch_anchor_prefix = "chapter-"
+    if not (isinstance(chapters_data, list) and isinstance(cards_data, list) and cards_data):
+        chapters_data = extract_js_json_array(html_text, "ICT_CHAPTERS")
+        cards_data = extract_js_json_array(html_text, "ICT_CARDS")
+        ch_anchor_prefix = "sec-"
     if isinstance(chapters_data, list) and isinstance(cards_data, list) and cards_data:
         ch_map = {}
         for ch in chapters_data:
             if isinstance(ch, dict) and ch.get("id"):
-                code = str(ch.get("code") or ch["id"]).strip()
-                name = str(ch.get("name") or "").strip()
+                code = str(ch.get("code") or ch.get("short") or ch["id"]).strip()
+                name = str(ch.get("name") or ch.get("title") or "").strip()
                 ch_map[ch["id"]] = code
                 items.append({
                     "slug": slug,
-                    "anchor": f"chapter-{ch['id']}",
-                    "title": f"{code} {name}".strip(),
+                    "anchor": f"{ch_anchor_prefix}{ch['id']}",
+                    "title": f"{code} {name}".strip() if code not in name else name,
                     "ch": code,
                     "kind": "chapter",
                 })
@@ -700,6 +705,27 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
     }}
     .toast.show {{ opacity: 1; transform: translateX(-50%) translateY(0); }}
 
+    .preview-banner {{
+      display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 16px; margin-bottom: 16px; border-radius: 13px;
+      background: var(--warn-soft); border: 1.5px dashed var(--warn); color: var(--text);
+      font-size: 13px; font-weight: 700;
+    }}
+    .preview-banner.open {{ display: flex; }}
+    .c-card.is-preview {{ border-style: dashed; border-color: var(--warn); border-top-style: solid; border-top-width: 4px; }}
+    .c-preview-badge {{
+      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: var(--warn-soft); color: var(--warn); border: 1px dashed var(--warn);
+    }}
+    .admin-mode-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }}
+    .admin-mode-card {{
+      border: 1.5px solid var(--border); background: var(--surface-2); border-radius: 12px;
+      padding: 12px; cursor: pointer; text-align: left; font-family: inherit; color: var(--text);
+    }}
+    .admin-mode-card.active {{ border-color: var(--accent); background: var(--accent-soft); }}
+    .admin-mode-card strong {{ display: block; font-size: 14px; margin-bottom: 4px; }}
+    .admin-mode-card span {{ font-size: 12px; color: var(--text-2); line-height: 1.45; }}
+
     @media (max-width: 980px) {{
       .bento-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
       .bento-hero {{ grid-column: span 2; grid-row: span 1; }}
@@ -767,6 +793,15 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
   </div>
 
   <main class="wrap">
+    <!-- Admin Testing Preview Mode Banner -->
+    <div class="preview-banner" id="previewBanner">
+      <span>🧪 当前为管理员测试预览模式（包含尚未公开的测试课程，普通访客仅可见已公开课程）</span>
+      <div style="display:inline-flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" id="copyPreviewUrlBtn">🔗 复制测试链接</button>
+        <button type="button" class="btn btn-sm btn-primary" id="exitPreviewBtn">退出预览（切回公开视角）</button>
+      </div>
+    </div>
+
     <!-- Hero Bento Cockpit -->
     <section class="bento-grid" aria-label="学习驾驶舱概览">
       <div class="bento-card bento-hero">
@@ -841,7 +876,10 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
     </section>
 
     <footer>
-      <div>📦 仓库地址：<a href="{REPO_URL}" target="_blank" rel="noopener">{REPO_URL}</a>（<code>main</code> 分支维护门户首页、Skill 目录与聚合发布配置）</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <span>📦 仓库地址：<a href="{REPO_URL}" target="_blank" rel="noopener">{REPO_URL}</a>（<code>main</code> 分支维护门户首页、Skill 目录与聚合发布配置）</span>
+        <button type="button" class="btn btn-sm btn-ghost" id="openAdminModalBtn" title="切换公开视角 / 管理员测试预览（Ctrl+Shift+D）">🔒 管理员预览</button>
+      </div>
       <div>💡 微信 / QQ 内打开时建议点击右上角「在浏览器中打开」，避免内置 WebView 清理缓存导致本地刷题进度与笔记丢失。</div>
       <details class="add-guide">
         <summary>➕ 如何继续加入新的课程或知识点总结？</summary>
@@ -901,6 +939,29 @@ def render_portal(courses: list[dict], search_index: list[dict]) -> str:
     </div>
   </div>
 
+  <!-- Admin Preview Mode Switcher Modal -->
+  <div class="modal-backdrop" id="adminModal" role="dialog" aria-modal="true" aria-label="站点显示模式">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🔒 站点显示模式（公开 / 测试预览）</h3>
+        <button type="button" class="btn btn-sm" id="closeAdminModalBtn">✕</button>
+      </div>
+      <p style="margin:0 0 8px;font-size:12.8px;color:var(--text-2);line-height:1.55;">
+        GitHub Pages 为纯静态托管：标记为 <code>preview</code> 的课程默认对普通访客<strong>隐藏</strong>（首页卡片、统计、搜索与备份均不显示）；切换至「测试预览」或使用 <code>?preview=1</code> 链接即可进入调试。
+      </p>
+      <div class="admin-mode-grid">
+        <button type="button" class="admin-mode-card" id="modePublicBtn">
+          <strong>🌐 公开模式</strong>
+          <span>普通访客视角：仅展示 <code>visibility: "public"</code> 的正式课程。</span>
+        </button>
+        <button type="button" class="admin-mode-card" id="modePreviewBtn">
+          <strong>🧪 测试预览模式</strong>
+          <span>管理员调试视角：额外展示全部 <code>preview</code> 测试中课程。</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="portalToast" role="status" aria-live="polite"></div>
 
   <script>
@@ -937,15 +998,34 @@ const REPO_URL = {repo_url_json};
     lastDarkTheme: "tokyo-night",
     ambientOff: false,
     viewMode: "grid",
+    previewMode: false,
     pinned: [],
     lastVisited: null,
     exams: []
   }};
 
+  function isPreviewMode() {{
+    return !!pState.previewMode;
+  }}
+  function getVisibleCourses(allCourses, previewFlag) {{
+    const list = allCourses || COURSES;
+    const prev = previewFlag !== undefined ? !!previewFlag : isPreviewMode();
+    return prev ? list.slice() : list.filter(c => (c.visibility || "public") === "public");
+  }}
+  function getVisibleIndex() {{
+    const allowed = new Set(getVisibleCourses().map(c => c.slug));
+    return SEARCH_INDEX.filter(it => allowed.has(it.slug));
+  }}
+
   function loadPortalState() {{
     try {{
       const raw = localStorage.getItem(PORTAL_KEY);
       if (raw) pState = Object.assign(pState, JSON.parse(raw));
+    }} catch (e) {{}}
+    try {{
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("preview") === "1") {{ pState.previewMode = true; savePortalState(); }}
+      else if (sp.get("preview") === "0") {{ pState.previewMode = false; savePortalState(); }}
     }} catch (e) {{}}
     if (!Array.isArray(pState.pinned)) pState.pinned = [];
     if (!Array.isArray(pState.exams)) pState.exams = [];
@@ -1053,14 +1133,22 @@ const REPO_URL = {repo_url_json};
   }}
 
   function renderHeroBento() {{
+    const visibleCourses = getVisibleCourses();
+    const visibleIndex = getVisibleIndex();
+    const pb = $("#previewBanner");
+    if (pb) pb.classList.toggle("open", isPreviewMode());
+    const mbPub = $("#modePublicBtn"), mbPre = $("#modePreviewBtn");
+    if (mbPub) mbPub.classList.toggle("active", !isPreviewMode());
+    if (mbPre) mbPre.classList.toggle("active", isPreviewMode());
+
     const badge = $("#heroBadge");
-    if (badge) badge.textContent = `一分支一课程 · 零依赖离线 · ${{COURSES.length}} 项 / ${{SEARCH_INDEX.length}} 条可检索考点`;
+    if (badge) badge.textContent = `一分支一课程 · 零依赖离线 · ${{visibleCourses.length}} 项 / ${{visibleIndex.length}} 条可检索考点`;
     const cp = $("#cmdPlaceholder");
-    if (cp) cp.textContent = `搜索课程或全站 ${{SEARCH_INDEX.length}} 条知识点...`;
+    if (cp) cp.textContent = `搜索课程或全站 ${{visibleIndex.length}} 条知识点...`;
 
     let totalDone = 0, totalCards = 0, totalWrong = 0, totalStar = 0, totalQuizzes = 0, totalFlash = 0;
     let latestDate = "";
-    COURSES.forEach(c => {{
+    visibleCourses.forEach(c => {{
       const prog = readCourseProgress(c);
       totalDone += prog.done;
       totalCards += prog.total;
@@ -1076,13 +1164,13 @@ const REPO_URL = {repo_url_json};
     $("#totalRingPct").textContent = pct + "%";
     $("#totalMasteredText").textContent = `${{totalDone}} / ${{totalCards}}`;
     $("#totalSubStats").textContent = `📕 错题 ${{totalWrong}} · ⭐ 收藏 ${{totalStar}}`;
-    $("#kpiCourses").textContent = String(COURSES.length);
+    $("#kpiCourses").textContent = String(visibleCourses.length);
     $("#kpiCards").textContent = String(totalCards);
     $("#kpiQuizzes").textContent = String(totalQuizzes);
     $("#kpiFlash").textContent = String(totalFlash);
     $("#latestDateText").textContent = latestDate ? `更新 ${{latestDate}}` : "";
 
-    const lastCourse = COURSES.find(c => c.slug === pState.lastVisited) || COURSES[0];
+    const lastCourse = visibleCourses.find(c => c.slug === pState.lastVisited) || visibleCourses[0];
     const cont = $("#continueBtn");
     if (cont && lastCourse) {{
       cont.href = courseHref(lastCourse);
@@ -1127,14 +1215,16 @@ const REPO_URL = {repo_url_json};
     const dlBtn = !c.url ? `<a class="btn btn-sm" href="./${{escHtml(c.slug)}}/index.html" download="${{escHtml(c.downloadName || (c.slug + ".html"))}}">⬇️ 离线版</a>` : "";
     const brBtn = c.branch ? `<a class="btn btn-sm btn-ghost" href="${{REPO_URL}}/tree/${{encodeURIComponent(c.branch)}}" target="_blank" rel="noopener">分支 ↗</a>` : "";
 
+    const isPrev = c.visibility === "preview";
     return `
-      <article class="c-card" style="--card-accent:${{escHtml(c.accent || "#2563eb")}};">
+      <article class="c-card ${{isPrev ? "is-preview" : ""}}" style="--card-accent:${{escHtml(c.accent || "#2563eb")}};">
         <div class="c-main" style="display:flex;flex-direction:column;gap:8px;min-width:0;">
           <div class="c-top">
             <div class="c-top-left">
               <span class="c-emblem">${{escHtml(icon)}}</span>
               <span class="c-tag">${{escHtml(cat)}}</span>
               ${{sem ? `<span class="c-sem">${{escHtml(sem)}}</span>` : ""}}
+              ${{isPrev ? `<span class="c-preview-badge">🧪 测试中 · 仅管理员可见</span>` : ""}}
             </div>
             <button type="button" class="pin-btn ${{isPinned ? "active" : ""}}" data-pin="${{escHtml(c.slug)}}" title="${{isPinned ? "取消置顶" : "置顶常用"}}">${{isPinned ? "📌" : "☆"}}</button>
           </div>
@@ -1174,11 +1264,14 @@ const REPO_URL = {repo_url_json};
   }}
 
   function renderLibrary() {{
-    const cats = ["all", "__pinned__"].concat(Array.from(new Set(COURSES.map(c => c.category || c.tag || "课程"))));
+    const visibleCourses = getVisibleCourses();
+    const previewCnt = visibleCourses.filter(c => c.visibility === "preview").length;
+    const cats = ["all", "__pinned__"].concat(Array.from(new Set(visibleCourses.map(c => c.category || c.tag || "课程"))));
+    if (isPreviewMode() && previewCnt > 0) cats.push("__preview__");
     const cp = $("#catPills");
     if (cp) {{
       cp.innerHTML = cats.map(cat => {{
-        const lbl = cat === "all" ? `全部 (${{COURSES.length}})` : (cat === "__pinned__" ? `📌 已置顶 (${{pState.pinned.length}})` : cat);
+        const lbl = cat === "all" ? `全部 (${{visibleCourses.length}})` : (cat === "__pinned__" ? `📌 已置顶 (${{pState.pinned.filter(s => visibleCourses.some(c => c.slug === s)).length}})` : (cat === "__preview__" ? `🧪 测试预览 (${{previewCnt}})` : cat));
         return `<button type="button" class="chip ${{activeCategory === cat ? "active" : ""}}" data-cat="${{escHtml(cat)}}">${{escHtml(lbl)}}</button>`;
       }}).join("");
     }}
@@ -1186,10 +1279,11 @@ const REPO_URL = {repo_url_json};
     $$(".view-switch button").forEach(b => b.classList.toggle("active", b.dataset.view === pState.viewMode));
     const isList = pState.viewMode === "list";
 
-    const filtered = COURSES.filter(c => {{
+    const filtered = visibleCourses.filter(c => {{
       const cat = c.category || c.tag || "课程";
       if (activeCategory === "__pinned__" && !pState.pinned.includes(c.slug)) return false;
-      if (activeCategory !== "all" && activeCategory !== "__pinned__" && cat !== activeCategory) return false;
+      if (activeCategory === "__preview__" && c.visibility !== "preview") return false;
+      if (activeCategory !== "all" && activeCategory !== "__pinned__" && activeCategory !== "__preview__" && cat !== activeCategory) return false;
       if (filterText.trim()) {{
         const hay = [c.title, c.subtitle, c.slug, cat, (c.keywords || []).join(" ")].join(" ");
         return scorePortalMatch(filterText, c.title, hay) > 0;
@@ -1231,11 +1325,12 @@ const REPO_URL = {repo_url_json};
   }}
 
   function renderCmdResults(q) {{
+    const visibleCourses = getVisibleCourses();
     const courseMap = {{}};
-    COURSES.forEach(c => {{ courseMap[c.slug] = c; }});
+    visibleCourses.forEach(c => {{ courseMap[c.slug] = c; }});
     const list = [];
 
-    COURSES.forEach(c => {{
+    visibleCourses.forEach(c => {{
       const sc = scorePortalMatch(q, c.title, c.subtitle + " " + (c.keywords || []).join(" "));
       if (sc > 0) {{
         list.push({{
@@ -1243,7 +1338,7 @@ const REPO_URL = {repo_url_json};
           slug: c.slug,
           href: courseHref(c),
           title: c.title,
-          meta: `${{c.category || c.tag || "课程"}} · ${{c.version || ""}}`,
+          meta: `${{c.category || c.tag || "课程"}} · ${{c.version || ""}}${{c.visibility === "preview" ? " · 测试中" : ""}}`,
           course: c,
           badge: "课程入口"
         }});
@@ -1251,7 +1346,7 @@ const REPO_URL = {repo_url_json};
     }});
 
     if (q.trim()) {{
-      SEARCH_INDEX.forEach(it => {{
+      getVisibleIndex().forEach(it => {{
         const c = courseMap[it.slug];
         if (!c) return;
         const sc = scorePortalMatch(q, it.title, it.ch + " " + c.title);
@@ -1292,7 +1387,7 @@ const REPO_URL = {repo_url_json};
 
   // All-in-One Backup & Restore
   function renderBackupSummary() {{
-    const rows = COURSES.map(c => {{
+    const rows = getVisibleCourses().map(c => {{
       const p = readCourseProgress(c);
       const kb = (p.bytes / 1024).toFixed(1);
       return `<div class="backup-row">
@@ -1436,8 +1531,30 @@ const REPO_URL = {repo_url_json};
         if (target) {{ pState.lastVisited = target.slug; savePortalState(); window.location.href = target.href; }}
       }}
     }});
+    // Admin Preview Mode Switcher
+    const setPreviewMode = flag => {{
+      pState.previewMode = !!flag;
+      savePortalState();
+      if (!pState.previewMode && activeCategory === "__preview__") activeCategory = "all";
+      renderHeroBento(); renderLibrary();
+      showToast(pState.previewMode ? "🧪 已进入管理员测试预览模式" : "🌐 已切回公开模式（普通访客视角）");
+    }};
+    $("#openAdminModalBtn").addEventListener("click", () => $("#adminModal").classList.add("open"));
+    $("#closeAdminModalBtn").addEventListener("click", () => $("#adminModal").classList.remove("open"));
+    $("#adminModal").addEventListener("click", e => {{ if (e.target.id === "adminModal") $("#adminModal").classList.remove("open"); }});
+    $("#modePublicBtn").addEventListener("click", () => {{ setPreviewMode(false); $("#adminModal").classList.remove("open"); }});
+    $("#modePreviewBtn").addEventListener("click", () => {{ setPreviewMode(true); $("#adminModal").classList.remove("open"); }});
+    $("#exitPreviewBtn").addEventListener("click", () => setPreviewMode(false));
+    $("#copyPreviewUrlBtn").addEventListener("click", () => {{
+      const u = window.location.origin + window.location.pathname + "?preview=1";
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(() => showToast("已复制测试预览链接！")).catch(() => showToast(u));
+      else showToast(u);
+    }});
+
     document.addEventListener("keydown", e => {{
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {{
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "d") {{
+        e.preventDefault(); $("#adminModal").classList.toggle("open");
+      }} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {{
         e.preventDefault(); openCmdModal();
       }} else if (e.key === "/" && !["INPUT", "TEXTAREA"].includes((e.target && e.target.tagName) || "")) {{
         e.preventDefault(); openCmdModal();
@@ -1445,6 +1562,7 @@ const REPO_URL = {repo_url_json};
         closeCmdModal();
         $("#backupModal").classList.remove("open");
         $("#examModal").classList.remove("open");
+        $("#adminModal").classList.remove("open");
         $("#themePop").classList.remove("open");
       }}
     }});
