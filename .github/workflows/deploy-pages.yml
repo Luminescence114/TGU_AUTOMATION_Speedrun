@@ -35,7 +35,10 @@ jobs:
 
           courses = json.loads(pathlib.Path("courses.json").read_text(encoding="utf-8"))
           for course in courses:
-              branch = course["branch"]
+              branch = course.get("branch", "").strip()
+              if not branch:
+                  print(f"Skipping external/static entry '{course.get('slug', '')}' (no branch)")
+                  continue
               slug = course["slug"]
               dest = f"../_courses/{slug}"
               print(f"Fetching course branch '{branch}' -> {dest}")

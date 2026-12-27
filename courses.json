@@ -6,7 +6,19 @@
     "subtitle": "CH1–CH6（36 卡 / 19 SVG / 3D 轿车 CAN / 6 实验 / 30 题 / 22 闪卡 / 4 模拟卷）：默认全章与章节大标题、防混表划词标注、公式卡片网格、左上目录开关与无卡顿切换",
     "version": "v2.1.0",
     "tag": "专业课",
-    "accent": "#2563eb"
+    "category": "专业课",
+    "semester": "专业核心",
+    "icon": "ICN",
+    "downloadName": "工业控制网络期末复习指南.html",
+    "accent": "#2563eb",
+    "keywords": ["CAN总线", "CRC计算", "OSI七层", "CSMA/CD", "3D拓扑"],
+    "stats": { "chapters": 5, "cards": 36, "quizzes": 30, "flashcards": 22 },
+    "storage": {
+      "key": "icn_review_guide_v3_state",
+      "masteredField": "mastered",
+      "starredField": "starred",
+      "wrongField": "wrongQuizIds"
+    }
   },
   {
     "slug": "xigai",
@@ -15,6 +27,18 @@
     "subtitle": "导论–第十七章（18 章 / 119 卡 / 443 题 + 4 套自测卷）：聚焦高亮智能搜索、速背/原文平滑锚定切换、双态阅读与三态背诵、高刷丝滑滚轮与双层抽卡 3D 闪卡",
     "version": "v2.10.2",
     "tag": "公共必修",
-    "accent": "#b83b4a"
+    "category": "公共必修",
+    "semester": "公共基础",
+    "icon": "习",
+    "downloadName": "习概期末复习指南.html",
+    "accent": "#b83b4a",
+    "keywords": ["导论-17章", "定位词表", "时间轴", "443题库", "3D闪卡"],
+    "stats": { "chapters": 18, "cards": 119, "quizzes": 443, "flashcards": 119 },
+    "storage": {
+      "key": "xigai_orig_notes_v2_state",
+      "masteredField": "done",
+      "starredField": "starred",
+      "wrongField": "wrongQs"
+    }
   }
 ]
