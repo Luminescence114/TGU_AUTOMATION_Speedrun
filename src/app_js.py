@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Unified interactive JS engine — cohesive expandable cards with inline diagrams & animations."""
+"""Unified interactive JS engine — ICN v2.0 (aligned with SKILL.md v2.3 & Xigai v2.10.2)."""
 
 APP_JS = r"""
 (function() {
@@ -7,12 +7,34 @@ APP_JS = r"""
 
   const STORAGE_KEY = 'icn_review_guide_v3_state';
   const CIRCLE_NUMS = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫'];
+  const TAB_ORDER = ['study', 'practice', 'papers'];
+
+  const ONLINE_FONT_URLS = {
+    wenkai: 'https://fontsapi.zeoseven.com/292/main/result.css',
+    serif: 'https://fontsapi.zeoseven.com/285/main/result.css',
+    fangsong: 'https://fontsapi.zeoseven.com/309/main/result.css',
+    mono: 'https://fontsapi.zeoseven.com/442/main/result.css',
+  };
+  const TEXT_COLOR_KEYS = ['red', 'blue', 'green', 'amber', 'purple', 'teal', 'orange', 'gray'];
+
+  function readEmbeddedState() {
+    try {
+      const emb = document.getElementById('embedded-user-state');
+      if (emb && emb.textContent && emb.textContent.trim() && emb.textContent.trim() !== 'null') {
+        return JSON.parse(emb.textContent.trim());
+      }
+    } catch (e) {}
+    return null;
+  }
 
   function safeLoad() {
+    const emb = readEmbeddedState();
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-      // Auto-migrate from v2 localStorage if present
+      if (raw) {
+        const ls = JSON.parse(raw);
+        return emb ? Object.assign({}, emb, ls) : ls;
+      }
       const v2 = window.localStorage.getItem('icn_review_guide_v2_state');
       if (v2) {
         const parsed = JSON.parse(v2);
@@ -25,13 +47,21 @@ APP_JS = r"""
         };
       }
     } catch (e) {}
+    if (emb) return emb;
     if (window.__EXPORTED_STATE__) return window.__EXPORTED_STATE__;
     return {};
   }
+
+  let saveDebounceTimer = null;
   function safeSave() {
+    clearTimeout(saveDebounceTimer);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {}
+  }
+  function scheduleSave(delay) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = setTimeout(safeSave, delay || 250);
   }
 
   const saved = safeLoad();
@@ -48,26 +78,35 @@ APP_JS = r"""
     lastDarkTheme: 'tokyo-night',
     ambientBg: true,
     fontScale: 1,
+    fontFamily: 'default',
+    onlineFonts: true,
+    motionMode: 'enhanced',
+    heroCollapsed: false,
     activeTab: 'study',      // 'study' | 'practice' | 'papers'
-    practiceSub: 'quiz',     // 'quiz' | 'flashcards'
+    practiceSub: 'quiz',     // 'quiz' | 'paper' | 'dir' | 'flashcards'
     activeChapter: 'ch1',
     selectedQtypes: [],
     sourceFilter: 'all',
     search: '',
+    recentSearches: [],
     globalDetail: false,
     globalCloze: false,
     globalBlind: false,
+    briefReciteMode: 'off',  // 'off' | 'cloze' | 'blind'
+    fullPrefs: { dockOpen: false, mmOpen: false },
     builtinClozeEnabled: true,
+    maskUserHl: false,
     dockOpen: false,
     dockTab: 'confusion',
     mmOpen: false,
     sidebarOpen: true,
+    sidebarWidth: 268,
     topbarCompact: false,
     structOpenChs: { ch1: true, ch2: true, ch3: false, ch4: false, ch5: false },
     mmExpandedGroups: {},
     mmExpandedNodes: {},
-    collapsedCards: {},      // cid -> true when collapsed
-    collapsedVisuals: {},    // cid -> true when visual sub-block collapsed
+    collapsedCards: {},
+    collapsedVisuals: {},
     mastered: {},
     starred: {},
     notes: {},
@@ -75,30 +114,92 @@ APP_JS = r"""
     labHighlights: {},
     customCards: [],
     wrongQuizIds: {},
+    favQuizIds: {},
+    fcMastered: {},
+    customConfusion: null,
+    customFormulas: null,
+    formulaAxisLayout: 'auto',
     paperDrafts: {},
     paperScores: {},
     activePaper: 0,
   }, saved);
 
+  // Normalize migrated fields
+  if (!['enhanced', 'default'].includes(state.motionMode)) state.motionMode = 'enhanced';
+  if (typeof state.onlineFonts !== 'boolean') state.onlineFonts = true;
+  if (!Array.isArray(state.recentSearches)) state.recentSearches = [];
+  state.recentSearches = state.recentSearches.filter(x => typeof x === 'string' && x.trim()).slice(0, 8);
+  if (!['off', 'cloze', 'blind'].includes(state.briefReciteMode)) {
+    state.briefReciteMode = state.globalBlind ? 'blind' : (state.globalCloze ? 'cloze' : 'off');
+  }
+  if (!state.fullPrefs || typeof state.fullPrefs !== 'object') {
+    state.fullPrefs = { dockOpen: !!state.dockOpen, mmOpen: !!state.mmOpen };
+  }
+  if (!state.favQuizIds || typeof state.favQuizIds !== 'object') state.favQuizIds = {};
+  if (!state.fcMastered || typeof state.fcMastered !== 'object') state.fcMastered = {};
+  if (!['auto', 'horizontal', 'vertical'].includes(state.formulaAxisLayout)) state.formulaAxisLayout = 'auto';
+  if (typeof state.sidebarWidth !== 'number' || isNaN(state.sidebarWidth)) state.sidebarWidth = 268;
+  state.sidebarWidth = Math.max(190, Math.min(460, state.sidebarWidth));
+
   const localCardState = {}; // cid -> { detail, cloze, blind, note, edit, carIdx }
+  const undoStack = [];
+  const MAX_UNDO = 40;
   let activeQuizMode = 'all';
   let activeQuizList = [];
   let quizUserAns = {};
+  let quizOptOrders = {};
+  let qpQuestions = [];
+  let qpOptOrders = {};
+  let qpAnswers = {};
+  let qpGraded = null;
+  let qpFilterWrongOnly = false;
+  let qpElapsedSec = 0;
+  let qpTimerId = null;
+  let qpPendingConfirmSubmit = false;
+  let qdirFilter = 'all';
+  let qdirCh = 'all';
+  let qdirQuery = '';
+  let qdirOpenExp = {};
   let fcFilter = 'all';
   let fcList = FLASHCARDS.slice();
   let fcIdx = 0;
+  let fcOvFilter = 'all';
+  let fcOvQuery = '';
+  let fcOvOpen = false;
+  let fcNavToken = 0;
+  let fcActiveAnims = [];
   let paperTimerId = null;
   let paperSecLeft = 120 * 60;
   let paperTimerRunning = false;
   let confirmCallback = null;
+  let posMaskOn = false;
+  let posManageOn = false;
+  let formulaMaskOn = false;
+  let formulaManageOn = false;
+  let formulaCatFilter = 'all';
+  let formulaActiveIdx = 0;
+  let preSearchAnchor = null;
+  let searchExpandAll = false;
+  const searchCardExpanded = {};
+  let searchInputTimer = null;
+  let activeSpyCardId = null;
+  let prevActiveSubBtn = null;
+  let sidebarManualScrollUntil = 0;
+  let sidebarWasOpenBeforeNonStudy = null;
+  let cachedMaxScroll = 1;
+  let scrollSpyLastRun = 0;
+  let scrollSpyTrailTimer = null;
+  const activeFlipAnims = new WeakMap();
+  const activeViewAnims = new WeakMap();
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  function isEnhancedMotion() { return state.motionMode !== 'default'; }
   function showToast(msg) {
     const el = $('#appToast');
     if (!el) return;
@@ -141,6 +242,78 @@ APP_JS = r"""
     const ed = state.cardEdits[card.id];
     return ed ? Object.assign({}, card, ed) : card;
   }
+  function getChapterName(chId) {
+    const ch = CHAPTERS.find(x => x.id === chId);
+    return ch ? ch.code : chId.toUpperCase();
+  }
+
+  // ===== Undo Stack =====
+  function updateUndoBtn() {
+    const btn = $('#undoBtn');
+    if (btn) btn.disabled = undoStack.length === 0;
+  }
+  function pushUndoSnapshot(kind, id, prevData, label) {
+    undoStack.push({ kind, id, prevData: prevData === undefined ? undefined : JSON.parse(JSON.stringify(prevData)), label: label || '编辑' });
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+    updateUndoBtn();
+  }
+  function performUndo() {
+    if (!undoStack.length) { showToast('没有可撤销的操作'); return; }
+    const snap = undoStack.pop();
+    updateUndoBtn();
+    if (snap.kind === 'cardEdit') {
+      if (snap.prevData === undefined) delete state.cardEdits[snap.id];
+      else state.cardEdits[snap.id] = snap.prevData;
+      safeSave(); renderStudyContent();
+    } else if (snap.kind === 'customCard') {
+      const idx = state.customCards.findIndex(x => x.id === snap.id);
+      if (idx >= 0 && snap.prevData) state.customCards[idx] = snap.prevData;
+      safeSave(); renderStudyContent();
+    } else if (snap.kind === 'labHighlight') {
+      if (snap.prevData === undefined) delete state.labHighlights[snap.id];
+      else state.labHighlights[snap.id] = snap.prevData;
+      safeSave(); renderStudyContent();
+    }
+    showToast('↩ 已撤销：' + snap.label);
+  }
+
+  // ===== Fonts, Fullscreen & Settings =====
+  function ensureOnlineFontLink(key) {
+    if (!state.onlineFonts || !ONLINE_FONT_URLS[key]) return;
+    const id = 'online-font-css-' + key;
+    if (document.getElementById(id)) return;
+    const link = document.createElement('link');
+    link.id = id;
+    link.rel = 'stylesheet';
+    link.href = ONLINE_FONT_URLS[key];
+    link.crossOrigin = 'anonymous';
+    link.onerror = () => {};
+    document.head.appendChild(link);
+  }
+
+  function applyFontFamily() {
+    const key = ['default', 'wenkai', 'serif', 'fangsong', 'mono'].includes(state.fontFamily) ? state.fontFamily : 'default';
+    state.fontFamily = key;
+    requestAnimationFrame(() => {
+      if (key === 'default') document.documentElement.removeAttribute('data-font');
+      else {
+        ensureOnlineFontLink(key);
+        document.documentElement.setAttribute('data-font', key);
+      }
+    });
+    const s1 = $('#tbFontSelect'); if (s1 && s1.value !== key) s1.value = key;
+    const s2 = $('#settingFontFamily'); if (s2 && s2.value !== key) s2.value = key;
+  }
+
+  function applyFontScale() {
+    const sc = Math.max(0.85, Math.min(1.32, Number(state.fontScale || 1)));
+    state.fontScale = Number(sc.toFixed(2));
+    requestAnimationFrame(() => {
+      document.documentElement.style.setProperty('--font-scale', String(state.fontScale));
+    });
+    const pct = $('#fontScaleLabel');
+    if (pct) pct.textContent = Math.round(state.fontScale * 100) + '%';
+  }
 
   function applyTopbarCompact() {
     const tb = $('#appTopbar');
@@ -150,7 +323,6 @@ APP_JS = r"""
       const tr = $('.toolbar-right', tb);
       if (compact && tr) tr.scrollLeft = 0;
       tb.classList.toggle('is-compact', compact);
-      // Force clean sticky-layer repaint on mobile browsers to prevent residual ghost bars
       void tb.offsetHeight;
     }
     if (btn) {
@@ -159,6 +331,50 @@ APP_JS = r"""
     }
     const cb = $('#settingTopbarCompact');
     if (cb) cb.checked = compact;
+  }
+
+  function applySidebarWidth(w) {
+    const clamped = Math.max(190, Math.min(460, Math.round(Number(w) || 268)));
+    state.sidebarWidth = clamped;
+    document.documentElement.style.setProperty('--sidebar-w', clamped + 'px');
+  }
+
+  function applyHeroCollapsed(animate) {
+    const hero = $('#heroGuide');
+    const btn = $('#heroToggleBtn');
+    if (!hero) return;
+    const doMutate = () => {
+      hero.classList.toggle('is-collapsed', !!state.heroCollapsed);
+      if (btn) {
+        btn.textContent = state.heroCollapsed ? '展开指南 ▾' : '收起指南 ▴';
+        btn.setAttribute('aria-expanded', String(!state.heroCollapsed));
+      }
+    };
+    if (animate) animateContainerToggle(hero, doMutate);
+    else doMutate();
+  }
+
+  function toggleFullscreen() {
+    const doc = document;
+    const fsEl = doc.fullscreenElement || doc.webkitFullscreenElement;
+    if (!fsEl) {
+      const req = doc.documentElement.requestFullscreen || doc.documentElement.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(doc.documentElement)).catch(() => {});
+      }
+    } else {
+      const ex = doc.exitFullscreen || doc.webkitExitFullscreen;
+      if (ex) Promise.resolve(ex.call(doc)).catch(() => {});
+    }
+  }
+  function syncFullscreenUi() {
+    const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    document.body.classList.toggle('is-fullscreen', isFs);
+    const btn = $('#fullscreenBtn');
+    if (btn) {
+      btn.textContent = isFs ? '✕' : '⛶';
+      btn.title = isFs ? '退出全屏' : '全屏阅读';
+    }
   }
 
   function enhanceSvgFrames(root) {
@@ -190,14 +406,15 @@ APP_JS = r"""
   function applySettingsUi() {
     const builtinOn = state.builtinClozeEnabled !== false;
     document.documentElement.classList.toggle('builtin-cloze-off', !builtinOn);
-    const cbCloze = $('#settingBuiltinCloze');
-    if (cbCloze) cbCloze.checked = builtinOn;
-    const cbCompact = $('#settingTopbarCompact');
-    if (cbCompact) cbCompact.checked = !!state.topbarCompact;
-    const cbSidebar = $('#settingSidebarOpen');
-    if (cbSidebar) cbSidebar.checked = state.sidebarOpen !== false;
-    const cbAmb = $('#settingAmbientBg');
-    if (cbAmb) cbAmb.checked = state.ambientBg !== false;
+    document.body.classList.toggle('mask-user-hl', !!state.maskUserHl);
+    const cbCloze = $('#settingBuiltinCloze'); if (cbCloze) cbCloze.checked = builtinOn;
+    const cbMaskHl = $('#settingMaskUserHl'); if (cbMaskHl) cbMaskHl.checked = !!state.maskUserHl;
+    const cbCompact = $('#settingTopbarCompact'); if (cbCompact) cbCompact.checked = !!state.topbarCompact;
+    const cbSidebar = $('#settingSidebarOpen'); if (cbSidebar) cbSidebar.checked = state.sidebarOpen !== false;
+    const cbAmb = $('#settingAmbientBg'); if (cbAmb) cbAmb.checked = state.ambientBg !== false;
+    const cbOnline = $('#settingOnlineFonts'); if (cbOnline) cbOnline.checked = state.onlineFonts !== false;
+    const selFont = $('#settingFontFamily'); if (selFont) selFont.value = state.fontFamily || 'default';
+    const selMotion = $('#settingMotionMode'); if (selMotion) selMotion.value = state.motionMode || 'enhanced';
   }
 
   function applyThemeAndFont() {
@@ -209,18 +426,15 @@ APP_JS = r"""
     document.documentElement.setAttribute('data-theme', t);
     document.documentElement.setAttribute('data-mode', isDark ? 'dark' : 'light');
     document.documentElement.classList.toggle('ambient-off', state.ambientBg === false);
-    document.documentElement.style.setProperty('--font-scale', String(state.fontScale || 1));
-    const sel = $('#themeSelect');
-    if (sel) sel.value = t;
+    applyFontFamily();
+    applyFontScale();
+    const sel = $('#themeSelect'); if (sel) sel.value = t;
     const dn = $('#dayNightBtn');
     if (dn) {
       dn.textContent = isDark ? '☀️' : '🌙';
       dn.title = isDark ? '切换到白天护眼模式' : '切换到黑夜护眼模式';
     }
-    const pct = $('#fontScaleLabel');
-    if (pct) pct.textContent = Math.round((state.fontScale || 1) * 100) + '%';
-    const cbAmb = $('#settingAmbientBg');
-    if (cbAmb) cbAmb.checked = state.ambientBg !== false;
+    const cbAmb = $('#settingAmbientBg'); if (cbAmb) cbAmb.checked = state.ambientBg !== false;
   }
 
   function updateMasteryPill() {
@@ -228,6 +442,11 @@ APP_JS = r"""
     const done = all.filter(c => state.mastered[c.id]).length;
     const pill = $('#masteryPill');
     if (pill) pill.textContent = `✅ ${done}/${all.length}`;
+    const starCnt = all.filter(c => state.starred[c.id]).length;
+    const sn = $('#starredCountNum');
+    if (sn) sn.textContent = String(starCnt);
+    const sb = $('#starredFilterBtn');
+    if (sb) sb.classList.toggle('active', state.sourceFilter === 'starred');
   }
 
   function renderDrawers() {
@@ -235,6 +454,8 @@ APP_JS = r"""
     $('#toggleDockBtn').classList.toggle('active', !!state.dockOpen);
     $$('.dock-tab', $('#masterDock')).forEach(btn => btn.classList.toggle('active', btn.dataset.dock === state.dockTab));
     $$('.dock-subpanel', $('#masterDock')).forEach(p => p.classList.toggle('active', p.dataset.dockPanel === state.dockTab));
+    $('#masterDock').classList.toggle('pos-manage-on', posManageOn);
+    $('#masterDock').classList.toggle('formula-manage-on', formulaManageOn);
 
     $('#mindmapDrawer').classList.toggle('open', !!state.mmOpen);
     $('#toggleMmBtn').classList.toggle('active', !!state.mmOpen);
@@ -246,26 +467,393 @@ APP_JS = r"""
     if (cbSidebar) cbSidebar.checked = state.sidebarOpen !== false;
   }
 
+  // ===== Zero-Dependency WAAPI FLIP Animation Engine =====
+  function cancelActiveFlip(el) {
+    const rec = activeFlipAnims.get(el);
+    if (!rec) return;
+    activeFlipAnims.delete(el);
+    try { rec.anim.cancel(); } catch (e) {}
+    rec.cleanup();
+  }
+
+  function animateContainerToggle(container, mutateFn) {
+    if (!container) return;
+    if (!isEnhancedMotion() || typeof container.animate !== 'function') {
+      mutateFn();
+      return;
+    }
+    cancelActiveFlip(container);
+    const startH = container.getBoundingClientRect().height;
+    mutateFn();
+    const endH = container.getBoundingClientRect().height;
+    if (Math.abs(endH - startH) < 2) return;
+    const prevOverflow = container.style.overflow;
+    const prevHeight = container.style.height;
+    const cleanup = () => {
+      container.style.overflow = prevOverflow;
+      container.style.height = prevHeight;
+    };
+    container.style.overflow = 'hidden';
+    container.style.height = startH + 'px';
+    const expanding = endH > startH;
+    const anim = container.animate(
+      [{ height: startH + 'px' }, { height: endH + 'px' }],
+      { duration: expanding ? 320 : 230, easing: expanding ? 'cubic-bezier(0.18, 0.96, 0.32, 1.03)' : 'cubic-bezier(0.4, 0, 0.2, 1)' }
+    );
+    const rec = { anim, cleanup };
+    activeFlipAnims.set(container, rec);
+    const done = () => {
+      if (activeFlipAnims.get(container) === rec) {
+        activeFlipAnims.delete(container);
+        cleanup();
+      }
+    };
+    anim.onfinish = done;
+    anim.oncancel = done;
+  }
+
+  function animateHiddenToggle(el, willShow) {
+    if (!el) return;
+    if (!isEnhancedMotion() || typeof el.animate !== 'function') {
+      el.hidden = !willShow;
+      return;
+    }
+    cancelActiveFlip(el);
+    const cleanup = () => {
+      el.style.overflow = ''; el.style.height = ''; el.style.opacity = ''; el.style.transform = '';
+    };
+    if (willShow) {
+      el.hidden = false;
+      const endH = el.scrollHeight;
+      if (!endH) return;
+      el.style.overflow = 'hidden';
+      const anim = el.animate(
+        [{ height: '0px', opacity: 0, transform: 'translateY(-4px)' }, { height: endH + 'px', opacity: 1, transform: 'translateY(0px)' }],
+        { duration: 260, easing: 'cubic-bezier(0.18, 0.96, 0.32, 1.03)' }
+      );
+      const rec = { anim, cleanup };
+      activeFlipAnims.set(el, rec);
+      const done = () => { if (activeFlipAnims.get(el) === rec) { activeFlipAnims.delete(el); cleanup(); } };
+      anim.onfinish = done;
+      anim.oncancel = done;
+    } else {
+      if (el.hidden) return;
+      const startH = el.getBoundingClientRect().height;
+      el.style.overflow = 'hidden';
+      const anim = el.animate(
+        [{ height: startH + 'px', opacity: 1, transform: 'translateY(0px)' }, { height: '0px', opacity: 0, transform: 'translateY(-4px)' }],
+        { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }
+      );
+      const rec = { anim, cleanup };
+      activeFlipAnims.set(el, rec);
+      anim.onfinish = () => {
+        if (activeFlipAnims.get(el) === rec) {
+          activeFlipAnims.delete(el);
+          el.hidden = true;
+          cleanup();
+        }
+      };
+      anim.oncancel = () => {
+        if (activeFlipAnims.get(el) === rec) {
+          activeFlipAnims.delete(el);
+          cleanup();
+        }
+      };
+    }
+  }
+
+  function updateNavPillInk() {
+    const wrap = $('#navPills');
+    const ink = $('#navPillInk');
+    if (!wrap || !ink) return;
+    if (!isEnhancedMotion()) {
+      wrap.classList.remove('has-ink');
+      ink.classList.remove('ready');
+      return;
+    }
+    const activeTab = $('.nav-tab.active', wrap);
+    if (!activeTab || !activeTab.offsetWidth) return;
+    wrap.classList.add('has-ink');
+    ink.style.width = activeTab.offsetWidth + 'px';
+    ink.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+    ink.classList.add('ready');
+  }
+
+  // ===== 60/120/144Hz Float Smooth Wheel (Enhanced Motion Only, TAU=68ms) =====
+  let wheelCurY = 0;
+  let wheelTargetY = 0;
+  let wheelRafId = null;
+  let wheelLastTime = 0;
+  const WHEEL_TAU = 68;
+
+  function canScrollVert(el, deltaY) {
+    while (el && el !== document.body && el !== document.documentElement) {
+      if (el.classList && (el.classList.contains('modal-backdrop') || el.classList.contains('car3d-canvas') || el.id === 'svgLightboxStage')) {
+        return true;
+      }
+      const st = window.getComputedStyle(el);
+      if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
+        if (deltaY < 0 && el.scrollTop > 0) return true;
+        if (deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  }
+
+  function stopSmoothWheel() {
+    if (wheelRafId) { cancelAnimationFrame(wheelRafId); wheelRafId = null; }
+    wheelLastTime = 0;
+    document.documentElement.classList.remove('is-wheel-scrolling');
+  }
+
+  function stepSmoothWheel(now) {
+    if (!wheelLastTime) {
+      wheelLastTime = now;
+      wheelRafId = requestAnimationFrame(stepSmoothWheel);
+      return;
+    }
+    const dt = Math.min(64, Math.max(1, now - wheelLastTime));
+    wheelLastTime = now;
+    const alpha = 1 - Math.exp(-dt / WHEEL_TAU);
+    wheelCurY += (wheelTargetY - wheelCurY) * alpha;
+    if (Math.abs(wheelTargetY - wheelCurY) < 0.6) {
+      wheelCurY = wheelTargetY;
+      window.scrollTo(0, Math.round(wheelCurY));
+      stopSmoothWheel();
+      return;
+    }
+    window.scrollTo(0, wheelCurY);
+    wheelRafId = requestAnimationFrame(stepSmoothWheel);
+  }
+
+  function initSmoothWheel() {
+    window.addEventListener('wheel', e => {
+      if (!isEnhancedMotion()) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if ($('.modal-backdrop.open')) return;
+      const isDiscrete = e.deltaMode !== 0 || (Math.abs(e.deltaY) >= 36 && Math.abs(e.deltaX) < 1);
+      if (!isDiscrete) return;
+      if (canScrollVert(e.target, e.deltaY)) return;
+      e.preventDefault();
+      const rawDelta = e.deltaMode === 1 ? e.deltaY * 32 : (e.deltaMode === 2 ? e.deltaY * window.innerHeight * 0.85 : e.deltaY);
+      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const actualY = window.scrollY || document.documentElement.scrollTop || 0;
+      if (!wheelRafId || Math.abs(actualY - wheelCurY) > 16) {
+        wheelCurY = actualY;
+        wheelTargetY = actualY;
+      }
+      wheelTargetY = Math.max(0, Math.min(maxY, wheelTargetY + rawDelta));
+      document.documentElement.classList.add('is-wheel-scrolling');
+      if (!wheelRafId) {
+        wheelLastTime = 0;
+        wheelRafId = requestAnimationFrame(stepSmoothWheel);
+      }
+    }, { passive: false });
+  }
+
   function switchMainTab(tabId) {
+    const prevIdx = TAB_ORDER.indexOf(state.activeTab);
+    const nextIdx = TAB_ORDER.indexOf(tabId);
+    const changed = tabId !== state.activeTab;
     state.activeTab = tabId;
     safeSave();
+
+    const tb = $('#appTopbar');
+    if (tb) tb.classList.toggle('view-non-study', tabId !== 'study');
+
+    // Auto-hide desktop sidebar on non-study tabs, restore prior state when returning
+    if (tabId !== 'study') {
+      if (sidebarWasOpenBeforeNonStudy === null) sidebarWasOpenBeforeNonStudy = state.sidebarOpen !== false;
+      document.body.classList.add('sidebar-auto-hidden');
+      closeMobileSidebar();
+    } else {
+      document.body.classList.remove('sidebar-auto-hidden');
+      if (sidebarWasOpenBeforeNonStudy !== null) {
+        state.sidebarOpen = sidebarWasOpenBeforeNonStudy;
+        sidebarWasOpenBeforeNonStudy = null;
+        renderDrawers();
+      }
+    }
+
     $$('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
-    $$('.view-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tabId));
+    updateNavPillInk();
+
+    const targetPane = $('#pane-' + tabId);
+    $$('.view-pane').forEach(p => p.classList.toggle('active', p === targetPane));
+    if (changed && targetPane && isEnhancedMotion() && typeof targetPane.animate === 'function') {
+      const oldAnim = activeViewAnims.get(targetPane);
+      if (oldAnim) { try { oldAnim.cancel(); } catch (e) {} }
+      const slideX = nextIdx >= prevIdx ? 18 : -18;
+      const anim = targetPane.animate(
+        [{ opacity: 0, transform: `translateX(${slideX}px) translateY(4px)` }, { opacity: 1, transform: 'translateX(0px) translateY(0px)' }],
+        { duration: 270, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      activeViewAnims.set(targetPane, anim);
+    }
+
     if (tabId === 'practice') renderPracticeTab();
     if (tabId === 'papers') renderPaperView();
+    requestAnimationFrame(() => {
+      cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    });
   }
 
   function renderPracticeTab() {
-    const isQuiz = state.practiceSub !== 'flashcards';
-    $('#subQuizBtn').classList.toggle('active', isQuiz);
-    $('#subFcBtn').classList.toggle('active', !isQuiz);
-    $('#practiceQuizWrap').style.display = isQuiz ? 'block' : 'none';
-    $('#practiceFcWrap').style.display = isQuiz ? 'none' : 'block';
-    if (isQuiz) renderQuizView();
+    const sub = state.practiceSub || 'quiz';
+    $('#subQuizBtn').classList.toggle('active', sub === 'quiz');
+    $('#subPaperBtn').classList.toggle('active', sub === 'paper');
+    $('#subDirBtn').classList.toggle('active', sub === 'dir');
+    $('#subFcBtn').classList.toggle('active', sub === 'flashcards');
+    $('#practiceQuizWrap').style.display = sub === 'quiz' ? 'block' : 'none';
+    $('#practicePaperWrap').style.display = sub === 'paper' ? 'block' : 'none';
+    $('#practiceDirWrap').style.display = sub === 'dir' ? 'block' : 'none';
+    $('#practiceFcWrap').style.display = sub === 'flashcards' ? 'block' : 'none';
+    if (sub === 'quiz') renderQuizView();
+    else if (sub === 'paper') renderQuizPaper();
+    else if (sub === 'dir') renderQuizDirectory();
     else renderFlashcard();
   }
 
-  // ===== Unified Control Deck =====
+  // ===== Unified Control Deck & Read/Recite Mode Sync =====
+  function syncModeButtonsUi(animate) {
+    const rBtn = $('#readModeBtn');
+    const rLbl = $('#readModeLbl');
+    if (rBtn && rLbl) {
+      const isFull = !!state.globalDetail;
+      rBtn.dataset.read = isFull ? 'full' : 'brief';
+      rBtn.classList.toggle('active', isFull);
+      rLbl.textContent = isFull ? '📖 原文' : '⚡ 速背';
+      if (animate && isEnhancedMotion() && typeof rBtn.animate === 'function') {
+        rBtn.animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
+      }
+    }
+    const mode = state.globalBlind ? 'blind' : (state.globalCloze ? 'cloze' : 'off');
+    const cBtn = $('#reciteModeBtn');
+    const cLbl = $('#reciteModeLbl');
+    if (cBtn && cLbl) {
+      cBtn.dataset.recite = mode;
+      cBtn.classList.toggle('active', mode !== 'off');
+      cLbl.textContent = mode === 'blind' ? '👁 盲背' : (mode === 'cloze' ? '🙈 挖空' : '👀 背诵关');
+      if (animate && isEnhancedMotion() && typeof cBtn.animate === 'function') {
+        cBtn.animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
+      }
+    }
+  }
+
+  function getStickyTopLine() {
+    const tb = $('#appTopbar');
+    return (tb ? tb.getBoundingClientRect().height : 96) + 12;
+  }
+
+  function captureViewportAnchor() {
+    const topLine = getStickyTopLine();
+    const list = !$('#searchResultsList').hidden ? $('#searchResultsList') : $('#cardsList');
+    if (!list) return null;
+    const cards = $$('.study-card', list);
+    let best = null;
+    for (let i = 0; i < cards.length; i++) {
+      const r = cards[i].getBoundingClientRect();
+      if (r.bottom < topLine - 4) continue;
+      if (r.top > window.innerHeight + 20) break;
+      best = { el: cards[i], cardId: cards[i].dataset.cardId, rectTop: r.top, topLine };
+      break;
+    }
+    return best;
+  }
+
+  function computeModeAnchorTarget(anchor, prevFull, nextFull) {
+    if (!anchor) return 0;
+    if (prevFull && !nextFull && anchor.rectTop < anchor.topLine) return anchor.topLine;
+    return anchor.rectTop;
+  }
+
+  function lockViewportAnchor(anchor, targetTop, pulse) {
+    if (!anchor || !anchor.el || !document.body.contains(anchor.el)) return;
+    const htmlEl = document.documentElement;
+    const prev = htmlEl.style.scrollBehavior;
+    htmlEl.style.scrollBehavior = 'auto';
+    const align = () => {
+      const curTop = anchor.el.getBoundingClientRect().top;
+      const diff = curTop - targetTop;
+      if (Math.abs(diff) > 1.5) window.scrollBy(0, diff);
+    };
+    align();
+    requestAnimationFrame(() => {
+      align();
+      requestAnimationFrame(() => {
+        align();
+        htmlEl.style.scrollBehavior = prev;
+        if (pulse && isEnhancedMotion()) {
+          anchor.el.classList.remove('mode-anchor-pulse');
+          anchor.el.classList.add('mode-anchor-pulse');
+          setTimeout(() => anchor.el && anchor.el.classList.remove('mode-anchor-pulse'), 920);
+        }
+      });
+    });
+  }
+
+  function applyReadMode(nextFull, opts) {
+    const o = opts || {};
+    const prevFull = !!state.globalDetail;
+    if (prevFull === !!nextFull && !o.force) return;
+    const anchor = o.skipAnchor ? null : captureViewportAnchor();
+    const targetTop = computeModeAnchorTarget(anchor, prevFull, !!nextFull);
+
+    // Save/restore per-mode remembered prefs
+    if (prevFull && !nextFull) {
+      state.fullPrefs = { dockOpen: !!state.dockOpen, mmOpen: !!state.mmOpen };
+      state.dockOpen = false;
+      state.mmOpen = false;
+      const bm = state.briefReciteMode || 'off';
+      state.globalCloze = bm === 'cloze';
+      state.globalBlind = bm === 'blind';
+    } else if (!prevFull && nextFull) {
+      state.briefReciteMode = state.globalBlind ? 'blind' : (state.globalCloze ? 'cloze' : 'off');
+      state.dockOpen = !!(state.fullPrefs && state.fullPrefs.dockOpen);
+      state.mmOpen = !!(state.fullPrefs && state.fullPrefs.mmOpen);
+    }
+
+    state.globalDetail = !!nextFull;
+    Object.keys(localCardState).forEach(k => { delete localCardState[k].detail; });
+    syncModeButtonsUi(true);
+    renderDrawers();
+
+    // Update visible card DOMs in-place so Canvas 3D & interactive labs are NEVER destroyed!
+    $$('.study-card', $('#studyCardsStage')).forEach(el => {
+      el.classList.toggle('show-detail', state.globalDetail);
+      el.classList.toggle('cloze-on', state.globalCloze);
+      el.classList.toggle('blind-on', state.globalBlind);
+      const db = $('[data-act="detail"]', el);
+      if (db) { db.classList.toggle('active', state.globalDetail); db.textContent = state.globalDetail ? '📖 完整原文' : '⚡ 速背要点'; }
+      const cb = $('[data-act="cloze"]', el);
+      if (cb) cb.classList.toggle('active', state.globalCloze);
+      const bb = $('[data-act="blind"]', el);
+      if (bb) bb.classList.toggle('active', state.globalBlind);
+    });
+
+    if (anchor) lockViewportAnchor(anchor, targetTop, true);
+    setTimeout(() => safeSave(), 90);
+    showToast(state.globalDetail ? '📖 已切换至完整原文（已记住总舱/导图偏好）' : '⚡ 已切换至速背要点（已恢复背诵偏好）');
+  }
+
+  function applyReciteMode(nextMode) {
+    const mode = ['off', 'cloze', 'blind'].includes(nextMode) ? nextMode : 'off';
+    state.globalCloze = mode === 'cloze';
+    state.globalBlind = mode === 'blind';
+    if (!state.globalDetail) state.briefReciteMode = mode;
+    Object.keys(localCardState).forEach(k => { delete localCardState[k].cloze; delete localCardState[k].blind; });
+    syncModeButtonsUi(true);
+
+    $$('.study-card', $('#studyCardsStage')).forEach(el => {
+      el.classList.toggle('cloze-on', state.globalCloze);
+      el.classList.toggle('blind-on', state.globalBlind);
+      const cb = $('[data-act="cloze"]', el); if (cb) cb.classList.toggle('active', state.globalCloze);
+      const bb = $('[data-act="blind"]', el); if (bb) bb.classList.toggle('active', state.globalBlind);
+    });
+    setTimeout(() => safeSave(), 90);
+  }
+
   function renderChapterRow() {
     const row = $('#chapterRow');
     const allCards = getAllCards();
@@ -300,11 +888,17 @@ APP_JS = r"""
         { id: 'unmastered', label: '⬜ 未掌握' },
       ].map(o => `<button type="button" class="chip ${o.cls || ''} ${state.sourceFilter === o.id ? 'active' : ''}" data-src="${o.id}">${o.label}</button>`).join('');
 
-    const searchEl = $('#cardSearchInput');
-    if (searchEl && searchEl.value !== (state.search || '')) searchEl.value = state.search || '';
+    const si = $('#cardSearchInput');
+    const ti = $('#tbSearchInput');
+    const clr = $('#tbSearchClear');
+    if (si && si.value !== (state.search || '')) si.value = state.search || '';
+    if (ti && ti.value !== (state.search || '')) ti.value = state.search || '';
+    if (clr) clr.hidden = !(state.search || '').trim();
+    const box = $('#tbSearchBox');
+    if (box && (state.search || '').trim()) box.classList.add('is-open');
   }
 
-  // ===== Smart Fuzzy Search Engine (Multi-token, Subsequence, Typo Tolerance, Synonyms, Cross-Chapter) =====
+  // ===== Unified Tiered Semantic Search Engine =====
   const SEARCH_SYNONYMS = {
     '485': ['rs485', 'rs-485', '差分'], 'rs485': ['485', '差分'],
     '232': ['rs232', 'rs-232'], 'rs232': ['232'],
@@ -329,6 +923,11 @@ APP_JS = r"""
       .replace(/[\/\-—·,，。、；;：:（）()【】\[\]《》“”"']/g, '');
   }
 
+  function isMetaLikeQuery(rawQ) {
+    const q = String(rawQ || '').trim().toLowerCase();
+    return /^(ch\d+([\-–]\d+)?|第[一二三四五六七八九十0-9]+章|p\d+([\-–]\d+)?)$/i.test(q);
+  }
+
   function editDist(a, b) {
     const m = a.length, n = b.length;
     if (Math.abs(m - n) > 2) return 99;
@@ -349,92 +948,419 @@ APP_JS = r"""
     return prev[n];
   }
 
-  function fuzzySubseqScore(tok, text) {
-    if (!tok || !text) return 0;
-    if (text.includes(tok)) return 100;
-    // Ordered subsequence check (great for Chinese abbreviations like "非破坏仲裁", "曼特", "现总")
-    if (tok.length >= 2) {
-      let ti = 0, firstIdx = -1, lastIdx = -1;
-      for (let i = 0; i < text.length && ti < tok.length; i++) {
-        if (text[i] === tok[ti]) {
-          if (firstIdx < 0) firstIdx = i;
-          lastIdx = i;
-          ti++;
-        }
+  function findTightSubsequence(tok, text) {
+    if (!tok || !text || tok.length < 2) return null;
+    const maxSpan = Math.max(tok.length * 3 + 2, 8);
+    let best = null;
+    for (let start = 0; start < text.length; start++) {
+      if (text[start] !== tok[0]) continue;
+      let ti = 1;
+      let end = start;
+      let broken = false;
+      for (let i = start + 1; i < text.length && ti < tok.length; i++) {
+        if (/[。；！？\n]/.test(text[i])) { broken = true; break; }
+        if (i - start + 1 > maxSpan) { broken = true; break; }
+        if (text[i] === tok[ti]) { end = i; ti++; }
       }
-      if (ti === tok.length) {
-        const span = lastIdx - firstIdx + 1;
-        // Require reasonably compact match window so random scattered chars don't false-match
-        if (span <= Math.max(tok.length * 4, 14)) {
-          return Math.max(35, Math.round(78 - (span - tok.length) * 3));
-        }
-      }
-    }
-    // Alphanumeric typo tolerance (e.g. "csmca", "profbus", "tokne", "modbs")
-    if (/^[a-z0-9]{3,}$/.test(tok)) {
-      const maxD = tok.length >= 6 ? 2 : 1;
-      const words = text.match(/[a-z0-9]{2,}/g) || [];
-      let best = 0;
-      for (let i = 0; i < words.length; i++) {
-        const d = editDist(tok, words[i]);
-        if (d <= maxD) best = Math.max(best, d === 1 ? 66 : 45);
-      }
-      if (best > 0) return best;
-    }
-    return 0;
-  }
-
-  function scoreTokenInFields(tok, fields) {
-    const candidates = [tok];
-    if (SEARCH_SYNONYMS[tok]) SEARCH_SYNONYMS[tok].forEach(s => candidates.push(stripTagsNorm(s)));
-    let best = 0;
-    for (let ci = 0; ci < candidates.length; ci++) {
-      const cand = candidates[ci];
-      const synWeight = ci === 0 ? 1 : 0.85;
-      for (let fi = 0; fi < fields.length; fi++) {
-        const sc = fuzzySubseqScore(cand, fields[fi].text);
-        if (sc > 0) best = Math.max(best, sc * fields[fi].w * synWeight);
+      if (!broken && ti === tok.length) {
+        const span = end - start + 1;
+        if (!best || span < best.span) best = { start, end, span };
       }
     }
     return best;
   }
 
-  function scoreCardMatch(c, rawQuery) {
-    const tokens = rawQuery.trim().toLowerCase().split(/[\s+]+/).map(stripTagsNorm).filter(Boolean);
-    if (!tokens.length) return 1;
-    const fields = [
-      { text: stripTagsNorm(c.title), w: 3.0 },
-      { text: stripTagsNorm((c.mindChips || []).join(' ') + ' ' + (c.ref || '')), w: 2.0 },
-      { text: stripTagsNorm((c.points || []).join(' ') + ' ' + (c.mnemonic || '')), w: 1.5 },
-      { text: stripTagsNorm((c.detail || '') + ' ' + (state.notes[c.id] || '')), w: 1.0 },
+  function scoreTextMatch(rawQuery, fields, synonyms) {
+    const qRaw = String(rawQuery || '').trim().toLowerCase();
+    const qNorm = stripTagsNorm(qRaw);
+    if (!qNorm) return { score: 0, tier: 'none', directHit: false, matchedTokens: [] };
+    const tokens = qRaw.split(/[\s+]+/).map(stripTagsNorm).filter(Boolean);
+    const metaOnly = isMetaLikeQuery(qRaw);
+    const synMap = synonyms || SEARCH_SYNONYMS;
+
+    const fTitle = stripTagsNorm(fields.title || '');
+    const fMeta = stripTagsNorm(fields.meta || '');
+    const fBrief = stripTagsNorm(fields.brief || '');
+    const fDetail = stripTagsNorm(fields.detail || '');
+    const fMnem = stripTagsNorm(fields.mnemonic || '');
+    const fAll = [fTitle, fBrief, fDetail, fMnem, fMeta].join(' ');
+
+    // Tier 1: Exact contiguous phrase match
+    let base = 0;
+    let tier = 'none';
+    if (fTitle === qNorm) { base = 120000; tier = 'exact'; }
+    else if (fTitle.startsWith(qNorm)) { base = 70000; tier = 'exact'; }
+    else if (fTitle.includes(qNorm)) { base = 45000 + Math.max(0, 500 - fTitle.indexOf(qNorm) * 5); tier = 'exact'; }
+    else if (fBrief.includes(qNorm)) { base = 32000 + Math.max(0, 400 - fBrief.indexOf(qNorm)); tier = 'exact'; }
+    else if (fDetail.includes(qNorm)) { base = 22000 + Math.max(0, 300 - fDetail.indexOf(qNorm)); tier = 'exact'; }
+    else if (fMnem.includes(qNorm)) { base = 16000; tier = 'exact'; }
+    else if (fMeta.includes(qNorm)) { base = 12000; tier = 'exact'; }
+
+    if (base > 0) {
+      return { score: base + tokens.length * 100, tier, directHit: true, matchedTokens: tokens };
+    }
+    if (metaOnly) {
+      return { score: 0, tier: 'none', directHit: false, matchedTokens: [] };
+    }
+
+    // Tier 2 / 3: Per-token direct > synonym > tight subsequence > typo
+    const orderedFields = [
+      { text: fTitle, w: 4.0 },
+      { text: fBrief, w: 2.8 },
+      { text: fDetail, w: 1.9 },
+      { text: fMnem, w: 1.5 },
+      { text: fMeta, w: 1.2 },
     ];
     let total = 0;
+    let allDirect = true;
+    let anyFuzzy = false;
+    let anySyn = false;
+    const matchedTokens = [];
+
     for (let i = 0; i < tokens.length; i++) {
-      const sc = scoreTokenInFields(tokens[i], fields);
-      if (sc <= 0) return 0;
-      total += sc;
+      const tok = tokens[i];
+      let tokBest = 0;
+      let tokKind = 'none';
+
+      // Direct literal check
+      for (let fi = 0; fi < orderedFields.length; fi++) {
+        const f = orderedFields[fi];
+        if (f.text.includes(tok)) {
+          const sc = Math.round(1200 * f.w);
+          if (sc > tokBest) { tokBest = sc; tokKind = 'direct'; }
+          break;
+        }
+      }
+      // Synonym literal check
+      if (tokKind === 'none' && synMap[tok]) {
+        const cands = synMap[tok].map(stripTagsNorm).filter(Boolean);
+        for (let ci = 0; ci < cands.length; ci++) {
+          for (let fi = 0; fi < orderedFields.length; fi++) {
+            if (orderedFields[fi].text.includes(cands[ci])) {
+              const sc = Math.round(520 * orderedFields[fi].w);
+              if (sc > tokBest) { tokBest = sc; tokKind = 'synonym'; }
+              break;
+            }
+          }
+        }
+      }
+      // Tight subsequence (no scattered sentence jumps)
+      if (tokKind === 'none') {
+        for (let fi = 0; fi < orderedFields.length; fi++) {
+          const sub = findTightSubsequence(tok, orderedFields[fi].text);
+          if (sub) {
+            const sc = Math.max(25, Math.round((85 - (sub.span - tok.length) * 6) * orderedFields[fi].w * 0.4));
+            if (sc > tokBest) { tokBest = sc; tokKind = 'fuzzy'; }
+            break;
+          }
+        }
+      }
+      // Alphanumeric typo tolerance
+      if (tokKind === 'none' && /^[a-z0-9]{3,}$/.test(tok)) {
+        const maxD = tok.length >= 6 ? 2 : 1;
+        const words = fAll.match(/[a-z0-9]{2,}/g) || [];
+        for (let wi = 0; wi < words.length; wi++) {
+          const d = editDist(tok, words[wi]);
+          if (d <= maxD) { tokBest = d === 1 ? 60 : 35; tokKind = 'fuzzy'; break; }
+        }
+      }
+
+      if (tokKind === 'none' || tokBest <= 0) {
+        return { score: 0, tier: 'none', directHit: false, matchedTokens: [] };
+      }
+      if (tokKind !== 'direct') allDirect = false;
+      if (tokKind === 'synonym') anySyn = true;
+      if (tokKind === 'fuzzy') anyFuzzy = true;
+      total += tokBest;
+      matchedTokens.push(tok);
     }
-    return total;
+
+    if (allDirect) total += 5000;
+    const outTier = allDirect ? 'direct' : (anyFuzzy ? 'fuzzy' : (anySyn ? 'synonym' : 'direct'));
+    return { score: total, tier: outTier, directHit: allDirect, matchedTokens };
   }
 
-  function getFilteredCards() {
+  function scoreCardMatchDetail(c, rawQuery) {
+    return scoreTextMatch(rawQuery, {
+      title: c.title || '',
+      meta: ((c.ch || '') + ' ' + getChapterName(c.ch) + ' ' + (c.ref || '') + ' ' + (c.mindChips || []).join(' ')),
+      brief: (c.points || []).join(' '),
+      detail: (c.detail || '') + ' ' + (state.notes[c.id] || ''),
+      mnemonic: c.mnemonic || '',
+    });
+  }
+
+  function highlightMatchHtml(text, rawQuery) {
+    const src = String(text || '');
+    const q = String(rawQuery || '').trim();
+    if (!q) return escHtml(src);
+    const tokens = q.split(/[\s+]+/).map(t => t.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
+    if (!tokens.length) return escHtml(src);
+    const escapedTokens = tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const re = new RegExp('(' + escapedTokens.join('|') + ')', 'gi');
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(src)) !== null) {
+      if (m.index > last) out += escHtml(src.slice(last, m.index));
+      out += `<mark class="search-hl">${escHtml(m[0])}</mark>`;
+      last = m.index + m[0].length;
+    }
+    out += escHtml(src.slice(last));
+    return out;
+  }
+
+  function stripSearchHighlights(root) {
+    if (!root) return;
+    $$('mark.search-hl', root).forEach(m => {
+      const p = m.parentNode;
+      if (!p) return;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+    });
+    if (typeof root.normalize === 'function') root.normalize();
+  }
+
+  function highlightElementCrossNodes(el, rawQuery, isFuzzy) {
+    if (!el || !rawQuery) return false;
+    const tokens = String(rawQuery).trim().split(/[\s+]+/).map(t => t.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
+    if (!tokens.length) return false;
+    let hitAny = false;
+    // Collect plain text nodes skipping UI buttons/controls
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+        const p = node.parentElement;
+        if (!p || p.closest('button, input, textarea, select, script, style, svg, .card-tools, .edit-mode-banner, .pt-edit-ctrls, .pt-blank')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    if (!nodes.length) return false;
+
+    const fullText = nodes.map(nd => nd.nodeValue).join('');
+    const lowerText = fullText.toLowerCase();
+    const ranges = [];
+
+    tokens.forEach(tok => {
+      const lt = tok.toLowerCase();
+      let from = 0;
+      let found = false;
+      while (true) {
+        const idx = lowerText.indexOf(lt, from);
+        if (idx < 0) break;
+        ranges.push({ start: idx, end: idx + lt.length, fuzzy: false });
+        from = idx + lt.length;
+        found = true;
+      }
+      if (!found && isFuzzy) {
+        const sub = findTightSubsequence(stripTagsNorm(lt), lowerText);
+        if (sub) {
+          for (let i = 0; i < lt.length; i++) {
+            const p = lowerText.indexOf(lt[i], sub.start + i > 0 ? sub.start : 0);
+            if (p >= sub.start && p <= sub.end) ranges.push({ start: p, end: p + 1, fuzzy: true });
+          }
+        }
+      }
+    });
+    if (!ranges.length) return false;
+
+    // Sort & merge overlapping ranges
+    ranges.sort((a, b) => a.start - b.start || b.end - a.end);
+    const merged = [];
+    ranges.forEach(r => {
+      if (!merged.length || r.start > merged[merged.length - 1].end) merged.push(Object.assign({}, r));
+      else if (r.end > merged[merged.length - 1].end) merged[merged.length - 1].end = r.end;
+    });
+
+    // Apply wraps in reverse document order across text nodes
+    let offsets = [];
+    let acc = 0;
+    nodes.forEach(nd => { offsets.push({ node: nd, start: acc, end: acc + nd.nodeValue.length }); acc += nd.nodeValue.length; });
+
+    for (let ri = merged.length - 1; ri >= 0; ri--) {
+      const rg = merged[ri];
+      for (let oi = offsets.length - 1; oi >= 0; oi--) {
+        const info = offsets[oi];
+        if (info.end <= rg.start || info.start >= rg.end) continue;
+        const localStart = Math.max(0, rg.start - info.start);
+        const localEnd = Math.min(info.node.nodeValue.length, rg.end - info.start);
+        if (localEnd <= localStart) continue;
+        let targetNode = info.node;
+        if (localEnd < targetNode.nodeValue.length) targetNode.splitText(localEnd);
+        if (localStart > 0) targetNode = targetNode.splitText(localStart);
+        const mark = document.createElement('mark');
+        mark.className = 'search-hl' + (rg.fuzzy ? ' is-fuzzy' : '');
+        targetNode.parentNode.insertBefore(mark, targetNode);
+        mark.appendChild(targetNode);
+        hitAny = true;
+      }
+    }
+    return hitAny;
+  }
+
+  function recordRecentSearch(q) {
+    const clean = String(q || '').trim();
+    if (clean.length < 2) return;
+    state.recentSearches = [clean].concat((state.recentSearches || []).filter(x => x !== clean)).slice(0, 8);
+    scheduleSave(200);
+  }
+
+  function renderRecentPop(anchorInput) {
+    const pop = $('#searchRecentPop');
+    if (!pop || !anchorInput) return;
+    const list = state.recentSearches || [];
+    if (!list.length) { pop.classList.remove('open'); return; }
+    const rect = anchorInput.getBoundingClientRect();
+    pop.style.top = (rect.bottom + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - 260, rect.left)) + 'px';
+    pop.style.width = Math.max(240, Math.min(340, rect.width + 24)) + 'px';
+    pop.innerHTML = `<div class="srp-head"><span>最近搜索</span><button type="button" class="srp-clear-all" data-srp-clear-all="1">清空</button></div><div class="srp-list">` +
+      list.map((q, i) => `<div class="srp-item" data-srp-q="${escHtml(q)}"><span>🕒 ${escHtml(q)}</span><button type="button" class="srp-del" data-srp-del="${i}" title="移除">✕</button></div>`).join('') +
+      `</div>`;
+    pop.classList.add('open');
+  }
+
+  function hideRecentPop() {
+    const pop = $('#searchRecentPop');
+    if (pop) pop.classList.remove('open');
+  }
+
+  function getFilteredCardsWithScores() {
     const kw = (state.search || '').trim();
     const scored = [];
-    getAllCards().map(getEffectiveCard).forEach(c => {
-      // When searching, search across ALL chapters automatically!
+    getAllCards().map(getEffectiveCard).forEach((c, idx) => {
       if (!kw && state.activeChapter !== 'all' && c.ch !== state.activeChapter) return;
       if (state.selectedQtypes.length > 0 && !state.selectedQtypes.includes(c.qtype)) return;
       if (state.sourceFilter === 'note' && c.source !== 'note') return;
       if (state.sourceFilter === 'starred' && !state.starred[c.id]) return;
       if (state.sourceFilter === 'unmastered' && state.mastered[c.id]) return;
-      const sc = kw ? scoreCardMatch(c, kw) : 1;
-      if (sc > 0) scored.push({ card: c, score: sc });
+      if (kw) {
+        const res = scoreCardMatchDetail(c, kw);
+        if (res.score > 0) scored.push({ card: c, score: res.score, tier: res.tier, directHit: res.directHit, origIdx: idx });
+      } else {
+        scored.push({ card: c, score: 1, tier: 'none', directHit: false, origIdx: idx });
+      }
     });
-    if (kw) scored.sort((a, b) => b.score - a.score);
-    return scored.map(x => x.card);
+    if (kw) scored.sort((a, b) => (b.score - a.score) || (a.origIdx - b.origIdx));
+    return scored;
   }
 
-  // ===== 4-Level Expandable Mind Map (Inside Collapsible Drawer) =====
+  function getFilteredCards() {
+    return getFilteredCardsWithScores().map(x => x.card);
+  }
+
+  // ===== Master Dock: Editable Confusion Table & Interactive Formula Axis =====
+  function getConfusionRows() {
+    return Array.isArray(state.customConfusion) ? state.customConfusion : CONFUSION_DATA.map(r => r.slice());
+  }
+  function fmtInlineCloze(raw, maskedClass) {
+    const safe = escHtml(raw);
+    return safe.replace(/\{\{([^{}]+)\}\}/g, `<span class="${maskedClass}">$1</span>`);
+  }
+  function renderConfusionTable() {
+    const tbody = $('#confusionTbody');
+    if (!tbody) return;
+    const rows = getConfusionRows();
+    const maskBtn = $('#posMaskBtn');
+    if (maskBtn) { maskBtn.classList.toggle('active', posMaskOn); maskBtn.textContent = posMaskOn ? '👁 显示全部' : '🙈 遮罩自测'; }
+    const mBtn = $('#posManageBtn');
+    if (mBtn) mBtn.classList.toggle('active', posManageOn);
+    $('#masterDock').classList.toggle('pos-manage-on', posManageOn);
+
+    tbody.innerHTML = rows.map((r, i) => {
+      if (posManageOn) {
+        return `<tr data-pos-idx="${i}">
+          <td><input class="pos-cell-input" data-pos-col="0" value="${escHtml(r[0])}"></td>
+          <td><input class="pos-cell-input" data-pos-col="1" value="${escHtml(r[1])}" placeholder="可用 {{关键词}} 设遮罩"></td>
+          <td><input class="pos-cell-input" data-pos-col="2" value="${escHtml(r[2])}"></td>
+          <td class="pos-manage-only"><button type="button" class="btn btn-sm" style="color:var(--err);" data-pos-del="${i}">删</button></td>
+        </tr>`;
+      }
+      const c1 = posMaskOn ? `<span class="pos-masked">${escHtml(r[1])}</span>` : fmtInlineCloze(r[1], 'pos-masked');
+      const c2 = posMaskOn ? `<span class="pos-masked">${escHtml(r[2])}</span>` : fmtInlineCloze(r[2], 'pos-masked');
+      return `<tr><td><strong>${escHtml(r[0])}</strong></td><td>${c1}</td><td>${c2}</td><td class="pos-manage-only"></td></tr>`;
+    }).join('');
+  }
+
+  function inferFormulaCat(fm) {
+    if (fm.cat) return fm.cat;
+    const t = (fm.name || '') + ' ' + (fm.note || '');
+    if (/比特率|波特率|误码|香农|采样|奇偶/.test(t)) return 'CH2';
+    if (/CAN|134|120Ω|3\.5/i.test(t)) return 'CH4';
+    return '全书';
+  }
+  function getFormulaItems() {
+    if (Array.isArray(state.customFormulas)) return state.customFormulas;
+    return FORMULAS_DATA.map(fm => Object.assign({ cat: inferFormulaCat(fm) }, fm));
+  }
+  function renderFormulaAxis() {
+    const wrap = $('#formulaAxisWrap');
+    const focus = $('#formulaFocusCard');
+    const catBar = $('#formulaCatBar');
+    if (!wrap || !focus) return;
+    const all = getFormulaItems();
+    const cats = ['all'].concat(Array.from(new Set(all.map(x => x.cat || '全书'))));
+    if (catBar) {
+      catBar.innerHTML = cats.map(c => `<button type="button" class="chip ${formulaCatFilter === c ? 'active' : ''}" data-fcat="${escHtml(c)}">${c === 'all' ? '全部' : escHtml(c)}</button>`).join('');
+    }
+    const items = formulaCatFilter === 'all' ? all : all.filter(x => (x.cat || '全书') === formulaCatFilter);
+    if (formulaActiveIdx >= items.length) formulaActiveIdx = 0;
+
+    $$('[data-axis-layout]', $('#masterDock')).forEach(b => b.classList.toggle('active', b.dataset.axisLayout === state.formulaAxisLayout));
+    const fmBtn = $('#formulaMaskBtn');
+    if (fmBtn) { fmBtn.classList.toggle('active', formulaMaskOn); fmBtn.textContent = formulaMaskOn ? '👁 显示全部' : '🙈 遮罩自测'; }
+    const mgBtn = $('#formulaManageBtn');
+    if (mgBtn) mgBtn.classList.toggle('active', formulaManageOn);
+    $('#masterDock').classList.toggle('formula-manage-on', formulaManageOn);
+
+    const layoutCls = state.formulaAxisLayout === 'vertical' ? 'is-vertical' : (state.formulaAxisLayout === 'horizontal' ? 'is-horizontal' : 'is-auto');
+    if (!items.length) {
+      wrap.innerHTML = '<div style="padding:16px;color:var(--text-3);font-size:13px;">该分类暂无公式节点。</div>';
+      focus.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="formula-axis-shell ${layoutCls}">
+        <button type="button" class="axis-arrow-btn prev" id="axisPrevBtn" aria-label="向左滚动">‹</button>
+        <div class="formula-axis-track" id="formulaAxisTrack">
+          ${items.map((fm, i) => `
+            <div class="formula-axis-node ${i === formulaActiveIdx ? 'active' : ''}" data-fnode="${i}">
+              <span class="mini-tag">${escHtml(fm.cat || '全书')}</span>
+              <div style="font-weight:800;font-size:13.5px;margin-bottom:3px;">${escHtml(fm.name)}</div>
+              <div class="formula-expr">${formulaMaskOn ? `<span class="formula-masked">${renderMath(fm.expr)}</span>` : renderMath(fm.expr)}</div>
+            </div>
+          `).join('')}
+        </div>
+        <button type="button" class="axis-arrow-btn next" id="axisNextBtn" aria-label="向右滚动">›</button>
+      </div>
+    `;
+    const cur = items[formulaActiveIdx];
+    const realIdx = all.indexOf(cur);
+    if (formulaManageOn) {
+      focus.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;">
+          <input class="pos-cell-input" data-fedit="name" data-fidx="${realIdx}" value="${escHtml(cur.name)}" placeholder="节点名称">
+          <input class="pos-cell-input" data-fedit="cat" data-fidx="${realIdx}" value="${escHtml(cur.cat || '全书')}" placeholder="章节标签">
+          <input class="pos-cell-input" data-fedit="expr" data-fidx="${realIdx}" value="${escHtml(cur.expr)}" placeholder="公式或数字">
+          <input class="pos-cell-input" data-fedit="note" data-fidx="${realIdx}" value="${escHtml(cur.note || '')}" placeholder="说明">
+        </div>
+        <div style="margin-top:6px;display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" style="color:var(--err);" data-fdel="${realIdx}">删除此节点</button>
+        </div>
+      `;
+    } else {
+      focus.innerHTML = `<strong>${escHtml(cur.name)}</strong> <span class="badge">${escHtml(cur.cat || '全书')}</span>
+        <div class="formula-expr" style="font-size:15px;margin:5px 0;">${formulaMaskOn ? `<span class="formula-masked">${renderMath(cur.expr)}</span>` : renderMath(cur.expr)}</div>
+        <div style="color:var(--text-2);font-size:13px;">${escHtml(cur.note || '')}</div>`;
+    }
+  }
+
+  // ===== 4-Level Expandable Mind Map =====
   function renderMindMap(cards) {
     const body = $('#mindmapBody');
     if (!cards.length) {
@@ -515,27 +1441,29 @@ APP_JS = r"""
     `;
   }
 
-
   // ===== Left Overall Course Structure Tree =====
-  let activeSpyCardId = null;
   function renderStructTree() {
     const tree = $('#structTree');
     if (!tree) return;
     const all = getAllCards().map(getEffectiveCard);
+    const anyOpen = CHAPTERS.some(ch => state.structOpenChs[ch.id] !== undefined ? !!state.structOpenChs[ch.id] : state.activeChapter === ch.id);
+    const expBtn = $('#sidebarExpandCardsBtn');
+    if (expBtn) expBtn.textContent = anyOpen ? '收起题目' : '展开题目';
+
     tree.innerHTML = CHAPTERS.map(ch => {
       const chCards = all.filter(c => c.ch === ch.id);
       const isCurCh = state.activeChapter === ch.id;
       const isOpen = state.structOpenChs[ch.id] !== undefined ? !!state.structOpenChs[ch.id] : isCurCh;
       const doneCnt = chCards.filter(c => state.mastered[c.id]).length;
       const itemsHtml = isOpen ? `<div class="struct-items">` + chCards.map(c => `
-        <button type="button" class="struct-item ${state.mastered[c.id] ? 'done' : ''} ${activeSpyCardId === c.id ? 'active' : ''}" data-tree-jump="${c.id}" data-tree-ch="${ch.id}" title="${escHtml(c.title)}">
+        <button type="button" class="struct-item ${state.mastered[c.id] ? 'done' : ''} ${activeSpyCardId === c.id ? 'active' : ''}" data-tree-jump="${c.id}" data-tree-ch="${ch.id}" data-tip="${escHtml(c.title)}">
           <span class="struct-dot"></span>
           <span class="struct-item-txt">${escHtml(c.title)}</span>
         </button>
       `).join('') + `</div>` : '';
       return `
         <div class="struct-ch">
-          <button type="button" class="struct-ch-btn ${isCurCh ? 'active' : ''}" data-tree-toggle="${ch.id}">
+          <button type="button" class="struct-ch-btn ${isCurCh ? 'active' : ''}" data-tree-toggle="${ch.id}" data-tip="${escHtml(ch.code + ' ' + ch.name + '（' + ch.weight + '）')}">
             <span>${isOpen ? '▾' : '▸'} ${escHtml(ch.code)} ${escHtml(ch.name)}</span>
             <span class="struct-ch-wt">${doneCnt}/${chCards.length}</span>
           </button>
@@ -543,10 +1471,31 @@ APP_JS = r"""
         </div>
       `;
     }).join('');
+    prevActiveSubBtn = $('.struct-item.active', tree);
+  }
+
+  function closeMobileSidebar() {
+    const sb = $('#structSidebar');
+    const ov = $('#sidebarOverlay');
+    if (sb) sb.classList.remove('mobile-open');
+    if (ov) ov.classList.remove('open');
+  }
+
+  function updateSidebarLocPill(cardId) {
+    const pill = $('#sidebarLocPill');
+    if (!pill) return;
+    if (!cardId) {
+      pill.textContent = `📍 ${getChapterName(state.activeChapter === 'all' ? 'ch1' : state.activeChapter)} · 浏览中`;
+      return;
+    }
+    const c = getAllCards().map(getEffectiveCard).find(x => x.id === cardId);
+    if (!c) return;
+    pill.textContent = `📍 ${getChapterName(c.ch)} · ${c.title}`;
   }
 
   let scrollTopRaf = null;
   function smoothScrollToTop() {
+    stopSmoothWheel();
     if (scrollTopRaf) cancelAnimationFrame(scrollTopRaf);
     const startY = window.scrollY || document.documentElement.scrollTop || 0;
     if (startY <= 0) return;
@@ -559,9 +1508,8 @@ APP_JS = r"""
     function step(now) {
       const p = Math.min(1, Math.max(0.08, (now - t0) / dur));
       window.scrollTo(0, Math.round(startY * (1 - easeOutExpo(p))));
-      if (p < 1) {
-        scrollTopRaf = requestAnimationFrame(step);
-      } else {
+      if (p < 1) scrollTopRaf = requestAnimationFrame(step);
+      else {
         window.scrollTo(0, 0);
         htmlEl.style.scrollBehavior = prevBehavior;
         scrollTopRaf = null;
@@ -570,147 +1518,277 @@ APP_JS = r"""
     step(t0);
   }
 
-  // ===== Render Unified Accordion Study Cards =====
+  function buildCardHtml(c, qMap, searchMeta) {
+    const st = localCardState[c.id] || {};
+    const isCollapsed = searchMeta ? false : !!state.collapsedCards[c.id];
+    const showDetail = st.detail !== undefined ? st.detail : state.globalDetail;
+    const clozeOn = st.cloze !== undefined ? st.cloze : state.globalCloze;
+    const blindOn = st.blind !== undefined ? st.blind : state.globalBlind;
+    const isMastered = !!state.mastered[c.id];
+    const isStarred = !!state.starred[c.id];
+    const isCustom = String(c.id).startsWith('custom-');
+    const noteText = state.notes[c.id] || '';
+    const isEdit = !!st.edit;
+
+    const pointsHtml = (c.points || []).map((pt, idx) => `
+      <div class="pt-row" data-pt-idx="${idx}">
+        <span class="pt-num">${CIRCLE_NUMS[idx] || (idx + 1)}</span>
+        <div class="pt-text" ${isEdit ? 'contenteditable="true"' : ''} data-edit-pt="${idx}">${renderMath(pt)}</div>
+        ${isEdit ? `
+          <span class="pt-edit-ctrls">
+            <button type="button" class="pt-edit-btn" data-pt-move="${idx}:-1" title="上移">↑</button>
+            <button type="button" class="pt-edit-btn" data-pt-move="${idx}:1" title="下移">↓</button>
+            <button type="button" class="pt-edit-btn del" data-pt-del="${idx}" title="删除本条要点">✕</button>
+          </span>
+        ` : ''}
+      </div>
+    `).join('');
+
+    const visTag = c.visual ? (c.visual.type === 'lab' || c.visual.labId ? '🧪 含交互动画' : '📊 含结构图') : '';
+    const searchBadge = searchMeta
+      ? `<span class="badge badge-search-tier ${searchMeta.tier === 'fuzzy' ? 'is-fuzzy' : ''}" data-search-toggle="locate">${escHtml(getChapterName(c.ch))} · ${searchMeta.directHit ? '直接匹配' : (searchMeta.tier === 'synonym' ? '同义相关' : '模糊相关')} · 点击定位 ↵</span>`
+      : '';
+
+    return `
+      <article class="study-card ${isCollapsed ? 'collapsed' : ''} ${isEdit ? 'is-editing' : ''} ${c.source === 'note' ? 'is-note' : ''} ${isMastered ? 'is-mastered' : ''} ${showDetail ? 'show-detail' : ''} ${clozeOn ? 'cloze-on' : ''} ${blindOn ? 'blind-on' : ''} ${st.note || noteText ? 'show-note' : ''} ${searchMeta ? 'search-hit-card' : ''}" id="card-${c.id}" data-card-id="${c.id}">
+        <div class="card-head" data-toggle-card="${c.id}">
+          <div class="card-head-main">
+            <div class="card-badges">
+              ${searchBadge}
+              <span class="badge badge-qtype">${escHtml(qMap[c.qtype] || c.qtype)}</span>
+              ${c.freq ? `<span class="badge badge-freq">${escHtml(c.freq)}</span>` : ''}
+              ${c.source === 'note' ? `<span class="badge badge-note">✍️ 补充/差异</span>` : ''}
+              ${visTag ? `<span class="badge badge-vis">${visTag}</span>` : ''}
+              <span class="badge badge-ref">${escHtml(c.ref || '')}</span>
+            </div>
+            <h3 class="card-title" ${isEdit ? 'contenteditable="true"' : ''} data-edit-title="1">${escHtml(c.title)}</h3>
+          </div>
+          <div class="card-head-right">
+            <button type="button" class="btn btn-sm ${isStarred ? 'active' : ''}" data-act="star" title="收藏">${isStarred ? '⭐' : '☆'}</button>
+            <button type="button" class="btn btn-sm ${isMastered ? 'active' : ''}" data-act="master" title="标记掌握">${isMastered ? '✅' : '⬜'}</button>
+            <span class="chevron" title="展开或收缩">▾</span>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-tools">
+            <button type="button" class="btn btn-sm ${showDetail ? 'active' : ''}" data-act="detail">${showDetail ? '📖 完整原文' : '⚡ 速背要点'}</button>
+            <button type="button" class="btn btn-sm ${clozeOn ? 'active' : ''}" data-act="cloze">🔍 挖空</button>
+            <button type="button" class="btn btn-sm ${blindOn ? 'active' : ''}" data-act="blind">🙈 盲背</button>
+            <button type="button" class="btn btn-sm ${st.note ? 'active' : ''}" data-act="note">📝 批注</button>
+            <button type="button" class="btn btn-sm ${isEdit ? 'active' : ''}" data-act="edit">${isEdit ? '💾 保存' : '✏️ 编辑'}</button>
+            ${isCustom ? `<button type="button" class="btn btn-sm" style="color:var(--err);" data-act="del">🗑️ 删除</button>` : ''}
+          </div>
+
+          ${isEdit ? `<div class="edit-mode-banner"><span>✏️ 编辑模式：选中文字可设/删挖空，光标点入挖空可直接移除，点「保存」生效。</span><div class="edit-cloze-bar"><button type="button" class="btn btn-sm btn-primary" data-edit-act="make-cloze">🕳️ 设为挖空</button><button type="button" class="btn btn-sm" data-edit-act="remove-cloze">🧹 移除挖空</button><button type="button" class="btn btn-sm" data-edit-act="clear-all-cloze">🗑️ 清空本卡挖空</button>${!isCustom && state.cardEdits[c.id] ? '<button type="button" class="btn btn-sm" data-act="reset-card">↩️ 恢复原版</button>' : ''}<button type="button" class="btn btn-sm" data-act="cancel-edit">取消</button></div></div>` : ''}
+
+          <div class="brief-body">${pointsHtml}</div>
+          ${isEdit ? `<div class="add-pt-row"><button type="button" class="btn btn-sm btn-primary" data-pt-add="1">＋ 添加一条要点</button></div>` : ''}
+
+          ${isEdit
+            ? `<div class="mnemonic-strip"><strong>💡 助记（可自由修改，留空则隐藏）：</strong><input type="text" class="mnemonic-edit-input" data-edit-mnemonic="1" value="${escHtml(c.mnemonic || '')}" placeholder="输入你的记忆口诀或避坑提示..."></div>`
+            : (c.mnemonic ? `<div class="mnemonic-strip"><strong>💡 助记：</strong>${escHtml(c.mnemonic)}</div>` : '')
+          }
+
+          <div class="detail-content" ${isEdit ? 'contenteditable="true"' : ''} data-edit-detail="1">
+            ${renderMath(c.detail || '<p>暂无补充原文说明。</p>')}
+          </div>
+
+          ${renderVisualHtml(c, st)}
+
+          <div class="note-drawer">
+            <textarea class="note-textarea" data-note-input="${c.id}" placeholder="个人批注或补充例题（自动保存）...">${escHtml(noteText)}</textarea>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function mountVisualsIn(root) {
+    $$('.study-card:not(.collapsed) .inline-visual:not(.vis-collapsed) .car3d-mount', root).forEach(mount => {
+      mountCar3dViewer(mount, Number(mount.dataset.car3dIdx || 0));
+    });
+    $$('.study-card:not(.collapsed) .inline-visual:not(.vis-collapsed) .card-lab-mount', root).forEach(mount => {
+      mountLabInto(mount, mount.dataset.labMount, 'card-' + mount.dataset.cardId);
+    });
+    enhanceSvgFrames(root);
+  }
+
+  function applyFocusedSearchCard(cardEl, kw, tier) {
+    const isFuzzy = tier === 'fuzzy';
+    const cid = cardEl.dataset.cardId;
+    const isExpanded = searchExpandAll || !!searchCardExpanded[cid];
+    cardEl.classList.add('search-focused');
+    cardEl.classList.toggle('search-expanded', isExpanded);
+
+    const titleEl = $('.card-title', cardEl);
+    const titleHit = titleEl ? highlightElementCrossNodes(titleEl, kw, isFuzzy) : false;
+
+    const refEl = $('.badge-ref', cardEl);
+    if (refEl) highlightElementCrossNodes(refEl, kw, isFuzzy);
+
+    let bodyHit = false;
+    $$('.pt-row', cardEl).forEach(row => {
+      const txt = $('.pt-text', row);
+      const hit = txt ? highlightElementCrossNodes(txt, kw, isFuzzy) : false;
+      row.classList.toggle('s-hit-block', hit);
+      if (hit) bodyHit = true;
+    });
+
+    const mnEl = $('.mnemonic-strip', cardEl);
+    let mnHit = false;
+    if (mnEl) {
+      mnHit = highlightElementCrossNodes(mnEl, kw, isFuzzy);
+      mnEl.classList.toggle('s-hit-block', mnHit);
+      if (mnHit) bodyHit = true;
+    }
+
+    const detEl = $('.detail-content', cardEl);
+    let detHit = false;
+    if (detEl) {
+      $$('p', detEl).forEach(p => {
+        const hit = highlightElementCrossNodes(p, kw, isFuzzy);
+        p.classList.toggle('s-hit-block', hit);
+        if (hit) detHit = true;
+      });
+      if (detHit) {
+        cardEl.classList.add('show-detail');
+        bodyHit = true;
+      }
+    }
+
+    // If ONLY title/meta matched, collapse body cleanly in focused mode
+    if (!bodyHit && !isExpanded && titleHit) {
+      cardEl.classList.add('collapsed');
+    } else if (!bodyHit && !isExpanded) {
+      cardEl.classList.add('collapsed');
+    }
+
+    // Add per-card expand toggle bar inside body
+    const body = $('.card-body', cardEl);
+    if (body && !$('.search-more-bar', body)) {
+      const bar = document.createElement('div');
+      bar.className = 'search-more-bar';
+      bar.innerHTML = `<button type="button" class="search-more-btn" data-search-toggle="expand">${isExpanded ? '仅看命中段 ▴' : '··· 展开完整卡片 ▾'}</button>`;
+      body.appendChild(bar);
+    }
+  }
+
   function renderStudyContent() {
-    const cards = getFilteredCards();
+    const kwActive = (state.search || '').trim();
+    const scored = getFilteredCardsWithScores();
+    const cards = scored.map(x => x.card);
     renderMindMap(cards);
     renderStructTree();
+    updateMasteryPill();
 
-    // Update expand/collapse-all button label
     const allCollapsed = cards.length > 0 && cards.every(c => state.collapsedCards[c.id]);
     const expBtn = $('#toggleAllCardsBtn');
     if (expBtn) expBtn.textContent = allCollapsed ? '展开全部考点' : '收起全部考点';
 
-    const list = $('#cardsList');
-    if (!cards.length) {
-      list.innerHTML = `<div class="study-card" style="text-align:center;padding:34px 20px;color:var(--text-3);">没有匹配的知识点，试试清空搜索或切换章节/筛选条件。</div>`;
-      return;
-    }
-
+    const bannerHost = $('#searchBannerHost');
+    const searchList = $('#searchResultsList');
+    const normalList = $('#cardsList');
     const qMap = {};
     QTYPES.forEach(q => { qMap[q.id] = q.label; });
 
-    const kwActive = (state.search || '').trim();
-    const searchBanner = kwActive
-      ? `<div class="search-status-bar"><span>🔍 全书模糊搜索「${escHtml(kwActive)}」：找到 ${cards.length} 个相关考点（按匹配度排序）</span><button type="button" class="btn btn-sm" id="clearSearchBtn">清空搜索</button></div>`
-      : '';
+    if (kwActive) {
+      if (!preSearchAnchor) {
+        preSearchAnchor = { scrollY: window.scrollY || 0, activeChapter: state.activeChapter };
+      }
+      normalList.hidden = true;
+      searchList.hidden = false;
+      const directCnt = scored.filter(x => x.directHit).length;
+      const relCnt = scored.length - directCnt;
+      bannerHost.innerHTML = `<div class="search-status-bar"><span>🔍 全书搜索「${escHtml(kwActive)}」：共 ${scored.length} 项（直接 ${directCnt} · 相关 ${relCnt}，按匹配度降序）</span><div style="display:inline-flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" id="searchExpandAllBtn">${searchExpandAll ? '仅看命中段' : '展开全部结果'}</button><button type="button" class="btn btn-sm" id="clearSearchBtn">清空搜索</button></div></div>`;
+      if (!scored.length) {
+        searchList.innerHTML = `<div class="study-card" style="text-align:center;padding:34px 20px;color:var(--text-3);">未找到与「${escHtml(kwActive)}」匹配的考点，试试其他关键词、缩写或章节号（如 CH4）。</div>`;
+        return;
+      }
+      searchList.innerHTML = scored.map(item => buildCardHtml(item.card, qMap, item)).join('');
+      $$('.study-card', searchList).forEach((el, i) => applyFocusedSearchCard(el, kwActive, scored[i].tier));
+      mountVisualsIn(searchList);
+      return;
+    }
 
-    list.innerHTML = searchBanner + cards.map(c => {
-      const st = localCardState[c.id] || {};
-      const isCollapsed = !!state.collapsedCards[c.id];
-      const showDetail = st.detail !== undefined ? st.detail : state.globalDetail;
-      const clozeOn = st.cloze !== undefined ? st.cloze : state.globalCloze;
-      const blindOn = st.blind !== undefined ? st.blind : state.globalBlind;
-      const isMastered = !!state.mastered[c.id];
-      const isStarred = !!state.starred[c.id];
-      const isCustom = String(c.id).startsWith('custom-');
-      const noteText = state.notes[c.id] || '';
-      const isEdit = !!st.edit;
+    // Normal mode
+    bannerHost.innerHTML = '';
+    searchList.hidden = true;
+    searchList.innerHTML = '';
+    normalList.hidden = false;
 
-      const pointsHtml = (c.points || []).map((pt, idx) => `
-        <div class="pt-row" data-pt-idx="${idx}">
-          <span class="pt-num">${CIRCLE_NUMS[idx] || (idx + 1)}</span>
-          <div class="pt-text" ${isEdit ? 'contenteditable="true"' : ''} data-edit-pt="${idx}">${renderMath(pt)}</div>
-          <div class="pt-blank">
-            <span class="pt-blank-line"></span>
-            <span>点击展开核对</span>
-          </div>
-          ${isEdit ? `
-            <span class="pt-edit-ctrls">
-              <button type="button" class="pt-edit-btn" data-pt-move="${idx}:-1" title="上移">↑</button>
-              <button type="button" class="pt-edit-btn" data-pt-move="${idx}:1" title="下移">↓</button>
-              <button type="button" class="pt-edit-btn del" data-pt-del="${idx}" title="删除本条要点">✕</button>
-            </span>
-          ` : ''}
-        </div>
-      `).join('');
+    if (!cards.length) {
+      const emptyMsg = state.sourceFilter === 'starred'
+        ? '⭐ 收藏夹还是空的：在任意考点右上角点「☆」即可收藏，随时在这里集中复习。'
+        : '没有匹配的知识点，试试清空搜索或切换章节/筛选条件。';
+      normalList.innerHTML = `<div class="study-card" style="text-align:center;padding:34px 20px;color:var(--text-3);">${emptyMsg}</div>`;
+      return;
+    }
 
-      const visTag = c.visual ? (c.visual.type === 'lab' || c.visual.labId ? '🧪 含交互动画' : '📊 含结构图') : '';
-
-      return `
-        <article class="study-card ${isCollapsed ? 'collapsed' : ''} ${isEdit ? 'is-editing' : ''} ${c.source === 'note' ? 'is-note' : ''} ${isMastered ? 'is-mastered' : ''} ${showDetail ? 'show-detail' : ''} ${clozeOn ? 'cloze-on' : ''} ${blindOn ? 'blind-on' : ''} ${st.note || noteText ? 'show-note' : ''}" id="card-${c.id}" data-card-id="${c.id}">
-          <div class="card-head" data-toggle-card="${c.id}">
-            <div class="card-head-main">
-              <div class="card-badges">
-                <span class="badge badge-qtype">${escHtml(qMap[c.qtype] || c.qtype)}</span>
-                ${c.freq ? `<span class="badge badge-freq">${escHtml(c.freq)}</span>` : ''}
-                ${c.source === 'note' ? `<span class="badge badge-note">✍️ 补充/差异</span>` : ''}
-                ${visTag ? `<span class="badge badge-vis">${visTag}</span>` : ''}
-                <span class="badge badge-ref">${escHtml(c.ref || '')}</span>
-              </div>
-              <h3 class="card-title" ${isEdit ? 'contenteditable="true"' : ''} data-edit-title="1">${escHtml(c.title)}</h3>
-            </div>
-            <div class="card-head-right">
-              <button type="button" class="btn btn-sm ${isStarred ? 'active' : ''}" data-act="star" title="收藏">${isStarred ? '⭐' : '☆'}</button>
-              <button type="button" class="btn btn-sm ${isMastered ? 'active' : ''}" data-act="master" title="标记掌握">${isMastered ? '✅' : '⬜'}</button>
-              <span class="chevron" title="展开或收缩">▾</span>
-            </div>
-          </div>
-
-          <div class="card-body">
-            <div class="card-tools">
-              <button type="button" class="btn btn-sm ${showDetail ? 'active' : ''}" data-act="detail">${showDetail ? '📖 完整原文' : '⚡ 速背要点'}</button>
-              <button type="button" class="btn btn-sm ${clozeOn ? 'active' : ''}" data-act="cloze">🔍 挖空</button>
-              <button type="button" class="btn btn-sm ${blindOn ? 'active' : ''}" data-act="blind">🙈 盲背</button>
-              <button type="button" class="btn btn-sm ${st.note ? 'active' : ''}" data-act="note">📝 批注</button>
-              <button type="button" class="btn btn-sm ${isEdit ? 'active' : ''}" data-act="edit">${isEdit ? '💾 保存' : '✏️ 编辑'}</button>
-              ${isCustom ? `<button type="button" class="btn btn-sm" style="color:var(--err);" data-act="del">🗑️ 删除</button>` : ''}
-            </div>
-
-            ${isEdit ? `<div class="edit-mode-banner"><span>✏️ 编辑模式：选中文字可设/删挖空，光标点入挖空可直接移除，点「保存」生效。</span><div class="edit-cloze-bar"><button type="button" class="btn btn-sm btn-primary" data-edit-act="make-cloze" title="将当前选中的文字设为挖空">🕳️ 设为挖空</button><button type="button" class="btn btn-sm" data-edit-act="remove-cloze" title="移除当前选区或光标所在处的挖空（保留文字）">🧹 移除挖空</button><button type="button" class="btn btn-sm" data-edit-act="clear-all-cloze" title="移除本卡片内全部挖空（保留文字）">🗑️ 清空本卡挖空</button>${!isCustom && state.cardEdits[c.id] ? '<button type="button" class="btn btn-sm" data-act="reset-card">↩️ 恢复原版</button>' : ''}<button type="button" class="btn btn-sm" data-act="cancel-edit">取消</button></div></div>` : ''}
-
-            <div class="brief-body">${pointsHtml}</div>
-            ${isEdit ? `<div class="add-pt-row"><button type="button" class="btn btn-sm btn-primary" data-pt-add="1">＋ 添加一条要点</button></div>` : ''}
-
-            ${isEdit
-              ? `<div class="mnemonic-strip"><strong>💡 助记（可自由修改，留空则隐藏）：</strong><input type="text" class="mnemonic-edit-input" data-edit-mnemonic="1" value="${escHtml(c.mnemonic || '')}" placeholder="输入你的记忆口诀或避坑提示..."></div>`
-              : (c.mnemonic ? `<div class="mnemonic-strip"><strong>💡 助记：</strong>${escHtml(c.mnemonic)}</div>` : '')
-            }
-
-            <div class="detail-content" ${isEdit ? 'contenteditable="true"' : ''} data-edit-detail="1">
-              ${renderMath(c.detail || '<p>暂无补充原文说明。</p>')}
-            </div>
-
-            ${renderVisualHtml(c, st)}
-
-            <div class="note-drawer">
-              <textarea class="note-textarea" data-note-input="${c.id}" placeholder="个人批注或补充例题（自动保存）...">${escHtml(noteText)}</textarea>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('');
-
-    // Mount all visible interactive labs & 3D car viewers directly inside their cards
-    $$('.study-card:not(.collapsed) .inline-visual:not(.vis-collapsed) .car3d-mount', list).forEach(mount => {
-      mountCar3dViewer(mount, Number(mount.dataset.car3dIdx || 0));
+    normalList.innerHTML = cards.map(c => buildCardHtml(c, qMap, null)).join('');
+    mountVisualsIn(normalList);
+    requestAnimationFrame(() => {
+      cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     });
-    $$('.study-card:not(.collapsed) .inline-visual:not(.vis-collapsed) .card-lab-mount', list).forEach(mount => {
-      mountLabInto(mount, mount.dataset.labMount, 'card-' + mount.dataset.cardId);
-    });
-    enhanceSvgFrames(list);
   }
 
-  // ===== Selection Highlighter & Cloze DOM Helpers =====
+  function exitSearch(opts) {
+    const o = opts || {};
+    const keepCardId = o.keepCardId || null;
+    const savedAnchor = preSearchAnchor;
+    preSearchAnchor = null;
+    state.search = '';
+    searchExpandAll = false;
+    Object.keys(searchCardExpanded).forEach(k => delete searchCardExpanded[k]);
+    if (keepCardId) {
+      const cardObj = getAllCards().find(x => x.id === keepCardId);
+      if (cardObj && state.activeChapter !== 'all' && state.activeChapter !== cardObj.ch) {
+        state.activeChapter = cardObj.ch;
+        state.structOpenChs[cardObj.ch] = true;
+      }
+      delete state.collapsedCards[keepCardId];
+    } else if (o.restoreScroll !== false && savedAnchor) {
+      state.activeChapter = savedAnchor.activeChapter;
+    }
+    renderFilterChips();
+    renderChapterRow();
+    renderStudyContent();
+    if (keepCardId) {
+      const target = $('#card-' + keepCardId);
+      if (target) {
+        requestAnimationFrame(() => {
+          target.scrollIntoView({ behavior: isEnhancedMotion() ? 'smooth' : 'auto', block: 'center' });
+          target.classList.remove('flash-highlight');
+          target.classList.add('flash-highlight');
+          setTimeout(() => target.classList.remove('flash-highlight'), 1400);
+        });
+      }
+    } else if (o.restoreScroll !== false && savedAnchor) {
+      window.scrollTo(0, savedAnchor.scrollY);
+      requestAnimationFrame(() => window.scrollTo(0, savedAnchor.scrollY));
+    }
+    hideRecentPop();
+  }
+
+  // ===== Multi-Line Safe Orthogonal Highlighter & Cloze Engine =====
   const CLOZE_SEL = '.u-cloze, .kw, .diff-kw';
-  const ALL_MARK_SEL = '.u-hl-y, .u-hl-g, .u-hl-p, .u-hl-u, .u-cloze, .kw, .diff-kw';
+  const ALL_MARK_SEL = 'mark.u-hl, span.u-wave, mark.hl-line, span.u-tc, .u-hl-y, .u-hl-g, .u-hl-p, .u-hl-u, .u-cloze, .kw, .diff-kw';
+  const HL_BG_SEL = 'mark.u-hl:not(.hl-line), .u-hl-y, .u-hl-g, .u-hl-p';
+  const WAVE_SEL = 'span.u-wave, mark.hl-line, .u-hl-u';
+  const TC_SEL = 'span.u-tc';
 
   let savedRange = null;
   let savedCardId = null;
   let savedZone = null;
   let savedHlBox = null;
 
-  function nodeToEl(node) {
-    return node ? (node.nodeType === 1 ? node : node.parentElement) : null;
-  }
-
+  function nodeToEl(node) { return node ? (node.nodeType === 1 ? node : node.parentElement) : null; }
   function unwrapEl(el) {
     if (!el || !el.parentNode) return;
-    const parent = el.parentNode;
-    while (el.firstChild) parent.insertBefore(el.firstChild, el);
-    parent.removeChild(el);
+    const p = el.parentNode;
+    while (el.firstChild) p.insertBefore(el.firstChild, el);
+    p.removeChild(el);
   }
-
   function cleanupEmptyMarks(root) {
     if (!root) return;
     $$(ALL_MARK_SEL, root).forEach(sp => {
@@ -719,19 +1797,15 @@ APP_JS = r"""
         else unwrapEl(sp);
       }
     });
-    root.normalize();
+    if (typeof root.normalize === 'function') root.normalize();
   }
-
   function rangeStrictlyIntersects(range, node) {
     const nr = document.createRange();
     nr.selectNodeContents(node);
-    // Range.START_TO_END compares range.end vs nr.start (<= 0 means range ends at/before nr starts)
-    // Range.END_TO_START compares range.start vs nr.end (>= 0 means range starts at/after nr ends)
     if (range.compareBoundaryPoints(Range.START_TO_END, nr) <= 0) return false;
     if (range.compareBoundaryPoints(Range.END_TO_START, nr) >= 0) return false;
     return true;
   }
-
   function getZoneForRange(range, selector) {
     if (!range) return null;
     const sEl = nodeToEl(range.startContainer);
@@ -741,50 +1815,142 @@ APP_JS = r"""
     return (z1 && z1 === z2) ? z1 : null;
   }
 
-  function wrapRangeWithMark(range, zone, cls) {
-    if (!range || range.collapsed || !range.toString().trim() || !zone) {
-      return { ok: false, reason: 'empty' };
-    }
-    const commonEl = nodeToEl(range.commonAncestorContainer);
-    if (!commonEl || !zone.contains(commonEl)) return { ok: false, reason: 'outside' };
-    const sBlk = nodeToEl(range.startContainer) && nodeToEl(range.startContainer).closest('p, li, td, th, h1, h2, h3, h4, div');
-    const eBlk = nodeToEl(range.endContainer) && nodeToEl(range.endContainer).closest('p, li, td, th, h1, h2, h3, h4, div');
-    if (sBlk && eBlk && sBlk !== eBlk) return { ok: false, reason: 'cross-block' };
-
-    if (cls === 'u-cloze') {
-      const existingUserCloze = commonEl.closest('.u-cloze');
-      if (existingUserCloze && zone.contains(existingUserCloze)) {
-        return { ok: false, reason: 'already' };
+  // Strip target ancestors ONLY, preserving & re-wrapping orthogonal inline tags!
+  function splitTextOutOfAncestors(textNode, zone, matchSelector) {
+    let cur = textNode;
+    const preserved = [];
+    let anc = cur.parentElement;
+    while (anc && anc !== zone && zone.contains(anc)) {
+      if (anc.matches && anc.matches(matchSelector)) {
+        // Split anc around cur
+        const parent = anc.parentNode;
+        const before = document.createDocumentFragment();
+        const after = document.createDocumentFragment();
+        let seen = false;
+        Array.from(anc.childNodes).forEach(ch => {
+          if (ch === cur) seen = true;
+          else if (!seen) before.appendChild(ch);
+          else after.appendChild(ch);
+        });
+        if (before.childNodes.length) {
+          const bClone = anc.cloneNode(false); bClone.appendChild(before); parent.insertBefore(bClone, anc);
+        }
+        parent.insertBefore(cur, anc);
+        if (after.childNodes.length) {
+          const aClone = anc.cloneNode(false); aClone.appendChild(after); parent.insertBefore(aClone, anc);
+        }
+        parent.removeChild(anc);
+        anc = cur.parentElement;
+      } else if (anc.matches && anc.matches('mark, span')) {
+        preserved.push(anc.cloneNode(false));
+        const nextParent = anc.parentNode;
+        const before = document.createDocumentFragment();
+        const after = document.createDocumentFragment();
+        let seen = false;
+        Array.from(anc.childNodes).forEach(ch => {
+          if (ch === cur) seen = true;
+          else if (!seen) before.appendChild(ch);
+          else after.appendChild(ch);
+        });
+        if (before.childNodes.length) {
+          const bClone = anc.cloneNode(false); bClone.appendChild(before); nextParent.insertBefore(bClone, anc);
+        }
+        nextParent.insertBefore(cur, anc);
+        if (after.childNodes.length) {
+          const aClone = anc.cloneNode(false); aClone.appendChild(after); nextParent.insertBefore(aClone, anc);
+        }
+        nextParent.removeChild(anc);
+        anc = cur.parentElement;
+      } else {
+        break;
       }
-      const existingBuiltin = commonEl.closest('.kw, .diff-kw');
-      if (existingBuiltin && zone.contains(existingBuiltin) &&
-          existingBuiltin.textContent.trim() === range.toString().trim()) {
-        existingBuiltin.classList.remove('kw', 'diff-kw', 'revealed');
-        existingBuiltin.classList.add('u-cloze');
-        cleanupEmptyMarks(zone);
-        return { ok: true, converted: true };
+    }
+    // Re-wrap preserved orthogonal inline wrappers inside-out
+    preserved.forEach(shell => {
+      if (!cur.parentNode) return;
+      cur.parentNode.insertBefore(shell, cur);
+      shell.appendChild(cur);
+    });
+    return cur;
+  }
+
+  function collectRangeTextSegments(range, scopeEl) {
+    const walker = document.createTreeWalker(scopeEl, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || !rangeStrictlyIntersects(range, node)) return NodeFilter.FILTER_REJECT;
+        const p = node.parentElement;
+        if (!p || p.closest('button, input, textarea, select, script, style, .pt-edit-ctrls, .card-tools')) return NodeFilter.FILTER_REJECT;
+        if (!p.closest('.pt-text, .detail-content, .osi-detail')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const list = [];
+    let nd;
+    while ((nd = walker.nextNode())) {
+      const startOff = nd === range.startContainer ? range.startOffset : 0;
+      const endOff = nd === range.endContainer ? range.endOffset : nd.nodeValue.length;
+      if (endOff > startOff) list.push({ node: nd, startOff, endOff });
+    }
+    return list;
+  }
+
+  function formatRangeByTextNodes(range, cardEl, mode, value) {
+    if (!range || range.collapsed || !cardEl) return 0;
+    const segments = collectRangeTextSegments(range, cardEl);
+    if (!segments.length) return 0;
+    const touchedZones = new Set();
+
+    // Reverse order keeps offsets stable
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const seg = segments[i];
+      let target = seg.node;
+      if (seg.endOff < target.nodeValue.length) target.splitText(seg.endOff);
+      if (seg.startOff > 0) target = target.splitText(seg.startOff);
+      if (!target.nodeValue) continue;
+      const zone = target.parentElement && target.parentElement.closest('.pt-text, .detail-content, .osi-detail');
+      if (!zone) continue;
+      touchedZones.add(zone);
+
+      if (mode === 'clear') {
+        splitTextOutOfAncestors(target, zone, ALL_MARK_SEL);
+      } else if (mode === 'hl') {
+        target = splitTextOutOfAncestors(target, zone, HL_BG_SEL);
+        const mk = document.createElement('mark');
+        mk.className = 'u-hl ' + value;
+        target.parentNode.insertBefore(mk, target);
+        mk.appendChild(target);
+      } else if (mode === 'wave') {
+        const hasWave = !!(target.parentElement && target.parentElement.closest(WAVE_SEL));
+        target = splitTextOutOfAncestors(target, zone, WAVE_SEL);
+        if (!hasWave) {
+          const sp = document.createElement('span');
+          sp.className = 'u-wave hl-line';
+          target.parentNode.insertBefore(sp, target);
+          sp.appendChild(target);
+        }
+      } else if (mode === 'tc') {
+        target = splitTextOutOfAncestors(target, zone, TC_SEL);
+        const sp = document.createElement('span');
+        sp.className = 'u-tc tc-' + value;
+        target.parentNode.insertBefore(sp, target);
+        sp.appendChild(target);
+      } else if (mode === 'custom-tc') {
+        target = splitTextOutOfAncestors(target, zone, TC_SEL);
+        const sp = document.createElement('span');
+        sp.className = 'u-tc';
+        sp.style.color = value;
+        target.parentNode.insertBefore(sp, target);
+        sp.appendChild(target);
+      } else if (mode === 'cloze') {
+        target = splitTextOutOfAncestors(target, zone, CLOZE_SEL);
+        const sp = document.createElement('span');
+        sp.className = 'u-cloze';
+        target.parentNode.insertBefore(sp, target);
+        sp.appendChild(target);
       }
     }
-
-    const span = document.createElement('span');
-    span.className = cls;
-    const frag = range.extractContents();
-    // Avoid nested duplicate marks or nested cloze spans
-    const innerSel = cls === 'u-cloze' ? CLOZE_SEL : ('.' + cls);
-    $$(innerSel, frag).forEach(unwrapEl);
-    span.appendChild(frag);
-    range.insertNode(span);
-
-    // If a new user cloze ended up inside an outer built-in cloze, unwrap the outer built-in cloze cleanly
-    if (cls === 'u-cloze') {
-      let anc = span.parentElement && span.parentElement.closest(CLOZE_SEL);
-      while (anc && zone.contains(anc)) {
-        unwrapEl(anc);
-        anc = span.parentElement && span.parentElement.closest(CLOZE_SEL);
-      }
-    }
-    cleanupEmptyMarks(zone);
-    return { ok: true, span };
+    touchedZones.forEach(z => cleanupEmptyMarks(z));
+    return segments.length;
   }
 
   function removeMarksInRange(range, zone, selector, allowCaret) {
@@ -792,7 +1958,6 @@ APP_JS = r"""
     const targets = new Set();
     const sEl = nodeToEl(range.startContainer);
     const eEl = nodeToEl(range.endContainer);
-
     if (range.collapsed) {
       if (!allowCaret) return 0;
       const hit = sEl && sEl.closest(selector);
@@ -815,6 +1980,7 @@ APP_JS = r"""
   function sanitizeMarkupHtml(el) {
     if (!el) return '';
     const clone = el.cloneNode(true);
+    stripSearchHighlights(clone);
     $$('.revealed', clone).forEach(sp => sp.classList.remove('revealed'));
     cleanupEmptyMarks(clone);
     return clone.innerHTML.trim();
@@ -825,40 +1991,44 @@ APP_JS = r"""
     const tb = $('#hlToolbar');
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !sel.toString().trim()) { tb.style.display = 'none'; return; }
     const range = sel.getRangeAt(0);
-    const zone = getZoneForRange(range, '.pt-text, .detail-content, .osi-detail');
-    const inEditable = zone && zone.closest('[contenteditable="true"]');
-    if (!zone || inEditable) { tb.style.display = 'none'; return; }
-    const cardEl = zone.closest('.study-card');
-    if (!cardEl) { tb.style.display = 'none'; return; }
+    const sEl = nodeToEl(range.startContainer);
+    const eEl = nodeToEl(range.endContainer);
+    const c1 = sEl && sEl.closest('.study-card');
+    const c2 = eEl && eEl.closest('.study-card');
+    if (!c1 || c1 !== c2) { tb.style.display = 'none'; return; }
+    if ((sEl && sEl.closest('[contenteditable="true"]')) || (eEl && eEl.closest('[contenteditable="true"]'))) { tb.style.display = 'none'; return; }
+    const inAllowed = (sEl && sEl.closest('.pt-text, .detail-content, .osi-detail')) || (eEl && eEl.closest('.pt-text, .detail-content, .osi-detail'));
+    if (!inAllowed) { tb.style.display = 'none'; return; }
+
     savedRange = range.cloneRange();
-    savedCardId = cardEl.dataset.cardId;
-    savedZone = zone;
-    savedHlBox = zone.classList.contains('osi-detail') ? zone : null;
+    savedCardId = c1.dataset.cardId;
+    savedZone = c1;
+    savedHlBox = (sEl && sEl.closest('.osi-detail')) || null;
     const rect = savedRange.getBoundingClientRect();
     tb.style.display = 'flex';
-    tb.style.top = Math.max(8, rect.top - 44) + 'px';
-    tb.style.left = Math.min(window.innerWidth - 240, Math.max(8, rect.left + rect.width / 2 - 110)) + 'px';
+    const tbW = Math.min(440, window.innerWidth - 16);
+    tb.style.top = Math.max(8, rect.top - 48) + 'px';
+    tb.style.left = Math.min(window.innerWidth - tbW - 8, Math.max(8, rect.left + rect.width / 2 - tbW / 2)) + 'px';
   }
 
-  function applyHighlight(cls) {
-    if (!savedRange || !savedCardId || !savedZone) return;
+  function applyHighlightAction(mode, value) {
+    if (!savedRange || !savedCardId) return;
     const cardEl = $('#card-' + savedCardId);
-    if (!cardEl || !cardEl.contains(savedZone)) return;
-    let toastMsg = '';
-    if (cls === 'clear') {
-      const removed = removeMarksInRange(savedRange, savedZone, ALL_MARK_SEL, false);
-      toastMsg = removed > 0 ? '已清除高亮与挖空' : '所选区域没有可清除的标记';
+    if (!cardEl) return;
+
+    // Push undo snapshot before mutating DOM
+    if (savedHlBox && savedHlBox.dataset.hlKey) {
+      pushUndoSnapshot('labHighlight', savedHlBox.dataset.hlKey, state.labHighlights[savedHlBox.dataset.hlKey], '图解高亮');
+    } else if (String(savedCardId).startsWith('custom-')) {
+      const c = state.customCards.find(x => x.id === savedCardId);
+      if (c) pushUndoSnapshot('customCard', savedCardId, c, '标注');
     } else {
-      const res = wrapRangeWithMark(savedRange, savedZone, cls);
-      if (!res.ok) {
-        if (res.reason === 'already') showToast('该文字已是挖空');
-        else if (res.reason === 'cross-block') showToast('请在同一段落内划选文字');
-        window.getSelection().removeAllRanges();
-        $('#hlToolbar').style.display = 'none';
-        return;
-      }
-      toastMsg = cls === 'u-cloze' ? '已标记为挖空（开启挖空模式即可隐藏背诵）' : '已标记高亮并自动保存';
+      pushUndoSnapshot('cardEdit', savedCardId, state.cardEdits[savedCardId], '标注');
     }
+
+    const cnt = formatRangeByTextNodes(savedRange, cardEl, mode, value);
+    if (!cnt) { showToast('请在正文或要点区域内划选文字'); return; }
+
     if (savedHlBox && savedHlBox.dataset.hlKey) {
       state.labHighlights[savedHlBox.dataset.hlKey] = sanitizeMarkupHtml(savedHlBox);
       safeSave();
@@ -867,15 +2037,22 @@ APP_JS = r"""
     }
     window.getSelection().removeAllRanges();
     $('#hlToolbar').style.display = 'none';
-    if (toastMsg) showToast(toastMsg);
+    const msgMap = {
+      clear: '已清除选中区域的标记',
+      hl: '已添加荧光高亮（可与波浪线叠加）',
+      wave: '已切换波浪下划线（不覆盖荧光底色）',
+      tc: '已修改文字颜色',
+      'custom-tc': '已应用自定义文字颜色',
+      cloze: '已标记为挖空（开启挖空模式即可隐藏）',
+    };
+    showToast(msgMap[mode] || '已保存标注');
   }
 
   function applyEditClozeAction(action, cardEl) {
     if (!cardEl) return;
     if (action === 'clear-all-cloze') {
-      const zones = $$('.pt-text, .detail-content', cardEl);
       let removed = 0;
-      zones.forEach(z => {
+      $$('.pt-text, .detail-content', cardEl).forEach(z => {
         const hits = $$(CLOZE_SEL, z);
         hits.forEach(unwrapEl);
         removed += hits.length;
@@ -890,37 +2067,22 @@ APP_JS = r"""
       return;
     }
     const range = sel.getRangeAt(0);
-    const zone = getZoneForRange(range, '.pt-text, .detail-content');
-    if (!zone || !cardEl.contains(zone)) {
-      showToast('请在当前编辑卡片的同一条要点或详解正文内选择文字');
-      return;
-    }
     if (action === 'make-cloze') {
-      if (range.collapsed || !range.toString().trim()) {
-        showToast('请先划选要设为挖空的文字');
-        return;
-      }
-      const res = wrapRangeWithMark(range, zone, 'u-cloze');
-      if (res.ok) {
-        sel.removeAllRanges();
-        showToast('已设为挖空（点「保存」生效）');
-      } else if (res.reason === 'already') {
-        showToast('所选文字已是挖空');
-      } else if (res.reason === 'cross-block') {
-        showToast('请在同一段落内划选文字');
-      }
+      if (range.collapsed || !range.toString().trim()) { showToast('请先划选要设为挖空的文字'); return; }
+      const n = formatRangeByTextNodes(range, cardEl, 'cloze', 'u-cloze');
+      if (n > 0) { sel.removeAllRanges(); showToast('已设为挖空（点「保存」生效）'); }
+      else showToast('请在当前编辑卡片的正文内划选文字');
     } else if (action === 'remove-cloze') {
+      const zone = getZoneForRange(range, '.pt-text, .detail-content');
+      if (!zone || !cardEl.contains(zone)) { showToast('请在当前编辑卡片内点选挖空文字'); return; }
       const removed = removeMarksInRange(range, zone, CLOZE_SEL, true);
-      if (removed > 0) {
-        sel.removeAllRanges();
-        showToast(`已移除 ${removed} 处挖空（保留原文，点「保存」生效）`);
-      } else {
-        showToast('当前光标或选区不在挖空标注内');
-      }
+      if (removed > 0) { sel.removeAllRanges(); showToast(`已移除 ${removed} 处挖空（点「保存」生效）`); }
+      else showToast('当前光标或选区不在挖空标注内');
     }
   }
 
   function saveCardDomToEdits(cardId, cardEl) {
+    stripSearchHighlights(cardEl);
     const titleEl = $('[data-edit-title]', cardEl);
     const ptEls = $$('[data-edit-pt]', cardEl);
     const detEl = $('[data-edit-detail]', cardEl);
@@ -2576,7 +3738,7 @@ APP_JS = r"""
     return { M, P, r, dividend, steps, R, T: M + R };
   }
 
-  // ===== Quiz & Wrong-Question Notebook =====
+  // ===== Quiz, Batch Exam Paper, Quiz Directory & Wrong-Question Notebook =====
   const FULL_QUIZ = QUIZ_BANK.map((q, idx) => {
     let ch = q.ch || 'ch2';
     if (!q.ch) {
@@ -2589,54 +3751,104 @@ APP_JS = r"""
     return Object.assign({ id: 'q-' + idx, ch }, q);
   });
 
+  function buildOptionOrder(opts) {
+    const arr = Array.isArray(opts) ? opts : [];
+    const indices = arr.map((_, i) => i);
+    if (indices.length <= 2) return indices;
+    const summaryRe = /以上都|上述均|全选|以上均|皆为|均正确|全都/;
+    const pinned = [];
+    const free = [];
+    indices.forEach(i => {
+      if (summaryRe.test(String(arr[i] || ''))) pinned.push(i);
+      else free.push(i);
+    });
+    for (let i = free.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = free[i]; free[i] = free[j]; free[j] = tmp;
+    }
+    return free.concat(pinned);
+  }
+
+  function gradeQuizPaper(qs, ansMap) {
+    const list = Array.isArray(qs) ? qs : [];
+    let answered = 0;
+    let correct = 0;
+    const wrongIds = [];
+    const results = list.map(q => {
+      const chosen = ansMap && ansMap[q.id] !== undefined ? ansMap[q.id] : undefined;
+      const isAnswered = chosen !== undefined;
+      const isCorrect = isAnswered && chosen === q.ans;
+      if (isAnswered) answered++;
+      if (isCorrect) correct++;
+      else wrongIds.push(q.id);
+      return { id: q.id, chosen, ans: q.ans, isAnswered, isCorrect };
+    });
+    const total = list.length;
+    const accuracy = total ? Math.round((correct / total) * 100) : 0;
+    return { total, answered, correct, accuracy, wrongIds, results };
+  }
+
   function selectQuizMode(mode) {
     activeQuizMode = mode;
     quizUserAns = {};
+    quizOptOrders = {};
     if (mode === 'all') activeQuizList = FULL_QUIZ.slice();
     else if (mode === 'random10') activeQuizList = FULL_QUIZ.slice().sort(() => Math.random() - 0.5).slice(0, 10);
     else if (mode === 'wrong') activeQuizList = FULL_QUIZ.filter(q => state.wrongQuizIds[q.id]);
+    else if (mode === 'fav') activeQuizList = FULL_QUIZ.filter(q => state.favQuizIds[q.id]);
     else activeQuizList = FULL_QUIZ.filter(q => q.ch === mode);
+    activeQuizList.forEach(q => { quizOptOrders[q.id] = buildOptionOrder(q.opts); });
     renderQuizView();
   }
 
   function renderQuizView() {
     const wrongCount = Object.keys(state.wrongQuizIds).filter(k => state.wrongQuizIds[k]).length;
+    const favCount = Object.keys(state.favQuizIds).filter(k => state.favQuizIds[k]).length;
     const modes = [
       { id: 'all', lb: `全部 (${FULL_QUIZ.length})` },
       { id: 'ch1', lb: 'CH1' }, { id: 'ch2', lb: 'CH2' }, { id: 'ch3', lb: 'CH3' }, { id: 'ch4', lb: 'CH4' }, { id: 'ch5', lb: 'CH5' },
       { id: 'random10', lb: '🎲 随机10题' },
+      { id: 'fav', lb: `⭐ 收藏 (${favCount})` },
       { id: 'wrong', lb: `📕 错题本 (${wrongCount})` },
     ];
     $('#quizModeBar').innerHTML = modes.map(m => `<button type="button" class="chip ${activeQuizMode === m.id ? 'active' : ''}" data-qmode="${m.id}">${m.lb}</button>`).join('');
-    if (!activeQuizList.length && activeQuizMode === 'all') activeQuizList = FULL_QUIZ.slice();
+    if (!activeQuizList.length && activeQuizMode === 'all') {
+      activeQuizList = FULL_QUIZ.slice();
+      activeQuizList.forEach(q => { quizOptOrders[q.id] = buildOptionOrder(q.opts); });
+    }
 
     const listEl = $('#quizList');
     if (!activeQuizList.length) {
-      listEl.innerHTML = `<div class="quiz-card" style="text-align:center;color:var(--text-3);padding:32px;">${activeQuizMode === 'wrong' ? '🎉 错题本目前为空！' : '该分类暂无题目。'}</div>`;
+      const msg = activeQuizMode === 'wrong' ? '🎉 错题本目前为空！' : (activeQuizMode === 'fav' ? '⭐ 还没有收藏题目，点击题目右上角「☆」即可收藏。' : '该分类暂无题目。');
+      listEl.innerHTML = `<div class="quiz-card" style="text-align:center;color:var(--text-3);padding:32px;">${msg}</div>`;
       $('#quizScoreSummary').textContent = '';
       return;
     }
 
     let answered = 0, correct = 0;
     activeQuizList.forEach(q => { if (quizUserAns[q.id] !== undefined) { answered++; if (quizUserAns[q.id] === q.ans) correct++; } });
-    $('#quizScoreSummary').textContent = `已答 ${answered}/${activeQuizList.length} · 正确 ${correct} 题`;
+    $('#quizScoreSummary').textContent = `已答 ${answered}/${activeQuizList.length} · 正确 ${correct} 题（选项已智能打乱）`;
 
     listEl.innerHTML = activeQuizList.map((q, idx) => {
       const chosen = quizUserAns[q.id], isDone = chosen !== undefined;
+      const order = quizOptOrders[q.id] || (quizOptOrders[q.id] = buildOptionOrder(q.opts));
+      const isFav = !!state.favQuizIds[q.id];
+      const isWrong = !!state.wrongQuizIds[q.id];
       return `
         <div class="quiz-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
             <span class="badge badge-qtype">${q.ch.toUpperCase()} · 第 ${idx + 1} 题</span>
-            <div style="display:flex;align-items:center;gap:6px;">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm ${isFav ? 'active' : ''}" data-qfav="${q.id}" title="收藏/取消收藏">${isFav ? '⭐ 已收藏' : '☆ 收藏'}</button>
+              <button type="button" class="btn btn-sm ${isWrong ? 'active' : ''}" data-qwrong-toggle="${q.id}" title="手动加入或移出错题本">${isWrong ? '📕 已在错题本' : '＋ 错题本'}</button>
               ${isDone ? `<button type="button" class="btn btn-sm btn-ghost" data-reset-one="${q.id}">↺ 重做此题</button>` : ''}
-              ${state.wrongQuizIds[q.id] ? `<button type="button" class="btn btn-sm btn-ghost" data-remove-wrong="${q.id}">移出错题本 ✓</button>` : ''}
             </div>
           </div>
           <div class="quiz-q-text">${escHtml(q.q.replace(/^\d+\.\s*/, ''))}</div>
           <div class="quiz-opts">
-            ${q.opts.map((opt, oi) => {
-              let cls = isDone ? (oi === q.ans ? 'correct' : (oi === chosen ? 'wrong' : '')) : '';
-              return `<button type="button" class="quiz-opt ${cls}" data-qid="${q.id}" data-oi="${oi}" ${isDone ? 'disabled' : ''}>${String.fromCharCode(65 + oi)}. ${escHtml(opt)}</button>`;
+            ${order.map((origOi, dispIdx) => {
+              let cls = isDone ? (origOi === q.ans ? 'correct' : (origOi === chosen ? 'wrong' : '')) : '';
+              return `<button type="button" class="quiz-opt ${cls}" data-qid="${q.id}" data-oi="${origOi}" ${isDone ? 'disabled' : ''}>${String.fromCharCode(65 + dispIdx)}. ${escHtml(q.opts[origOi])}</button>`;
             }).join('')}
           </div>
           ${isDone ? `<div class="quiz-exp"><strong>${chosen === q.ans ? '✅ 正确' : '❌ 有误（已记入错题本）'}</strong> · ${escHtml(q.exp)}</div>` : ''}
@@ -2645,17 +3857,390 @@ APP_JS = r"""
     }).join('');
   }
 
-  // ===== 3D Flashcards =====
+  // ===== Batch Exam Paper (Default 10 Qs, One-Shot Grading) =====
+  function stopQpTimer() {
+    if (qpTimerId) { clearInterval(qpTimerId); qpTimerId = null; }
+  }
+  function startQpTimer() {
+    stopQpTimer();
+    qpTimerId = setInterval(() => {
+      qpElapsedSec++;
+      const el = $('#qpTimerBadge');
+      if (el) el.textContent = '⏱️ ' + formatClock(qpElapsedSec);
+    }, 1000);
+  }
+  function generateQuizPaper() {
+    const scope = ($('#qpScopeSelect') && $('#qpScopeSelect').value) || 'all';
+    const count = Number(($('#qpCountSelect') && $('#qpCountSelect').value) || 10);
+    let pool = FULL_QUIZ.slice();
+    if (scope === 'fav') pool = pool.filter(q => state.favQuizIds[q.id]);
+    else if (scope === 'wrong') pool = pool.filter(q => state.wrongQuizIds[q.id]);
+    else if (scope !== 'all') pool = pool.filter(q => q.ch === scope);
+    if (!pool.length) {
+      showToast(scope === 'fav' ? '收藏夹为空，先收藏几道题吧' : (scope === 'wrong' ? '错题本为空' : '该范围暂无题目'));
+      return;
+    }
+    pool.sort(() => Math.random() - 0.5);
+    qpQuestions = pool.slice(0, Math.min(count, pool.length));
+    qpOptOrders = {};
+    qpQuestions.forEach(q => { qpOptOrders[q.id] = buildOptionOrder(q.opts); });
+    qpAnswers = {};
+    qpGraded = null;
+    qpFilterWrongOnly = false;
+    qpPendingConfirmSubmit = false;
+    qpElapsedSec = 0;
+    startQpTimer();
+    renderQuizPaper();
+  }
+
+  function renderQuizPaper() {
+    if (!qpQuestions.length) {
+      generateQuizPaper();
+      return;
+    }
+    const tb = $('#qpTimerBadge');
+    if (tb) tb.textContent = '⏱️ ' + formatClock(qpElapsedSec);
+
+    const sheetGrid = $('#qpSheetGrid');
+    const submitBar = $('#qpSubmitBar');
+    const resSum = $('#qpResultSummary');
+    const listEl = $('#qpList');
+    if (sheetGrid) {
+      sheetGrid.innerHTML = qpQuestions.map((q, i) => {
+        let cls = '';
+        if (qpGraded) {
+          const r = qpGraded.results[i];
+          cls = r.isCorrect ? 'is-correct' : 'is-wrong';
+        } else if (qpAnswers[q.id] !== undefined) {
+          cls = 'is-answered';
+        }
+        return `<button type="button" class="qp-sheet-btn ${cls}" data-qp-jump="${i}">${i + 1}</button>`;
+      }).join('');
+    }
+
+    const ansCnt = qpQuestions.filter(q => qpAnswers[q.id] !== undefined).length;
+    const unanswered = qpQuestions.length - ansCnt;
+
+    if (submitBar) {
+      if (qpGraded) {
+        submitBar.innerHTML = `
+          <button type="button" class="btn btn-sm ${qpFilterWrongOnly ? 'active' : ''}" id="qpWrongOnlyBtn">仅看错题 (${qpGraded.wrongIds.length})</button>
+          <button type="button" class="btn btn-sm" id="qpRedoSameBtn">↺ 重做本卷</button>
+          <button type="button" class="btn btn-sm btn-primary" id="qpNewPaperBtn">🎲 重组新卷</button>
+        `;
+      } else {
+        submitBar.innerHTML = `
+          <span style="font-size:12.5px;color:var(--text-2);font-weight:700;">已作答 ${ansCnt}/${qpQuestions.length}</span>
+          <button type="button" class="btn btn-sm btn-primary" id="qpSubmitBtn">${qpPendingConfirmSubmit ? `⚠️ 还有 ${unanswered} 题未答，再点确认提交` : '✓ 提交判卷'}</button>
+          ${qpPendingConfirmSubmit ? `<button type="button" class="btn btn-sm" id="qpCancelSubmitBtn">继续作答</button>` : ''}
+        `;
+      }
+    }
+
+    if (resSum) {
+      if (qpGraded) {
+        resSum.innerHTML = `<div class="qp-summary-card">
+          <div>
+            <strong style="font-size:16px;color:var(--accent-text);">🎉 得分：${qpGraded.correct} / ${qpGraded.total}（正确率 ${qpGraded.accuracy}%）</strong>
+            <div style="font-size:12.5px;color:var(--text-2);">用时 ${formatClock(qpElapsedSec)} · ${qpGraded.wrongIds.length ? `${qpGraded.wrongIds.length} 道错题/未答题已自动加入错题本` : '满分通关！'}</div>
+          </div>
+        </div>`;
+      } else {
+        resSum.innerHTML = '';
+      }
+    }
+
+    const displayItems = qpQuestions.map((q, i) => ({ q, i })).filter(({ i }) => !qpGraded || !qpFilterWrongOnly || !qpGraded.results[i].isCorrect);
+    if (listEl) {
+      listEl.innerHTML = displayItems.map(({ q, i }) => {
+        const chosen = qpAnswers[q.id];
+        const order = qpOptOrders[q.id] || (qpOptOrders[q.id] = buildOptionOrder(q.opts));
+        const res = qpGraded ? qpGraded.results[i] : null;
+        return `
+          <div class="quiz-card" id="qp-q-${i}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+              <span class="badge badge-qtype">${q.ch.toUpperCase()} · 第 ${i + 1} 题</span>
+              <span class="badge ${res ? (res.isCorrect ? 'badge-ok' : 'badge-warn') : ''}">${res ? (res.isCorrect ? '✅ 正确' : (res.isAnswered ? '❌ 答错' : '⬜ 未答')) : (chosen !== undefined ? '已选' : '未选')}</span>
+            </div>
+            <div class="quiz-q-text">${escHtml(q.q.replace(/^\d+\.\s*/, ''))}</div>
+            <div class="quiz-opts">
+              ${order.map((origOi, dispIdx) => {
+                let cls = '';
+                if (qpGraded) {
+                  if (origOi === q.ans) cls = 'correct';
+                  else if (origOi === chosen) cls = 'wrong';
+                } else if (origOi === chosen) {
+                  cls = 'correct';
+                }
+                return `<button type="button" class="quiz-opt ${cls}" data-qp-qid="${q.id}" data-qp-oi="${origOi}" ${qpGraded ? 'disabled' : ''}>${String.fromCharCode(65 + dispIdx)}. ${escHtml(q.opts[origOi])}</button>`;
+              }).join('')}
+            </div>
+            ${qpGraded ? `<div class="quiz-exp"><strong>解析：</strong>${escHtml(q.exp)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // ===== Quiz Directory & Wrong-Book Manager =====
+  function renderQuizDirectory() {
+    const fBar = $('#qdirFilterBar');
+    const wrongCnt = Object.keys(state.wrongQuizIds).filter(k => state.wrongQuizIds[k]).length;
+    const favCnt = Object.keys(state.favQuizIds).filter(k => state.favQuizIds[k]).length;
+    if (fBar) {
+      fBar.innerHTML = [
+        { id: 'all', lb: `全部 (${FULL_QUIZ.length})` },
+        { id: 'fav', lb: `⭐ 仅收藏 (${favCnt})` },
+        { id: 'wrong', lb: `📕 仅错题 (${wrongCnt})` },
+      ].map(x => `<button type="button" class="chip ${qdirFilter === x.id ? 'active' : ''}" data-qdir-f="${x.id}">${x.lb}</button>`).join('');
+    }
+
+    const q = (qdirQuery || '').trim();
+    const rows = [];
+    FULL_QUIZ.forEach((item, idx) => {
+      if (qdirCh !== 'all' && item.ch !== qdirCh) return;
+      if (qdirFilter === 'fav' && !state.favQuizIds[item.id]) return;
+      if (qdirFilter === 'wrong' && !state.wrongQuizIds[item.id]) return;
+      if (q) {
+        const res = scoreTextMatch(q, {
+          title: item.q,
+          meta: item.ch + ' ' + getChapterName(item.ch),
+          brief: (item.opts || []).join(' '),
+          detail: item.exp || '',
+        });
+        if (res.score > 0) rows.push({ item, score: res.score, idx });
+      } else {
+        rows.push({ item, score: 1, idx });
+      }
+    });
+    if (q) rows.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+
+    const listEl = $('#qdirList');
+    if (!listEl) return;
+    if (!rows.length) {
+      listEl.innerHTML = `<div class="quiz-card" style="text-align:center;color:var(--text-3);padding:28px;">没有符合条件的题目。</div>`;
+      return;
+    }
+    listEl.innerHTML = rows.map(({ item }) => {
+      const isFav = !!state.favQuizIds[item.id];
+      const isWrong = !!state.wrongQuizIds[item.id];
+      const open = !!qdirOpenExp[item.id];
+      return `
+        <div class="qdir-item">
+          <div class="qdir-head">
+            <span class="badge badge-qtype">${item.ch.toUpperCase()} · ${escHtml(item.id)}</span>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              <button type="button" class="btn btn-sm ${isFav ? 'active' : ''}" data-qdir-fav="${item.id}">${isFav ? '⭐ 已收藏' : '☆ 收藏'}</button>
+              <button type="button" class="btn btn-sm ${isWrong ? 'active' : ''}" data-qdir-wrong="${item.id}">${isWrong ? '📕 移出错题' : '＋ 错题本'}</button>
+              <button type="button" class="btn btn-sm" data-qdir-exp="${item.id}">${open ? '收起解析' : '查看答案'}</button>
+              <button type="button" class="btn btn-sm btn-primary" data-qdir-go="${item.id}">去做此题</button>
+            </div>
+          </div>
+          <div class="qdir-q">${highlightMatchHtml(item.q.replace(/^\d+\.\s*/, ''), q)}</div>
+          ${open ? `<div class="qdir-ans"><strong>答案：${escHtml(item.opts[item.ans])}</strong><br>${highlightMatchHtml(item.exp, q)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ===== Upgraded 3D Flashcards (Uniform Height, Swipe-to-Flip, Dual-Layer Peel-Away Deck) =====
+  function computeDragFlipOutcome(dx, vx, width, isFlipped) {
+    const baseDeg = isFlipped ? 180 : 0;
+    const span = Math.max(180, (width || 400) * 0.65);
+    const deltaDeg = Math.max(-195, Math.min(195, (dx / span) * 180));
+    const shouldFlip = Math.abs(deltaDeg) >= 58 || (Math.abs(vx) > 0.35 && Math.abs(dx) > 24);
+    const dir = dx >= 0 ? 1 : -1;
+    return { baseDeg, deltaDeg, curDeg: baseDeg + deltaDeg, targetDeg: shouldFlip ? baseDeg + dir * 180 : baseDeg, shouldFlip };
+  }
+
+  function buildFcDeckTransition(dir, motionMode) {
+    if (motionMode !== 'enhanced') {
+      return {
+        mode: 'default',
+        ghostEnabled: false,
+        ghostRole: 'none',
+        ghostKeyframes: [],
+        cardKeyframes: [
+          { opacity: 0.25, transform: `translateX(${dir >= 0 ? 22 : -22}px)` },
+          { opacity: 1, transform: 'translateX(0px)' },
+        ],
+        duration: 210,
+        easing: 'ease-out',
+      };
+    }
+    if (dir >= 0) {
+      return {
+        mode: 'enhanced',
+        ghostEnabled: true,
+        ghostRole: 'over',
+        ghostKeyframes: [
+          { opacity: 1, transform: 'translate3d(0%, 0%, 0) rotateZ(0deg) scale(1)' },
+          { opacity: 0, transform: 'translate3d(-112%, -4%, 0) rotateZ(-13deg) scale(0.96)' },
+        ],
+        cardKeyframes: [
+          { opacity: 0.72, transform: 'translate3d(0%, 2%, 0) scale(0.955)' },
+          { opacity: 1, transform: 'translate3d(0%, 0%, 0) scale(1)' },
+        ],
+        duration: 360,
+        easing: 'cubic-bezier(0.22, 0.92, 0.26, 1)',
+      };
+    }
+    return {
+      mode: 'enhanced',
+      ghostEnabled: true,
+      ghostRole: 'under',
+      ghostKeyframes: [
+        { opacity: 1, transform: 'translate3d(0%, 0%, 0) scale(1)' },
+        { opacity: 0.55, transform: 'translate3d(2%, 2%, 0) scale(0.94)' },
+      ],
+      cardKeyframes: [
+        { opacity: 0.25, transform: 'translate3d(-108%, -3%, 0) rotateZ(-11deg) scale(0.97)' },
+        { opacity: 1, transform: 'translate3d(0%, 0%, 0) rotateZ(0deg) scale(1)' },
+      ],
+      duration: 360,
+      easing: 'cubic-bezier(0.22, 0.92, 0.26, 1)',
+    };
+  }
+
+  function computeFlashcardStats(cards, masteredMap) {
+    const list = Array.isArray(cards) ? cards : [];
+    const total = list.length;
+    const done = list.filter(c => masteredMap && masteredMap[c.id]).length;
+    const left = Math.max(0, total - done);
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    const circ = 106.8;
+    const ringOffset = Number((circ * (1 - (total ? done / total : 0))).toFixed(1));
+    return { total, done, left, pct, ringOffset };
+  }
+
+  function cancelFcNavAnim() {
+    fcActiveAnims.forEach(a => { try { a.cancel(); } catch (e) {} });
+    fcActiveAnims = [];
+    const ghostLayer = $('#fcGhostLayer');
+    const wrap = $('#fcWrap');
+    if (ghostLayer) {
+      ghostLayer.classList.remove('is-active', 'is-under');
+      ghostLayer.style.transform = '';
+      ghostLayer.style.opacity = '';
+    }
+    if (wrap) {
+      wrap.classList.remove('is-returning');
+      wrap.style.transform = '';
+      wrap.style.opacity = '';
+    }
+  }
+
+  function renderFcMasteryAndOverview() {
+    const stats = computeFlashcardStats(fcList, state.fcMastered);
+    const rf = $('#fcRingFg'); if (rf) rf.setAttribute('stroke-dashoffset', String(stats.ringOffset));
+    const rp = $('#fcRingPct'); if (rp) rp.textContent = stats.pct + '%';
+    const sg = $('#fcStatGroup'); if (sg) sg.textContent = `本组 ${stats.total}`;
+    const sd = $('#fcStatDone'); if (sd) sd.textContent = `已熟 ${stats.done}`;
+    const sl = $('#fcStatLeft'); if (sl) sl.textContent = `剩余 ${stats.left}`;
+
+    const hm = $('#fcHeatmap');
+    if (hm) {
+      hm.innerHTML = fcList.map((item, i) => `<button type="button" class="fc-hm-dot ${state.fcMastered[item.id] ? 'done' : ''} ${i === fcIdx ? 'cur' : ''}" data-fc-hm="${i}" title="${escHtml((i + 1) + '. ' + item.cat)}"></button>`).join('');
+    }
+
+    const drawer = $('#fcOverviewDrawer');
+    if (drawer && !drawer.hidden) {
+      $$('[data-fc-ov]', $('#fcOvFilterBar')).forEach(b => b.classList.toggle('active', b.dataset.fcOv === fcOvFilter));
+      const q = (fcOvQuery || '').trim();
+      const rows = [];
+      fcList.forEach((item, i) => {
+        const done = !!state.fcMastered[item.id];
+        if (fcOvFilter === 'done' && !done) return;
+        if (fcOvFilter === 'left' && done) return;
+        if (q) {
+          const res = scoreTextMatch(q, { title: item.q, meta: item.cat, detail: item.a });
+          if (res.score > 0) rows.push({ item, i, score: res.score, directHit: res.directHit });
+        } else {
+          rows.push({ item, i, score: 1, directHit: false });
+        }
+      });
+      if (q) rows.sort((a, b) => (b.score - a.score) || (a.i - b.i));
+      const grid = $('#fcOvGrid');
+      if (grid) {
+        grid.innerHTML = rows.length ? rows.map(({ item, i, directHit }) => {
+          const done = !!state.fcMastered[item.id];
+          return `<div class="fc-ov-item ${i === fcIdx ? 'cur' : ''}" data-fc-ov-jump="${i}">
+            <div class="fc-ov-item-head">
+              <span class="badge">${escHtml(item.cat)}${q ? (directHit ? ' · 直接' : ' · 相关') : ''}</span>
+              <button type="button" class="fc-ov-toggle ${done ? 'done' : ''}" data-fc-ov-master="${item.id}">${done ? '已熟 ✓' : '标熟'}</button>
+            </div>
+            <div>${highlightMatchHtml(item.q, q)}</div>
+          </div>`;
+        }).join('') : '<div style="grid-column:1/-1;text-align:center;color:var(--text-3);padding:16px;">无匹配闪卡。</div>';
+      }
+    }
+  }
+
   function renderFlashcard() {
     const cats = ['all', 'CH1', 'CH2', 'CH3', 'CH4', 'CH5'];
     $('#fcFilterBar').innerHTML = cats.map(c => `<button type="button" class="chip ${fcFilter === c ? 'active' : ''}" data-fc-cat="${c}">${c === 'all' ? '全部 (' + FLASHCARDS.length + ')' : c}</button>`).join('');
-    if (!fcList.length) { $('#fcCounter').textContent = '0 / 0'; return; }
+    if (!fcList.length) { $('#fcCounter').textContent = '0 / 0'; renderFcMasteryAndOverview(); return; }
     if (fcIdx >= fcList.length) fcIdx = 0;
     const item = fcList[fcIdx];
     $('#fcCounter').textContent = `${fcIdx + 1} / ${fcList.length} · ${item.cat}`;
+    const fcCat = $('#fcFrontCat'); if (fcCat) fcCat.textContent = item.cat;
     $('#fcFrontQ').innerHTML = item.q;
     $('#fcBackA').innerHTML = item.a;
     $('#fcWrap').classList.remove('flipped');
+    const inner = $('#fcInner');
+    if (inner) { inner.classList.remove('is-dragging', 'is-settling'); inner.style.transform = ''; }
+    const mb = $('#fcMasterBtn');
+    if (mb) {
+      const done = !!state.fcMastered[item.id];
+      mb.classList.toggle('active', done);
+      mb.textContent = done ? '✅ 已标熟（点取消）' : '✓ 标为已熟';
+    }
+    const bs = $('.fc-back-scroll', $('#fcWrap'));
+    if (bs) bs.scrollTop = 0;
+    renderFcMasteryAndOverview();
+  }
+
+  function navigateFlashcard(nextIdx, dir) {
+    if (!fcList.length) return;
+    const normalized = ((nextIdx % fcList.length) + fcList.length) % fcList.length;
+    if (normalized === fcIdx) return;
+
+    const myToken = ++fcNavToken;
+    cancelFcNavAnim();
+    const spec = buildFcDeckTransition(dir, state.motionMode || 'enhanced');
+    const wrap = $('#fcWrap');
+    const ghostLayer = $('#fcGhostLayer');
+    const ghostCard = $('#fcGhostCard');
+
+    if (spec.ghostEnabled && ghostLayer && ghostCard && typeof ghostLayer.animate === 'function') {
+      const isBack = wrap.classList.contains('flipped');
+      const curItem = fcList[fcIdx];
+      ghostCard.className = 'fc-ghost-card' + (isBack ? ' is-back' : '');
+      ghostCard.innerHTML = isBack
+        ? `<div class="fc-back-head">参考答案</div><div class="fc-a">${curItem.a}</div>`
+        : `<div class="fc-face-kicker">${escHtml(curItem.cat)}</div><div class="fc-q">${curItem.q}</div>`;
+      ghostLayer.classList.add('is-active');
+      ghostLayer.classList.toggle('is-under', spec.ghostRole === 'under');
+      if (spec.ghostRole === 'under') wrap.classList.add('is-returning');
+
+      fcIdx = normalized;
+      renderFlashcard();
+
+      const ga = ghostLayer.animate(spec.ghostKeyframes, { duration: spec.duration, easing: spec.easing, fill: 'forwards' });
+      const ca = wrap.animate(spec.cardKeyframes, { duration: spec.duration, easing: spec.easing, fill: 'forwards' });
+      fcActiveAnims = [ga, ca];
+      ga.onfinish = () => {
+        if (myToken !== fcNavToken) return;
+        cancelFcNavAnim();
+      };
+    } else {
+      fcIdx = normalized;
+      renderFlashcard();
+      if (wrap && typeof wrap.animate === 'function' && spec.cardKeyframes.length) {
+        const ca = wrap.animate(spec.cardKeyframes, { duration: spec.duration, easing: spec.easing });
+        fcActiveAnims = [ca];
+      }
+    }
   }
 
   // ===== 4x100 Mock Exam Papers =====
@@ -2733,21 +4318,34 @@ APP_JS = r"""
       });
     }
     mergeMap(state.wrongQuizIds, imp.wrongQuizIds);
+    mergeMap(state.favQuizIds, imp.favQuizIds);
+    mergeMap(state.fcMastered, imp.fcMastered);
     mergeMap(state.paperDrafts, imp.paperDrafts);
     mergeMap(state.paperScores, imp.paperScores);
+    if (Array.isArray(imp.customConfusion)) state.customConfusion = imp.customConfusion;
+    if (Array.isArray(imp.customFormulas)) state.customFormulas = imp.customFormulas;
+    if (Array.isArray(imp.recentSearches)) {
+      state.recentSearches = Array.from(new Set(imp.recentSearches.concat(state.recentSearches || []))).slice(0, 8);
+    }
     if (Array.isArray(imp.customCards)) {
       const existIds = new Set((state.customCards || []).map(c => c.id));
       imp.customCards.forEach(c => { if (c && c.id && !existIds.has(c.id)) state.customCards.push(c); });
     }
     if (imp.theme) state.theme = imp.theme;
     if (imp.fontScale) state.fontScale = imp.fontScale;
+    if (imp.fontFamily) state.fontFamily = imp.fontFamily;
+    if (typeof imp.onlineFonts === 'boolean') state.onlineFonts = imp.onlineFonts;
+    if (['enhanced', 'default'].includes(imp.motionMode)) state.motionMode = imp.motionMode;
     if (typeof imp.builtinClozeEnabled === 'boolean') state.builtinClozeEnabled = imp.builtinClozeEnabled;
+    if (typeof imp.maskUserHl === 'boolean') state.maskUserHl = imp.maskUserHl;
     if (typeof imp.ambientBg === 'boolean') state.ambientBg = imp.ambientBg;
     safeSave();
     applyThemeAndFont();
     applyTopbarCompact();
     applySettingsUi();
     updateMasteryPill();
+    renderConfusionTable();
+    renderFormulaAxis();
     renderChapterRow();
     renderStudyContent();
     if (state.activeTab === 'practice') renderPracticeTab();
@@ -2765,8 +4363,13 @@ APP_JS = r"""
         if (file.name.toLowerCase().endsWith('.json')) {
           parsed = JSON.parse(text);
         } else {
-          const m = text.match(/window\.__EXPORTED_STATE__\s*=\s*(\{[\s\S]*?\});/);
-          if (m) parsed = JSON.parse(m[1]);
+          const embM = text.match(/<script[^>]*id=["']embedded-user-state["'][^>]*>([\s\S]*?)<\/script>/i);
+          if (embM && embM[1] && embM[1].trim() && embM[1].trim() !== 'null') {
+            parsed = JSON.parse(embM[1].trim());
+          } else {
+            const m = text.match(/window\.__EXPORTED_STATE__\s*=\s*(\{[\s\S]*?\});/);
+            if (m) parsed = JSON.parse(m[1]);
+          }
         }
         if (!parsed) {
           showToast('未在所选文件中找到可迁移的笔记数据，请确认选择的是「导出笔记版 HTML」或「.json 备份」。');
@@ -2777,7 +4380,7 @@ APP_JS = r"""
         const noteCnt = Object.keys(parsed.notes || {}).filter(k => (parsed.notes[k] || '').trim()).length;
         const mastCnt = Object.keys(parsed.mastered || {}).filter(k => parsed.mastered[k]).length;
         $('#syncModal').classList.remove('open');
-        showToast(`✅ 导入成功！已恢复 ${editCnt} 处卡片修改/高亮、${noteCnt} 条批注、${mastCnt} 项掌握记录`);
+        showToast(`✅ 导入成功！已恢复 ${editCnt} 处修改/高亮、${noteCnt} 条批注、${mastCnt} 项掌握记录`);
       } catch (err) {
         showToast('解析文件失败，请确认文件完整未损坏。');
       }
@@ -2788,11 +4391,14 @@ APP_JS = r"""
   function exportJsonBackup() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      theme: state.theme, fontScale: state.fontScale,
-      builtinClozeEnabled: state.builtinClozeEnabled !== false,
+      theme: state.theme, fontScale: state.fontScale, fontFamily: state.fontFamily,
+      onlineFonts: state.onlineFonts, motionMode: state.motionMode,
+      builtinClozeEnabled: state.builtinClozeEnabled !== false, maskUserHl: !!state.maskUserHl,
       mastered: state.mastered, starred: state.starred,
       notes: state.notes, cardEdits: state.cardEdits, labHighlights: state.labHighlights,
-      customCards: state.customCards, wrongQuizIds: state.wrongQuizIds,
+      customCards: state.customCards, wrongQuizIds: state.wrongQuizIds, favQuizIds: state.favQuizIds,
+      fcMastered: state.fcMastered, customConfusion: state.customConfusion, customFormulas: state.customFormulas,
+      recentSearches: state.recentSearches,
       paperDrafts: state.paperDrafts, paperScores: state.paperScores,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -2804,16 +4410,31 @@ APP_JS = r"""
     showToast('已导出个人笔记 JSON 备份！');
   }
 
-  // ===== Export Standalone Offline HTML (With Notes / Clean Shareable Original) =====
   function exportOfflineHtml() {
+    // Restore clean DOM state before cloning so search highlights never bake into exported HTML
     const clone = document.documentElement.cloneNode(true);
+    stripSearchHighlights(clone);
+    const sList = clone.querySelector('#searchResultsList');
+    if (sList) { sList.innerHTML = ''; sList.hidden = true; }
+    const bHost = clone.querySelector('#searchBannerHost');
+    if (bHost) bHost.innerHTML = '';
+    const nList = clone.querySelector('#cardsList');
+    if (nList) nList.hidden = false;
+
     const old = clone.querySelector('#exported-state-script');
     if (old) old.remove();
-    const sc = document.createElement('script');
-    sc.id = 'exported-state-script';
-    sc.textContent = 'window.__EXPORTED_STATE__ = ' + JSON.stringify(state).replace(/</g, '\\u003c') + ';';
-    const head = clone.querySelector('head');
-    if (head) head.insertBefore(sc, head.firstChild);
+    const safeJson = JSON.stringify(state).replace(/</g, '\\u003c');
+    const emb = clone.querySelector('#embedded-user-state');
+    if (emb) {
+      emb.textContent = safeJson;
+    } else {
+      const nEmb = document.createElement('script');
+      nEmb.id = 'embedded-user-state';
+      nEmb.type = 'application/json';
+      nEmb.textContent = safeJson;
+      const head = clone.querySelector('head');
+      if (head) head.appendChild(nEmb);
+    }
     const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2827,25 +4448,22 @@ APP_JS = r"""
     const clone = document.documentElement.cloneNode(true);
     const old = clone.querySelector('#exported-state-script');
     if (old) old.remove();
-    // Clear rendered user-specific DOM content so the shared file carries zero personal notes/highlights
-    const cardsListEl = clone.querySelector('#cardsList');
-    if (cardsListEl) cardsListEl.innerHTML = '';
-    const quizListEl = clone.querySelector('#quizList');
-    if (quizListEl) quizListEl.innerHTML = '';
-    const paperBodyEl = clone.querySelector('#paperBody');
-    if (paperBodyEl) paperBodyEl.innerHTML = '';
-    const syncModalEl = clone.querySelector('#syncModal');
-    if (syncModalEl) syncModalEl.classList.remove('open');
-    const settingsModalEl = clone.querySelector('#settingsModal');
-    if (settingsModalEl) settingsModalEl.classList.remove('open');
-    clone.classList.remove('builtin-cloze-off');
-    const toastEl = clone.querySelector('#appToast');
-    if (toastEl) toastEl.classList.remove('show');
-    const topbarEl = clone.querySelector('#appTopbar');
-    if (topbarEl) topbarEl.classList.remove('is-compact');
+    const emb = clone.querySelector('#embedded-user-state');
+    if (emb) emb.textContent = 'null';
+    ['#cardsList', '#searchResultsList', '#searchBannerHost', '#quizList', '#qpList', '#qdirList', '#paperBody'].forEach(sel => {
+      const el = clone.querySelector(sel);
+      if (el) el.innerHTML = '';
+    });
+    ['#syncModal', '#settingsModal'].forEach(sel => {
+      const el = clone.querySelector(sel);
+      if (el) el.classList.remove('open');
+    });
+    clone.classList.remove('builtin-cloze-off', 'ambient-off', 'is-wheel-scrolling');
+    const toastEl = clone.querySelector('#appToast'); if (toastEl) toastEl.classList.remove('show');
+    const topbarEl = clone.querySelector('#appTopbar'); if (topbarEl) topbarEl.classList.remove('is-compact', 'view-non-study');
     clone.setAttribute('data-theme', 'crimson');
     clone.setAttribute('data-mode', 'light');
-    clone.classList.remove('ambient-off');
+    clone.removeAttribute('data-font');
     clone.style.setProperty('--font-scale', '1');
     const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -2858,66 +4476,107 @@ APP_JS = r"""
 
   // ===== Event Binding =====
   function bindEvents() {
+    // Theme / Font / Motion / Settings
     $('#themeSelect').addEventListener('change', e => { state.theme = e.target.value; applyThemeAndFont(); safeSave(); });
     $('#dayNightBtn').addEventListener('click', () => {
       const isDark = DARK_THEMES.has(state.theme);
       state.theme = isDark ? (state.lastLightTheme || 'crimson') : (state.lastDarkTheme || 'tokyo-night');
-      applyThemeAndFont();
-      safeSave();
+      applyThemeAndFont(); safeSave();
       showToast(DARK_THEMES.has(state.theme) ? '🌙 已切换至夜间护眼模式' : '☀️ 已切换至日间护眼模式');
     });
-    $('#settingAmbientBg').addEventListener('change', e => {
-      state.ambientBg = !!e.target.checked;
-      applyThemeAndFont();
+    $('#tbFontSelect').addEventListener('change', e => { state.fontFamily = e.target.value; applyFontFamily(); scheduleSave(200); });
+    $('#settingFontFamily').addEventListener('change', e => { state.fontFamily = e.target.value; applyFontFamily(); scheduleSave(200); });
+    $('#settingOnlineFonts').addEventListener('change', e => {
+      state.onlineFonts = !!e.target.checked;
       safeSave();
+      if (state.onlineFonts) applyFontFamily();
+      showToast(state.onlineFonts ? '已开启联网加载开源字体' : '已关闭联网字体（纯离线回退系统字体）');
+    });
+    $('#settingMotionMode').addEventListener('change', e => {
+      state.motionMode = e.target.value === 'default' ? 'default' : 'enhanced';
+      if (state.motionMode === 'default') stopSmoothWheel();
+      updateNavPillInk();
+      safeSave();
+      showToast(state.motionMode === 'enhanced' ? '✨ 已启用增强灵动模式（含平滑滚轮与 3D 动效）' : '⚡ 已切换至普通简约模式（原生滚轮零额外开销）');
+    });
+    $('#settingAmbientBg').addEventListener('change', e => {
+      state.ambientBg = !!e.target.checked; applyThemeAndFont(); safeSave();
       showToast(state.ambientBg ? '已开启柔和动态渐变背景' : '已关闭动态背景（纯色护眼模式）');
     });
-    $('#fontDecBtn').addEventListener('click', () => { state.fontScale = Math.max(0.85, Number(((state.fontScale || 1) - 0.08).toFixed(2))); applyThemeAndFont(); safeSave(); });
-    $('#fontResetBtn').addEventListener('click', () => { state.fontScale = 1; applyThemeAndFont(); safeSave(); });
-    $('#fontIncBtn').addEventListener('click', () => { state.fontScale = Math.min(1.32, Number(((state.fontScale || 1) + 0.08).toFixed(2))); applyThemeAndFont(); safeSave(); });
+    $('#fontDecBtn').addEventListener('click', () => { state.fontScale = Math.max(0.85, Number(((state.fontScale || 1) - 0.08).toFixed(2))); applyFontScale(); scheduleSave(200); });
+    $('#fontResetBtn').addEventListener('click', () => { state.fontScale = 1; applyFontScale(); scheduleSave(200); });
+    $('#fontIncBtn').addEventListener('click', () => { state.fontScale = Math.min(1.32, Number(((state.fontScale || 1) + 0.08).toFixed(2))); applyFontScale(); scheduleSave(200); });
 
-    $('#globalDetailBtn').addEventListener('click', () => {
-      state.globalDetail = !state.globalDetail;
-      Object.keys(localCardState).forEach(k => delete localCardState[k].detail);
-      $('#globalDetailBtn').classList.toggle('active', state.globalDetail);
-      $('#globalDetailBtn').textContent = state.globalDetail ? '📖 原文' : '⚡ 速背';
-      safeSave(); renderStudyContent();
+    // Fullscreen
+    const fsBtn = $('#fullscreenBtn');
+    const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    if (fsBtn) {
+      if (!fsSupported) fsBtn.style.display = 'none';
+      else fsBtn.addEventListener('click', toggleFullscreen);
+    }
+    document.addEventListener('fullscreenchange', syncFullscreenUi);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenUi);
+
+    // Merged Read Mode & Recite Mode Buttons
+    $('#readModeBtn').addEventListener('click', () => applyReadMode(!state.globalDetail));
+    $('#reciteModeBtn').addEventListener('click', () => {
+      const cur = state.globalBlind ? 'blind' : (state.globalCloze ? 'cloze' : 'off');
+      const next = cur === 'off' ? 'cloze' : (cur === 'cloze' ? 'blind' : 'off');
+      applyReciteMode(next);
     });
-    $('#globalClozeBtn').addEventListener('click', () => {
-      state.globalCloze = !state.globalCloze;
-      Object.keys(localCardState).forEach(k => delete localCardState[k].cloze);
-      $('#globalClozeBtn').classList.toggle('active', state.globalCloze);
-      safeSave(); renderStudyContent();
+
+    // Favorites filter in topbar Row 2
+    $('#starredFilterBtn').addEventListener('click', () => {
+      state.sourceFilter = state.sourceFilter === 'starred' ? 'all' : 'starred';
+      safeSave();
+      renderFilterChips();
+      renderStudyContent();
+      if (state.sourceFilter === 'starred' && (window.scrollY || 0) > 180) smoothScrollToTop();
     });
-    $('#globalBlindBtn').addEventListener('click', () => {
-      state.globalBlind = !state.globalBlind;
-      Object.keys(localCardState).forEach(k => delete localCardState[k].blind);
-      $('#globalBlindBtn').classList.toggle('active', state.globalBlind);
-      safeSave(); renderStudyContent();
+
+    // Undo button & Ctrl+Z
+    $('#undoBtn').addEventListener('click', performUndo);
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+        if (undoStack.length) { e.preventDefault(); performUndo(); }
+      }
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+        if (state.activeTab === 'study') {
+          e.preventDefault();
+          if (window.innerWidth >= 1200) {
+            $('#tbSearchBox').classList.add('is-open');
+            $('#tbSearchInput').focus();
+          } else {
+            $('#cardSearchInput').focus();
+          }
+        }
+      }
+      if (e.key === 'Escape') {
+        hideRecentPop();
+        if ($('#searchResultsList') && !$('#searchResultsList').hidden && !$('.modal-backdrop.open')) {
+          exitSearch({ restoreScroll: true });
+        }
+      }
     });
+
     $('#openSettingsBtn').addEventListener('click', () => { applySettingsUi(); $('#settingsModal').classList.add('open'); });
     $('#closeSettingsBtn').addEventListener('click', () => $('#settingsModal').classList.remove('open'));
     $('#settingsModal').addEventListener('click', e => { if (e.target.id === 'settingsModal') $('#settingsModal').classList.remove('open'); });
     $('#settingBuiltinCloze').addEventListener('change', e => {
-      state.builtinClozeEnabled = !!e.target.checked;
-      safeSave();
-      applySettingsUi();
+      state.builtinClozeEnabled = !!e.target.checked; safeSave(); applySettingsUi();
       showToast(state.builtinClozeEnabled ? '已启用自带挖空标注' : '已关闭自带挖空标注（仅保留你的自定义挖空）');
     });
-    $('#settingTopbarCompact').addEventListener('change', e => {
-      state.topbarCompact = !!e.target.checked;
-      safeSave();
-      applyTopbarCompact();
+    $('#settingMaskUserHl').addEventListener('change', e => {
+      state.maskUserHl = !!e.target.checked; safeSave(); applySettingsUi();
+      showToast(state.maskUserHl ? '挖空模式将同时遮挡你的自划高亮' : '挖空模式不再遮挡自划高亮');
     });
-    $('#settingSidebarOpen').addEventListener('change', e => {
-      state.sidebarOpen = !!e.target.checked;
-      safeSave();
-      renderDrawers();
-    });
-    $('#settingsOpenSyncBtn').addEventListener('click', () => {
-      $('#settingsModal').classList.remove('open');
-      $('#syncModal').classList.add('open');
-    });
+    $('#settingTopbarCompact').addEventListener('change', e => { state.topbarCompact = !!e.target.checked; safeSave(); applyTopbarCompact(); });
+    $('#settingSidebarOpen').addEventListener('change', e => { state.sidebarOpen = !!e.target.checked; safeSave(); renderDrawers(); });
+    $('#settingsOpenSyncBtn').addEventListener('click', () => { $('#settingsModal').classList.remove('open'); $('#syncModal').classList.add('open'); });
     $('#openSyncBtn').addEventListener('click', () => $('#syncModal').classList.add('open'));
     $('#closeSyncBtn').addEventListener('click', () => $('#syncModal').classList.remove('open'));
     $('#pickImportFileBtn').addEventListener('click', () => $('#importFileInput').click());
@@ -2925,99 +4584,364 @@ APP_JS = r"""
     $('#exportJsonBtn').addEventListener('click', exportJsonBackup);
     $('#exportHtmlBtn').addEventListener('click', exportOfflineHtml);
     $('#exportCleanHtmlBtn').addEventListener('click', exportCleanHtml);
-    $('#topbarToggleBtn').addEventListener('click', () => {
-      state.topbarCompact = !state.topbarCompact;
-      safeSave();
-      applyTopbarCompact();
-    });
+    $('#topbarToggleBtn').addEventListener('click', () => { state.topbarCompact = !state.topbarCompact; safeSave(); applyTopbarCompact(); });
 
     // Main 3 Tabs
     $$('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchMainTab(btn.dataset.tab)));
 
-    // Practice sub-switch
+    // Practice 4 sub-tabs
     $('#subQuizBtn').addEventListener('click', () => { state.practiceSub = 'quiz'; safeSave(); renderPracticeTab(); });
+    $('#subPaperBtn').addEventListener('click', () => { state.practiceSub = 'paper'; safeSave(); renderPracticeTab(); });
+    $('#subDirBtn').addEventListener('click', () => { state.practiceSub = 'dir'; safeSave(); renderPracticeTab(); });
     $('#subFcBtn').addEventListener('click', () => { state.practiceSub = 'flashcards'; safeSave(); renderPracticeTab(); });
+
+    // Hero Interactive Micro-Demos
+    $('#heroToggleBtn').addEventListener('click', () => {
+      state.heroCollapsed = !state.heroCollapsed;
+      safeSave();
+      applyHeroCollapsed(true);
+    });
+    $('#heroGuide').addEventListener('click', e => {
+      const cl = e.target.closest('[data-hero-cloze]');
+      if (cl) { cl.classList.toggle('is-open'); return; }
+      const bl = e.target.closest('[data-hero-blind]');
+      if (bl) { bl.classList.toggle('is-open'); return; }
+      const jmp = e.target.closest('[data-hero-jump]');
+      if (jmp) {
+        const cid = jmp.dataset.heroJump;
+        state.activeChapter = 'ch4';
+        delete state.collapsedCards[cid];
+        state.collapsedVisuals[cid] = false;
+        safeSave(); renderChapterRow(); renderStudyContent();
+        const t = $('#card-' + cid);
+        if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.classList.add('flash-highlight'); }
+        return;
+      }
+      const fl = e.target.closest('#heroMiniFlip');
+      if (fl) { fl.classList.toggle('flipped'); return; }
+      const mq = e.target.closest('[data-hero-mq]');
+      if (mq) {
+        const isOk = mq.dataset.heroMq === '0';
+        mq.classList.toggle('is-ok', isOk);
+        mq.classList.toggle('is-bad', !isOk);
+        const okCnt = $$('#heroGuide .hero-mq-btn.is-ok').length;
+        const doneCnt = $$('#heroGuide .hero-mq-btn.is-ok, #heroGuide .hero-mq-btn.is-bad').length;
+        const r = $('#heroMqRes'); if (r) r.textContent = `${okCnt}/${doneCnt || 2}`;
+        return;
+      }
+      const hs = e.target.closest('[data-hero-search]');
+      if (hs) {
+        const q = hs.dataset.heroSearch;
+        state.search = q;
+        recordRecentSearch(q);
+        renderFilterChips();
+        renderStudyContent();
+        return;
+      }
+      if (e.target.closest('#heroOpenSettingsBtn')) {
+        applySettingsUi(); $('#settingsModal').classList.add('open');
+      }
+    });
 
     // Collapsible Drawers (Master Dock & Mind Map)
     $('#toggleDockBtn').addEventListener('click', () => { state.dockOpen = !state.dockOpen; safeSave(); renderDrawers(); });
     $('#closeDockBtn').addEventListener('click', () => { state.dockOpen = false; safeSave(); renderDrawers(); });
     $('#masterDock').addEventListener('click', e => {
       const tb = e.target.closest('.dock-tab');
-      if (tb) { state.dockTab = tb.dataset.dock; safeSave(); renderDrawers(); }
+      if (tb) { state.dockTab = tb.dataset.dock; safeSave(); renderDrawers(); return; }
+
+      // Confusion table controls
+      if (e.target.id === 'posMaskBtn') { posMaskOn = !posMaskOn; renderConfusionTable(); return; }
+      if (e.target.id === 'posManageBtn') { posManageOn = !posManageOn; renderConfusionTable(); return; }
+      if (e.target.id === 'posAddBtn') {
+        const rows = getConfusionRows();
+        rows.push(['新易混组', '概念 A', '概念 B']);
+        state.customConfusion = rows;
+        safeSave(); renderConfusionTable();
+        return;
+      }
+      if (e.target.id === 'posResetBtn') {
+        state.customConfusion = null; safeSave(); renderConfusionTable(); showToast('已恢复默认易混表'); return;
+      }
+      const pd = e.target.closest('[data-pos-del]');
+      if (pd) {
+        const rows = getConfusionRows();
+        rows.splice(Number(pd.dataset.posDel), 1);
+        state.customConfusion = rows; safeSave(); renderConfusionTable(); return;
+      }
+      const pm = e.target.closest('.pos-masked');
+      if (pm) { pm.classList.toggle('is-open'); return; }
+
+      // Formula Axis controls
+      const layBtn = e.target.closest('[data-axis-layout]');
+      if (layBtn) { state.formulaAxisLayout = layBtn.dataset.axisLayout; safeSave(); renderFormulaAxis(); return; }
+      const fcat = e.target.closest('[data-fcat]');
+      if (fcat) { formulaCatFilter = fcat.dataset.fcat; formulaActiveIdx = 0; renderFormulaAxis(); return; }
+      if (e.target.id === 'formulaMaskBtn') { formulaMaskOn = !formulaMaskOn; renderFormulaAxis(); return; }
+      if (e.target.id === 'formulaManageBtn') { formulaManageOn = !formulaManageOn; renderFormulaAxis(); return; }
+      if (e.target.id === 'formulaAddBtn') {
+        const items = getFormulaItems();
+        items.push({ name: '新公式节点', cat: '全书', expr: '公式或数字', note: '点击修改说明' });
+        state.customFormulas = items; formulaActiveIdx = items.length - 1;
+        safeSave(); renderFormulaAxis(); return;
+      }
+      if (e.target.id === 'formulaResetBtn') {
+        state.customFormulas = null; formulaActiveIdx = 0; safeSave(); renderFormulaAxis(); showToast('已恢复默认公式轴'); return;
+      }
+      const fdel = e.target.closest('[data-fdel]');
+      if (fdel) {
+        const items = getFormulaItems();
+        items.splice(Number(fdel.dataset.fdel), 1);
+        state.customFormulas = items; formulaActiveIdx = Math.max(0, formulaActiveIdx - 1);
+        safeSave(); renderFormulaAxis(); return;
+      }
+      const fm = e.target.closest('.formula-masked');
+      if (fm) { fm.classList.toggle('is-open'); return; }
+      const fn = e.target.closest('[data-fnode]');
+      if (fn) { formulaActiveIdx = Number(fn.dataset.fnode); renderFormulaAxis(); return; }
+      if (e.target.id === 'axisPrevBtn') { const tr = $('#formulaAxisTrack'); if (tr) tr.scrollBy({ left: -240, behavior: 'smooth' }); return; }
+      if (e.target.id === 'axisNextBtn') { const tr = $('#formulaAxisTrack'); if (tr) tr.scrollBy({ left: 240, behavior: 'smooth' }); return; }
     });
+    $('#masterDock').addEventListener('input', e => {
+      const pi = e.target.closest('.pos-cell-input[data-pos-col]');
+      if (pi) {
+        const tr = pi.closest('tr[data-pos-idx]');
+        if (!tr) return;
+        const rows = getConfusionRows();
+        const rIdx = Number(tr.dataset.posIdx);
+        const cIdx = Number(pi.dataset.posCol);
+        if (rows[rIdx]) { rows[rIdx][cIdx] = pi.value; state.customConfusion = rows; scheduleSave(250); }
+        return;
+      }
+      const fi = e.target.closest('[data-fedit]');
+      if (fi) {
+        const items = getFormulaItems();
+        const idx = Number(fi.dataset.fidx);
+        if (items[idx]) { items[idx][fi.dataset.fedit] = fi.value; state.customFormulas = items; scheduleSave(250); }
+      }
+    });
+
     $('#toggleMmBtn').addEventListener('click', () => { state.mmOpen = !state.mmOpen; safeSave(); renderDrawers(); });
     $('#closeMmBtn').addEventListener('click', () => { state.mmOpen = false; safeSave(); renderDrawers(); });
-    $('#toggleSidebarBtn').addEventListener('click', () => { state.sidebarOpen = state.sidebarOpen === false ? true : false; safeSave(); renderDrawers(); });
-    $('#hideSidebarBtn').addEventListener('click', () => { state.sidebarOpen = false; safeSave(); renderDrawers(); });
+    $('#toggleSidebarBtn').addEventListener('click', () => {
+      if (window.innerWidth <= 960) {
+        $('#structSidebar').classList.add('mobile-open');
+        $('#sidebarOverlay').classList.add('open');
+      } else {
+        state.sidebarOpen = state.sidebarOpen === false ? true : false;
+        safeSave(); renderDrawers();
+      }
+    });
+    $('#mobileSidebarBtn').addEventListener('click', () => {
+      $('#structSidebar').classList.add('mobile-open');
+      $('#sidebarOverlay').classList.add('open');
+    });
+    $('#sidebarOverlay').addEventListener('click', closeMobileSidebar);
+    $('#hideSidebarBtn').addEventListener('click', () => {
+      if (window.innerWidth <= 960) closeMobileSidebar();
+      else { state.sidebarOpen = false; safeSave(); renderDrawers(); }
+    });
+
+    // Sidebar Expand All Cards / Chapters
+    $('#sidebarExpandCardsBtn').addEventListener('click', () => {
+      const anyOpen = CHAPTERS.some(ch => state.structOpenChs[ch.id] !== undefined ? !!state.structOpenChs[ch.id] : state.activeChapter === ch.id);
+      CHAPTERS.forEach(ch => { state.structOpenChs[ch.id] = !anyOpen; });
+      safeSave(); renderStructTree();
+    });
+
+    // Sidebar drag resize (190-460px, dblclick resets to 268px)
+    const resizeHandle = $('#sidebarResizeHandle');
+    if (resizeHandle) {
+      resizeHandle.addEventListener('pointerdown', e => {
+        if (window.innerWidth <= 960) return;
+        e.preventDefault();
+        const startX = e.clientX;
+        const startW = state.sidebarWidth || 268;
+        document.body.classList.add('is-resizing');
+        const onMove = ev => applySidebarWidth(startW + (ev.clientX - startX));
+        const onUp = () => {
+          document.body.classList.remove('is-resizing');
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          safeSave();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+      resizeHandle.addEventListener('dblclick', () => { applySidebarWidth(268); safeSave(); showToast('已复位侧栏宽度'); });
+    }
+
+    // Sidebar tooltip on hover
+    const navTip = $('#navTooltip');
+    const structSb = $('#structSidebar');
+    if (structSb && navTip) {
+      structSb.addEventListener('scroll', () => { sidebarManualScrollUntil = Date.now() + 1400; }, { passive: true });
+      structSb.addEventListener('mouseover', e => {
+        const el = e.target.closest('[data-tip]');
+        if (!el || window.innerWidth <= 960) { navTip.classList.remove('show'); return; }
+        navTip.textContent = el.dataset.tip;
+        const r = el.getBoundingClientRect();
+        navTip.style.top = Math.max(8, Math.min(window.innerHeight - 60, r.top)) + 'px';
+        navTip.style.left = Math.min(window.innerWidth - 310, r.right + 10) + 'px';
+        navTip.classList.add('show');
+      });
+      structSb.addEventListener('mouseout', e => {
+        if (!e.relatedTarget || !structSb.contains(e.relatedTarget)) navTip.classList.remove('show');
+      });
+    }
 
     $('#structTree').addEventListener('click', e => {
       const chBtn = e.target.closest('[data-tree-toggle]');
       if (chBtn) {
         const chId = chBtn.dataset.treeToggle;
-        if (state.activeChapter === chId) {
+        if (state.activeChapter === chId && !(state.search || '').trim()) {
           state.structOpenChs[chId] = !state.structOpenChs[chId];
+          safeSave(); renderStructTree();
         } else {
           state.activeChapter = chId;
           state.structOpenChs[chId] = true;
+          if ((state.search || '').trim()) exitSearch({ restoreScroll: false });
+          else { safeSave(); renderChapterRow(); renderStudyContent(); }
+          closeMobileSidebar();
         }
-        safeSave(); renderChapterRow(); renderStudyContent();
         return;
       }
       const itemBtn = e.target.closest('[data-tree-jump]');
       if (itemBtn) {
         const cid = itemBtn.dataset.treeJump;
         const chId = itemBtn.dataset.treeCh;
+        activeSpyCardId = cid;
+        updateSidebarLocPill(cid);
+        closeMobileSidebar();
+        if ((state.search || '').trim()) {
+          exitSearch({ keepCardId: cid, restoreScroll: false });
+          return;
+        }
         if (state.activeChapter !== 'all' && state.activeChapter !== chId) {
           state.activeChapter = chId;
           state.structOpenChs[chId] = true;
           renderChapterRow();
         }
         delete state.collapsedCards[cid];
-        activeSpyCardId = cid;
         safeSave(); renderStudyContent();
         const target = $('#card-' + cid);
         if (target) {
           target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          target.classList.remove('flash-highlight'); void target.offsetWidth; target.classList.add('flash-highlight');
+          target.classList.remove('flash-highlight'); target.classList.add('flash-highlight');
+          setTimeout(() => target.classList.remove('flash-highlight'), 1400);
         }
       }
     });
 
-    // Silky Back-to-Top button + scroll progress ring + scroll spy
+    // Throttled Scroll-Spy (100ms throttle + 120ms trailing) + Back-to-Top ring
     const backBtn = $('#backTopBtn');
     const ringEl = $('#backTopProgress');
     const ringLen = 128.8;
-    let scrollTick = false;
-    window.addEventListener('scroll', () => {
-      if (scrollTick) return;
-      scrollTick = true;
-      requestAnimationFrame(() => {
-        scrollTick = false;
-        const y = window.scrollY || document.documentElement.scrollTop || 0;
-        const maxY = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        const ratio = Math.min(1, Math.max(0, y / maxY));
-        if (backBtn) backBtn.classList.toggle('visible', y > 240);
-        if (ringEl) ringEl.style.strokeDashoffset = (ringLen * (1 - ratio)).toFixed(1);
-
-        // Lightweight scroll-spy for active card in left structure tree
-        if (state.activeTab === 'study' && state.sidebarOpen !== false) {
-          const cards = $$('.study-card', $('#cardsList'));
-          let curId = null;
-          for (const el of cards) {
-            const r = el.getBoundingClientRect();
-            if (r.top <= 160) curId = el.dataset.cardId;
-            else break;
+    const runScrollSpy = () => {
+      scrollSpyLastRun = Date.now();
+      if (state.activeTab !== 'study' || (window.innerWidth > 960 && state.sidebarOpen === false)) return;
+      const list = !$('#searchResultsList').hidden ? $('#searchResultsList') : $('#cardsList');
+      if (!list) return;
+      const cards = $$('.study-card', list);
+      const topLine = getStickyTopLine() + 30;
+      let curId = null;
+      for (let i = 0; i < cards.length; i++) {
+        const r = cards[i].getBoundingClientRect();
+        if (r.top <= topLine) curId = cards[i].dataset.cardId;
+        else break;
+      }
+      if (curId && curId !== activeSpyCardId) {
+        activeSpyCardId = curId;
+        updateSidebarLocPill(curId);
+        if (prevActiveSubBtn) prevActiveSubBtn.classList.remove('active');
+        const nextBtn = $(`.struct-item[data-tree-jump="${curId}"]`, $('#structTree'));
+        if (nextBtn) {
+          nextBtn.classList.add('active');
+          prevActiveSubBtn = nextBtn;
+          if (Date.now() > sidebarManualScrollUntil && structSb && window.innerWidth > 960) {
+            const sr = structSb.getBoundingClientRect();
+            const nr = nextBtn.getBoundingClientRect();
+            if (nr.top < sr.top + 40 || nr.bottom > sr.bottom - 30) {
+              nextBtn.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+            }
           }
-          if (curId && curId !== activeSpyCardId) {
-            activeSpyCardId = curId;
-            $$('.struct-item', $('#structTree')).forEach(btn => {
-              btn.classList.toggle('active', btn.dataset.treeJump === curId);
-            });
-          }
+        } else {
+          prevActiveSubBtn = null;
         }
-      });
+      }
+    };
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const ratio = Math.min(1, Math.max(0, y / Math.max(1, cachedMaxScroll)));
+      if (backBtn) backBtn.classList.toggle('visible', y > 240);
+      if (ringEl) ringEl.style.strokeDashoffset = (ringLen * (1 - ratio)).toFixed(1);
+      const elapsed = Date.now() - scrollSpyLastRun;
+      if (elapsed >= 100) {
+        clearTimeout(scrollSpyTrailTimer);
+        runScrollSpy();
+      } else {
+        clearTimeout(scrollSpyTrailTimer);
+        scrollSpyTrailTimer = setTimeout(runScrollSpy, 120);
+      }
     }, { passive: true });
     if (backBtn) backBtn.addEventListener('click', smoothScrollToTop);
+
+    // Search Inputs (Main Deck + Topbar Capsule) + Recent Popover
+    const handleSearchInput = val => {
+      state.search = val;
+      const si = $('#cardSearchInput'); if (si && si.value !== val) si.value = val;
+      const ti = $('#tbSearchInput'); if (ti && ti.value !== val) ti.value = val;
+      const clr = $('#tbSearchClear'); if (clr) clr.hidden = !val.trim();
+      clearTimeout(searchInputTimer);
+      searchInputTimer = setTimeout(() => {
+        if (!val.trim()) exitSearch({ restoreScroll: true });
+        else {
+          recordRecentSearch(val.trim());
+          renderStudyContent();
+        }
+      }, 90);
+    };
+    $('#cardSearchInput').addEventListener('input', e => handleSearchInput(e.target.value));
+    $('#cardSearchInput').addEventListener('focus', e => renderRecentPop(e.target));
+    $('#tbSearchInput').addEventListener('input', e => handleSearchInput(e.target.value));
+    $('#tbSearchInput').addEventListener('focus', e => {
+      $('#tbSearchBox').classList.add('is-open');
+      renderRecentPop(e.target);
+    });
+    $('#tbSearchTrigger').addEventListener('click', () => {
+      $('#tbSearchBox').classList.add('is-open');
+      $('#tbSearchInput').focus();
+    });
+    $('#tbSearchClear').addEventListener('click', () => {
+      $('#tbSearchBox').classList.remove('is-open');
+      exitSearch({ restoreScroll: true });
+    });
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#searchRecentPop, #tbSearchBox, #cardSearchInput')) hideRecentPop();
+      if (!e.target.closest('#tbSearchBox, #searchRecentPop') && !($('#tbSearchInput').value || '').trim()) {
+        $('#tbSearchBox').classList.remove('is-open');
+      }
+    });
+    $('#searchRecentPop').addEventListener('mousedown', e => e.preventDefault());
+    $('#searchRecentPop').addEventListener('click', e => {
+      if (e.target.closest('[data-srp-clear-all]')) {
+        state.recentSearches = []; safeSave(); hideRecentPop(); return;
+      }
+      const del = e.target.closest('[data-srp-del]');
+      if (del) {
+        state.recentSearches.splice(Number(del.dataset.srpDel), 1);
+        safeSave();
+        const anchor = window.innerWidth >= 1200 ? $('#tbSearchInput') : $('#cardSearchInput');
+        renderRecentPop(anchor);
+        return;
+      }
+      const it = e.target.closest('[data-srp-q]');
+      if (it) {
+        const q = it.dataset.srpQ;
+        hideRecentPop();
+        handleSearchInput(q);
+      }
+    });
 
     // Expand / Collapse all visible cards
     $('#toggleAllCardsBtn').addEventListener('click', () => {
@@ -3029,16 +4953,15 @@ APP_JS = r"""
       });
       safeSave(); renderStudyContent();
     });
-
     $('#openAddCardBtn').addEventListener('click', () => $('#addCardModal').classList.add('open'));
-    $('#cardSearchInput').addEventListener('input', e => { state.search = e.target.value; renderStudyContent(); });
 
     // Chapters & Filters
     $('#chapterRow').addEventListener('click', e => {
       const pill = e.target.closest('.ch-pill');
       if (!pill) return;
       state.activeChapter = pill.dataset.ch;
-      safeSave(); renderChapterRow(); renderStudyContent();
+      if ((state.search || '').trim()) exitSearch({ restoreScroll: false });
+      else { safeSave(); renderChapterRow(); renderStudyContent(); }
     });
     $('#qtypeFilterRow').addEventListener('click', e => {
       const q = e.target.closest('[data-qtype]');
@@ -3073,55 +4996,105 @@ APP_JS = r"""
         const target = $('#card-' + cid);
         if (target) {
           target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          target.classList.remove('flash-highlight'); void target.offsetWidth; target.classList.add('flash-highlight');
+          target.classList.remove('flash-highlight'); target.classList.add('flash-highlight');
+          setTimeout(() => target.classList.remove('flash-highlight'), 1400);
         }
       }
     });
 
-    // Preserve text selection/caret when clicking edit-mode cloze toolbar buttons
-    $('#cardsList').addEventListener('mousedown', e => {
+    // Unified Delegation Stage (#studyCardsStage wraps BOTH #searchResultsList and #cardsList!)
+    const stage = $('#studyCardsStage');
+    stage.addEventListener('mousedown', e => {
       if (e.target.closest('[data-edit-act]')) e.preventDefault();
     });
-
-    // Study Cards delegation
-    $('#cardsList').addEventListener('click', e => {
-      if (e.target.closest('#clearSearchBtn')) {
-        state.search = '';
-        const si = $('#cardSearchInput'); if (si) si.value = '';
+    stage.addEventListener('click', e => {
+      if (e.target.closest('#clearSearchBtn')) { exitSearch({ restoreScroll: true }); return; }
+      if (e.target.closest('#searchExpandAllBtn')) {
+        searchExpandAll = !searchExpandAll;
         renderStudyContent();
         return;
       }
+
       const cardEl = e.target.closest('.study-card');
       if (!cardEl) return;
       const cid = cardEl.dataset.cardId;
       if (!localCardState[cid]) localCardState[cid] = {};
       const st = localCardState[cid];
+      const inSearch = !$('#searchResultsList').hidden && $('#searchResultsList').contains(cardEl);
 
-      // Action buttons (check before header accordion toggle!)
+      // Search expand toggle
+      const sExpBtn = e.target.closest('[data-search-toggle="expand"]');
+      if (sExpBtn) {
+        e.stopPropagation();
+        searchCardExpanded[cid] = !searchCardExpanded[cid];
+        renderStudyContent();
+        return;
+      }
+      const sLocBadge = e.target.closest('[data-search-toggle="locate"]');
+      if (sLocBadge) {
+        e.stopPropagation();
+        exitSearch({ keepCardId: cid, restoreScroll: false });
+        return;
+      }
+
+      // Action buttons (in-place updates for instant feel without killing Canvas 3D!)
       const actBtn = e.target.closest('[data-act]');
       if (actBtn) {
         e.stopPropagation();
         const act = actBtn.dataset.act;
-        if (act === 'detail') { st.detail = !(st.detail !== undefined ? st.detail : state.globalDetail); renderStudyContent(); }
-        else if (act === 'cloze') { st.cloze = !(st.cloze !== undefined ? st.cloze : state.globalCloze); renderStudyContent(); }
-        else if (act === 'blind') { st.blind = !(st.blind !== undefined ? st.blind : state.globalBlind); renderStudyContent(); }
-        else if (act === 'note') { st.note = !st.note; renderStudyContent(); }
-        else if (act === 'star') { state.starred[cid] = !state.starred[cid]; safeSave(); renderStudyContent(); }
-        else if (act === 'master') { state.mastered[cid] = !state.mastered[cid]; safeSave(); updateMasteryPill(); renderStudyContent(); }
-        else if (act === 'edit') {
-          if (st.edit) { saveCardDomToEdits(cid, cardEl); st.edit = false; showToast('卡片修改已保存'); }
-          else { st.edit = true; st.detail = true; st.blind = false; st.cloze = false; delete state.collapsedCards[cid]; }
+        if (act === 'detail') {
+          const next = !(st.detail !== undefined ? st.detail : state.globalDetail);
+          st.detail = next;
+          cardEl.classList.toggle('show-detail', next);
+          actBtn.classList.toggle('active', next);
+          actBtn.textContent = next ? '📖 完整原文' : '⚡ 速背要点';
+        } else if (act === 'cloze') {
+          const next = !(st.cloze !== undefined ? st.cloze : state.globalCloze);
+          st.cloze = next;
+          cardEl.classList.toggle('cloze-on', next);
+          actBtn.classList.toggle('active', next);
+        } else if (act === 'blind') {
+          const next = !(st.blind !== undefined ? st.blind : state.globalBlind);
+          st.blind = next;
+          cardEl.classList.toggle('blind-on', next);
+          actBtn.classList.toggle('active', next);
+        } else if (act === 'note') {
+          st.note = !st.note;
+          cardEl.classList.toggle('show-note', st.note || !!(state.notes[cid] || '').trim());
+          actBtn.classList.toggle('active', st.note);
+        } else if (act === 'star') {
+          state.starred[cid] = !state.starred[cid];
+          actBtn.classList.toggle('active', !!state.starred[cid]);
+          actBtn.textContent = state.starred[cid] ? '⭐' : '☆';
+          safeSave(); updateMasteryPill();
+          if (state.sourceFilter === 'starred') renderStudyContent();
+        } else if (act === 'master') {
+          state.mastered[cid] = !state.mastered[cid];
+          actBtn.classList.toggle('active', !!state.mastered[cid]);
+          actBtn.textContent = state.mastered[cid] ? '✅' : '⬜';
+          cardEl.classList.toggle('is-mastered', !!state.mastered[cid]);
+          safeSave(); updateMasteryPill(); renderStructTree();
+        } else if (act === 'edit') {
+          if (st.edit) {
+            if (String(cid).startsWith('custom-')) {
+              const cc = state.customCards.find(x => x.id === cid);
+              if (cc) pushUndoSnapshot('customCard', cid, cc, '编辑卡片');
+            } else {
+              pushUndoSnapshot('cardEdit', cid, state.cardEdits[cid], '编辑卡片');
+            }
+            saveCardDomToEdits(cid, cardEl); st.edit = false; showToast('卡片修改已保存');
+          } else {
+            st.edit = true; st.detail = true; st.blind = false; st.cloze = false; delete state.collapsedCards[cid];
+          }
           renderStudyContent();
         } else if (act === 'cancel-edit') { st.edit = false; renderStudyContent(); }
         else if (act === 'reset-card') {
           openConfirm('恢复原版内容', '确定放弃这张卡片的自定义修改并恢复为 PPT 原版吗？', () => {
-            delete state.cardEdits[cid];
-            st.edit = false;
-            safeSave(); renderStudyContent();
+            pushUndoSnapshot('cardEdit', cid, state.cardEdits[cid], '恢复原版');
+            delete state.cardEdits[cid]; st.edit = false; safeSave(); renderStudyContent();
             showToast('已恢复原版卡片内容');
           });
-        }
-        else if (act === 'del') {
+        } else if (act === 'del') {
           openConfirm('删除自定义卡片', '确定要删除这张自定义卡片吗？', () => {
             state.customCards = state.customCards.filter(x => x.id !== cid);
             safeSave(); updateMasteryPill(); renderChapterRow(); renderStudyContent();
@@ -3131,29 +5104,21 @@ APP_JS = r"""
         return;
       }
 
-      // Edit-mode cloze operations (Add / Remove / Clear All)
+      // Edit-mode cloze & point operations
       const editActBtn = e.target.closest('[data-edit-act]');
-      if (editActBtn && st.edit) {
-        e.stopPropagation();
-        applyEditClozeAction(editActBtn.dataset.editAct, cardEl);
-        return;
-      }
-
-      // Edit-mode point operations: Add / Delete / Move Up-Down
+      if (editActBtn && st.edit) { e.stopPropagation(); applyEditClozeAction(editActBtn.dataset.editAct, cardEl); return; }
       const addPtBtn = e.target.closest('[data-pt-add]');
       if (addPtBtn && st.edit) {
         saveCardDomToEdits(cid, cardEl);
         const curCard = getEffectiveCard(getAllCards().find(x => x.id === cid));
         const nextPts = (curCard.points || []).concat(['新要点内容（点击直接修改）']);
         if (String(cid).startsWith('custom-')) {
-          const ci = state.customCards.findIndex(x => x.id === cid);
-          if (ci >= 0) state.customCards[ci].points = nextPts;
+          const ci = state.customCards.findIndex(x => x.id === cid); if (ci >= 0) state.customCards[ci].points = nextPts;
         } else {
           state.cardEdits[cid] = Object.assign({}, state.cardEdits[cid] || {}, { points: nextPts });
         }
         safeSave(); renderStudyContent();
-        const newEl = $(`#card-${cid} [data-edit-pt="${nextPts.length - 1}"]`);
-        if (newEl) newEl.focus();
+        const newEl = $(`#card-${cid} [data-edit-pt="${nextPts.length - 1}"]`); if (newEl) newEl.focus();
         return;
       }
       const delPtBtn = e.target.closest('[data-pt-del]');
@@ -3165,8 +5130,7 @@ APP_JS = r"""
         if (nextPts.length <= 1) { showToast('至少保留 1 条要点'); return; }
         nextPts.splice(pIdx, 1);
         if (String(cid).startsWith('custom-')) {
-          const ci = state.customCards.findIndex(x => x.id === cid);
-          if (ci >= 0) state.customCards[ci].points = nextPts;
+          const ci = state.customCards.findIndex(x => x.id === cid); if (ci >= 0) state.customCards[ci].points = nextPts;
         } else {
           state.cardEdits[cid] = Object.assign({}, state.cardEdits[cid] || {}, { points: nextPts });
         }
@@ -3184,8 +5148,7 @@ APP_JS = r"""
         if (targetIdx < 0 || targetIdx >= nextPts.length) return;
         const tmp = nextPts[pIdx]; nextPts[pIdx] = nextPts[targetIdx]; nextPts[targetIdx] = tmp;
         if (String(cid).startsWith('custom-')) {
-          const ci = state.customCards.findIndex(x => x.id === cid);
-          if (ci >= 0) state.customCards[ci].points = nextPts;
+          const ci = state.customCards.findIndex(x => x.id === cid); if (ci >= 0) state.customCards[ci].points = nextPts;
         } else {
           state.cardEdits[cid] = Object.assign({}, state.cardEdits[cid] || {}, { points: nextPts });
         }
@@ -3193,53 +5156,100 @@ APP_JS = r"""
         return;
       }
 
-      // Header click: expand/collapse whole knowledge point
-      const head = e.target.closest('[data-toggle-card]');
-      if (head && !st.edit) {
-        if (state.collapsedCards[cid]) delete state.collapsedCards[cid];
-        else state.collapsedCards[cid] = true;
-        safeSave(); renderStudyContent();
-        return;
-      }
-
-      // Inline visual sub-block collapse/expand
+      // Inline visual sub-block collapse/expand (works in both normal & search mode!)
       const visHead = e.target.closest('[data-toggle-vis]');
       if (visHead) {
+        e.stopPropagation();
         if (state.collapsedVisuals[cid]) delete state.collapsedVisuals[cid];
         else state.collapsedVisuals[cid] = true;
-        safeSave(); renderStudyContent();
+        const visEl = visHead.closest('.inline-visual');
+        if (visEl) {
+          visEl.classList.toggle('vis-collapsed', !!state.collapsedVisuals[cid]);
+          const lbl = visHead.querySelector('span:last-child');
+          if (lbl) lbl.textContent = state.collapsedVisuals[cid] ? '展开图解 ▾' : '收起图解 ▴';
+          if (!state.collapsedVisuals[cid]) mountVisualsIn(visEl);
+        }
+        safeSave();
         return;
       }
 
       // Car gallery tabs
       const carBtn = e.target.closest('[data-car-svg]');
-      if (carBtn) { st.carIdx = Number(carBtn.dataset.carSvg.split(':')[1]); renderStudyContent(); return; }
+      if (carBtn) { e.stopPropagation(); st.carIdx = Number(carBtn.dataset.carSvg.split(':')[1]); renderStudyContent(); return; }
 
-      // Cloze reveal (always allow user .u-cloze; built-in .kw/.diff-kw only when enabled)
-      const kwEl = e.target.closest('.u-cloze, .kw, .diff-kw');
+      // Cloze reveal (Click-only! User highlights only captured when body.mask-user-hl is enabled)
+      const kwEl = e.target.closest(state.maskUserHl ? '.u-cloze, .kw, .diff-kw, mark.u-hl, span.u-wave' : '.u-cloze, .kw, .diff-kw');
       if (kwEl && cardEl.classList.contains('cloze-on') && !st.edit) {
         const isBuiltin = kwEl.classList.contains('kw') || kwEl.classList.contains('diff-kw');
         if (!isBuiltin || state.builtinClozeEnabled !== false) {
+          e.stopPropagation();
           kwEl.classList.toggle('revealed');
           return;
         }
       }
 
-      // ①② Blind-mode single-row toggle
+      // Blind-mode single-row or detail-paragraph in-place toggle
       const ptRow = e.target.closest('.pt-row');
       if (ptRow && cardEl.classList.contains('blind-on') && !st.edit && !e.target.closest('button')) {
+        e.stopPropagation();
         ptRow.classList.toggle('pt-revealed');
+        return;
+      }
+      const detP = e.target.closest('.detail-content p');
+      if (detP && cardEl.classList.contains('blind-on') && !st.edit && !e.target.closest('button')) {
+        e.stopPropagation();
+        detP.classList.toggle('pt-revealed');
+        return;
+      }
+
+      // Clicking any non-interactive area of a search card exits search smoothly anchored on it!
+      if (inSearch && !st.edit && !e.target.closest('button, a, input, textarea, select, canvas, svg')) {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.toString().trim()) return;
+        exitSearch({ keepCardId: cid, restoreScroll: false });
+        return;
+      }
+
+      // Header click: expand/collapse whole knowledge point
+      const head = e.target.closest('[data-toggle-card]');
+      if (head && !st.edit && !inSearch) {
+        animateContainerToggle(cardEl, () => {
+          if (state.collapsedCards[cid]) delete state.collapsedCards[cid];
+          else state.collapsedCards[cid] = true;
+          cardEl.classList.toggle('collapsed', !!state.collapsedCards[cid]);
+        });
+        safeSave();
+        if (!state.collapsedCards[cid]) mountVisualsIn(cardEl);
       }
     });
 
-    $('#cardsList').addEventListener('input', e => {
+    stage.addEventListener('input', e => {
       const ta = e.target.closest('[data-note-input]');
-      if (ta) { state.notes[ta.dataset.noteInput] = ta.value; safeSave(); }
+      if (ta) { state.notes[ta.dataset.noteInput] = ta.value; scheduleSave(250); }
     });
 
+    // Floating Selection Highlighter Toolbar
     document.addEventListener('mouseup', () => setTimeout(checkSelection, 10));
-    $('#hlToolbar').addEventListener('mousedown', e => e.preventDefault());
-    $('#hlToolbar').addEventListener('click', e => { const b = e.target.closest('[data-hl]'); if (b) applyHighlight(b.dataset.hl); });
+    $('#hlToolbar').addEventListener('mousedown', e => {
+      if (e.target.id === 'hlColorPicker') return;
+      e.preventDefault();
+    });
+    $('#hlToolbar').addEventListener('click', e => {
+      const hb = e.target.closest('[data-hl]');
+      if (hb) {
+        const v = hb.dataset.hl;
+        if (v === 'clear') applyHighlightAction('clear');
+        else if (v === 'hl-wave') applyHighlightAction('wave');
+        else if (v === 'u-cloze') applyHighlightAction('cloze');
+        else applyHighlightAction('hl', v);
+        return;
+      }
+      const tc = e.target.closest('[data-tc]');
+      if (tc) { applyHighlightAction('tc', tc.dataset.tc); }
+    });
+    $('#hlColorPicker').addEventListener('input', e => {
+      applyHighlightAction('custom-tc', e.target.value);
+    });
 
     // Add Custom Card
     $('#closeAddCardBtn').addEventListener('click', () => $('#addCardModal').classList.remove('open'));
@@ -3264,7 +5274,9 @@ APP_JS = r"""
     });
 
     $('#confirmCancelBtn').addEventListener('click', closeConfirm);
-    // Full-Screen HD Image / SVG Lightbox Viewer (Tap image, Zoom, Pinch, Double-Tap, Rotate)
+    $('#confirmOkBtn').addEventListener('click', () => { const fn = confirmCallback; closeConfirm(); if (fn) fn(); });
+
+    // Full-Screen HD Image / SVG Lightbox Viewer
     const svgLbModal = $('#svgLightboxModal');
     const svgLbStage = $('#svgLightboxStage');
     const svgLbCanvas = $('#svgLbCanvas');
@@ -3278,19 +5290,12 @@ APP_JS = r"""
       const h = Math.round(lbState.baseH * lbState.scale);
       lbState.activeEl.style.width = w + 'px';
       lbState.activeEl.style.height = h + 'px';
-      if (lbState.rotated) {
-        svgLbCanvas.style.width = h + 'px';
-        svgLbCanvas.style.height = w + 'px';
-        lbState.activeEl.style.transform = 'rotate(90deg)';
-      } else {
-        svgLbCanvas.style.width = w + 'px';
-        svgLbCanvas.style.height = h + 'px';
-        lbState.activeEl.style.transform = '';
-      }
+      svgLbCanvas.style.width = (lbState.rotated ? h : w) + 'px';
+      svgLbCanvas.style.height = (lbState.rotated ? w : h) + 'px';
+      lbState.activeEl.style.transform = lbState.rotated ? 'rotate(90deg)' : '';
       if (lbZoomResetBtn) lbZoomResetBtn.textContent = Math.round(lbState.scale * 100) + '%';
       if (lbRotateBtn) lbRotateBtn.classList.toggle('active', lbState.rotated);
     }
-
     function openMediaLightbox(mediaEl) {
       if (!mediaEl || !svgLbModal || !svgLbCanvas || !svgLbStage) return;
       const isSvg = mediaEl.tagName.toLowerCase() === 'svg';
@@ -3301,40 +5306,25 @@ APP_JS = r"""
       if (isSvg) {
         const vb = (mediaEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
         if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) { natW = vb[2]; natH = vb[3]; }
-        else {
-          const rect = mediaEl.getBoundingClientRect();
-          natW = Math.max(rect.width || 720, 320);
-          natH = Math.max(rect.height || 300, 180);
-        }
-        clone.removeAttribute('width');
-        clone.removeAttribute('height');
+        else { const r = mediaEl.getBoundingClientRect(); natW = Math.max(r.width || 720, 320); natH = Math.max(r.height || 300, 180); }
+        clone.removeAttribute('width'); clone.removeAttribute('height');
       } else {
         natW = mediaEl.naturalWidth || mediaEl.getBoundingClientRect().width || 720;
         natH = mediaEl.naturalHeight || mediaEl.getBoundingClientRect().height || 420;
       }
       const isMobile = window.innerWidth <= 720;
-      const aspect = natW / Math.max(natH, 1);
-      // On mobile, start at a crisp readable base size (and auto-suggest generous scale for wide diagrams)
       lbState.baseW = isMobile ? Math.max(Math.min(natW, 820), window.innerWidth - 36) : Math.min(natW, 1020);
-      lbState.baseH = lbState.baseW / aspect;
-      lbState.scale = 1;
-      lbState.rotated = false;
-      lbState.activeEl = clone;
-
-      svgLbCanvas.innerHTML = '';
-      svgLbCanvas.appendChild(clone);
-      svgLbModal.classList.add('open');
-      applyLbTransform();
-      svgLbStage.scrollLeft = 0;
-      svgLbStage.scrollTop = 0;
+      lbState.baseH = lbState.baseW / (natW / Math.max(natH, 1));
+      lbState.scale = 1; lbState.rotated = false; lbState.activeEl = clone;
+      svgLbCanvas.innerHTML = ''; svgLbCanvas.appendChild(clone);
+      svgLbModal.classList.add('open'); applyLbTransform();
+      svgLbStage.scrollLeft = 0; svgLbStage.scrollTop = 0;
     }
-
     const closeSvgLb = () => {
       if (svgLbModal) svgLbModal.classList.remove('open');
       if (svgLbCanvas) svgLbCanvas.innerHTML = '';
       lbState.activeEl = null;
     };
-
     if ($('#closeSvgLightboxBtn')) $('#closeSvgLightboxBtn').addEventListener('click', closeSvgLb);
     if (svgLbModal) svgLbModal.addEventListener('click', e => { if (e.target === svgLbModal) closeSvgLb(); });
     if ($('#lbZoomInBtn')) $('#lbZoomInBtn').addEventListener('click', () => { lbState.scale = Math.min(3.5, +(lbState.scale + 0.35).toFixed(2)); applyLbTransform(); });
@@ -3342,23 +5332,17 @@ APP_JS = r"""
     if (lbZoomResetBtn) lbZoomResetBtn.addEventListener('click', () => { lbState.scale = 1; applyLbTransform(); if (svgLbStage) { svgLbStage.scrollLeft = 0; svgLbStage.scrollTop = 0; } });
     if (lbRotateBtn) lbRotateBtn.addEventListener('click', () => { lbState.rotated = !lbState.rotated; applyLbTransform(); if (svgLbStage) { svgLbStage.scrollLeft = 0; svgLbStage.scrollTop = 0; } });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && svgLbModal && svgLbModal.classList.contains('open')) closeSvgLb(); });
-
-    // Pinch-to-zoom & double-tap inside lightbox stage
     if (svgLbStage) {
       svgLbStage.addEventListener('touchstart', e => {
         if (e.touches.length === 2) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          lbState.pinchDist = Math.hypot(dx, dy);
+          lbState.pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
           lbState.pinchStartScale = lbState.scale;
         }
       }, { passive: true });
       svgLbStage.addEventListener('touchmove', e => {
         if (e.touches.length === 2 && lbState.pinchDist > 0) {
           e.preventDefault();
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          const dist = Math.hypot(dx, dy);
+          const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
           lbState.scale = Math.max(0.6, Math.min(3.5, +(lbState.pinchStartScale * (dist / lbState.pinchDist)).toFixed(2)));
           applyLbTransform();
         }
@@ -3367,67 +5351,47 @@ APP_JS = r"""
         if (e.touches.length < 2) lbState.pinchDist = 0;
         if (e.changedTouches.length === 1 && e.touches.length === 0) {
           const now = Date.now();
-          if (now - lbState.lastTap < 280) {
-            lbState.scale = lbState.scale > 1.3 ? 1 : 2;
-            applyLbTransform();
-            lbState.lastTap = 0;
-          } else {
-            lbState.lastTap = now;
-          }
+          if (now - lbState.lastTap < 280) { lbState.scale = lbState.scale > 1.3 ? 1 : 2; applyLbTransform(); lbState.lastTap = 0; }
+          else lbState.lastTap = now;
         }
       }, { passive: true });
-      svgLbStage.addEventListener('dblclick', () => {
-        lbState.scale = lbState.scale > 1.3 ? 1 : 2;
-        applyLbTransform();
-      });
+      svgLbStage.addEventListener('dblclick', () => { lbState.scale = lbState.scale > 1.3 ? 1 : 2; applyLbTransform(); });
     }
-
-    // Track pointer travel so horizontal swipe never accidentally triggers tap-to-zoom
     let svgPtrStart = null;
-    document.addEventListener('pointerdown', e => {
-      svgPtrStart = { x: e.clientX, y: e.clientY };
-    }, { passive: true });
-
+    document.addEventListener('pointerdown', e => { svgPtrStart = { x: e.clientX, y: e.clientY }; }, { passive: true });
     document.addEventListener('click', e => {
-      // 1. Explicit zoom button
       const zb = e.target.closest('[data-svg-zoom]');
-      if (zb) {
-        const frame = zb.closest('.svg-frame');
-        const svg = frame ? $('svg', frame) : null;
-        if (svg) openMediaLightbox(svg);
-        return;
-      }
-      // 2. Direct tap on any diagram SVG inside .svg-frame or any content <img>
+      if (zb) { const svg = $('svg', zb.closest('.svg-frame')); if (svg) openMediaLightbox(svg); return; }
       if (svgLbModal && svgLbModal.classList.contains('open')) return;
       if (svgPtrStart && Math.hypot(e.clientX - svgPtrStart.x, e.clientY - svgPtrStart.y) > 12) return;
       if (e.target.closest('button, a, input, select, [data-node], [data-layer], [data-osi]')) return;
       const tappedSvg = e.target.closest('.svg-frame svg');
-      if (tappedSvg) {
-        openMediaLightbox(tappedSvg);
-        return;
-      }
+      if (tappedSvg) { openMediaLightbox(tappedSvg); return; }
       const tappedImg = e.target.closest('.card-body img, .paper-card img, .dock-body img');
-      if (tappedImg) {
-        openMediaLightbox(tappedImg);
-      }
+      if (tappedImg) openMediaLightbox(tappedImg);
     });
-    $('#confirmOkBtn').addEventListener('click', () => { const fn = confirmCallback; closeConfirm(); if (fn) fn(); });
 
-    // Quiz
+    // Quiz Practice
     $('#quizModeBar').addEventListener('click', e => { const b = e.target.closest('[data-qmode]'); if (b) selectQuizMode(b.dataset.qmode); });
-    const quizResetBtn = $('#quizResetBtn');
-    if (quizResetBtn) {
-      quizResetBtn.addEventListener('click', () => {
-        activeQuizList.forEach(q => { delete quizUserAns[q.id]; });
-        renderQuizView();
-        showToast('已清空作答记录，可重新刷题');
-      });
-    }
+    $('#quizResetBtn').addEventListener('click', () => {
+      activeQuizList.forEach(q => { delete quizUserAns[q.id]; quizOptOrders[q.id] = buildOptionOrder(q.opts); });
+      renderQuizView(); showToast('已清空作答记录并重新打乱选项');
+    });
     $('#quizList').addEventListener('click', e => {
+      const fav = e.target.closest('[data-qfav]');
+      if (fav) {
+        const qid = fav.dataset.qfav;
+        if (state.favQuizIds[qid]) delete state.favQuizIds[qid]; else state.favQuizIds[qid] = true;
+        safeSave(); renderQuizView(); return;
+      }
+      const wt = e.target.closest('[data-qwrong-toggle]');
+      if (wt) {
+        const qid = wt.dataset.qwrongToggle;
+        if (state.wrongQuizIds[qid]) delete state.wrongQuizIds[qid]; else state.wrongQuizIds[qid] = true;
+        safeSave(); if (activeQuizMode === 'wrong') selectQuizMode('wrong'); else renderQuizView(); return;
+      }
       const rst = e.target.closest('[data-reset-one]');
       if (rst) { delete quizUserAns[rst.dataset.resetOne]; renderQuizView(); return; }
-      const rm = e.target.closest('[data-remove-wrong]');
-      if (rm) { delete state.wrongQuizIds[rm.dataset.removeWrong]; safeSave(); if (activeQuizMode === 'wrong') selectQuizMode('wrong'); else renderQuizView(); showToast('已移出错题本'); return; }
       const opt = e.target.closest('[data-qid]');
       if (!opt) return;
       const qid = opt.dataset.qid, oi = Number(opt.dataset.oi), qObj = FULL_QUIZ.find(x => x.id === qid);
@@ -3437,27 +5401,227 @@ APP_JS = r"""
       renderQuizView();
     });
 
-    // Flashcards
+    // Batch Exam Paper
+    $('#qpGenerateBtn').addEventListener('click', generateQuizPaper);
+    $('#qpSheetGrid').addEventListener('click', e => {
+      const jb = e.target.closest('[data-qp-jump]');
+      if (jb) { const el = $('#qp-q-' + jb.dataset.qpJump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    });
+    $('#qpSubmitBar').addEventListener('click', e => {
+      if (e.target.id === 'qpSubmitBtn') {
+        const unanswered = qpQuestions.filter(q => qpAnswers[q.id] === undefined).length;
+        if (unanswered > 0 && !qpPendingConfirmSubmit) {
+          qpPendingConfirmSubmit = true; renderQuizPaper(); return;
+        }
+        stopQpTimer();
+        qpGraded = gradeQuizPaper(qpQuestions, qpAnswers);
+        qpGraded.wrongIds.forEach(wid => { state.wrongQuizIds[wid] = true; });
+        qpPendingConfirmSubmit = false;
+        safeSave(); renderQuizPaper();
+        showToast(`判卷完成：${qpGraded.correct}/${qpGraded.total}（正确率 ${qpGraded.accuracy}%）`);
+      } else if (e.target.id === 'qpCancelSubmitBtn') {
+        qpPendingConfirmSubmit = false; renderQuizPaper();
+      } else if (e.target.id === 'qpWrongOnlyBtn') {
+        qpFilterWrongOnly = !qpFilterWrongOnly; renderQuizPaper();
+      } else if (e.target.id === 'qpRedoSameBtn') {
+        qpAnswers = {}; qpGraded = null; qpFilterWrongOnly = false; qpElapsedSec = 0; startQpTimer(); renderQuizPaper();
+      } else if (e.target.id === 'qpNewPaperBtn') {
+        generateQuizPaper();
+      }
+    });
+    $('#qpList').addEventListener('click', e => {
+      if (qpGraded) return;
+      const opt = e.target.closest('[data-qp-qid]');
+      if (!opt) return;
+      qpAnswers[opt.dataset.qpQid] = Number(opt.dataset.qpOi);
+      qpPendingConfirmSubmit = false;
+      renderQuizPaper();
+    });
+
+    // Quiz Directory
+    $('#qdirSearch').addEventListener('input', e => { qdirQuery = e.target.value; renderQuizDirectory(); });
+    $('#qdirChSelect').addEventListener('change', e => { qdirCh = e.target.value; renderQuizDirectory(); });
+    $('#qdirFilterBar').addEventListener('click', e => {
+      const fb = e.target.closest('[data-qdir-f]');
+      if (fb) { qdirFilter = fb.dataset.qdirF; renderQuizDirectory(); }
+    });
+    $('#qdirList').addEventListener('click', e => {
+      const fv = e.target.closest('[data-qdir-fav]');
+      if (fv) {
+        const id = fv.dataset.qdirFav;
+        if (state.favQuizIds[id]) delete state.favQuizIds[id]; else state.favQuizIds[id] = true;
+        safeSave(); renderQuizDirectory(); return;
+      }
+      const wr = e.target.closest('[data-qdir-wrong]');
+      if (wr) {
+        const id = wr.dataset.qdirWrong;
+        if (state.wrongQuizIds[id]) delete state.wrongQuizIds[id]; else state.wrongQuizIds[id] = true;
+        safeSave(); renderQuizDirectory(); return;
+      }
+      const ex = e.target.closest('[data-qdir-exp]');
+      if (ex) { qdirOpenExp[ex.dataset.qdirExp] = !qdirOpenExp[ex.dataset.qdirExp]; renderQuizDirectory(); return; }
+      const go = e.target.closest('[data-qdir-go]');
+      if (go) {
+        const item = FULL_QUIZ.find(x => x.id === go.dataset.qdirGo);
+        if (!item) return;
+        activeQuizMode = item.ch;
+        activeQuizList = [item];
+        quizUserAns = {};
+        quizOptOrders = {}; quizOptOrders[item.id] = buildOptionOrder(item.opts);
+        state.practiceSub = 'quiz';
+        safeSave(); renderPracticeTab();
+      }
+    });
+
+    // 3D Flashcards (Mastery, Overview Drawer, Enhanced Swipe-to-Flip, Dual-Layer Peel-Away)
     $('#fcFilterBar').addEventListener('click', e => {
       const b = e.target.closest('[data-fc-cat]');
       if (!b) return;
       fcFilter = b.dataset.fcCat;
       fcList = fcFilter === 'all' ? FLASHCARDS.slice() : FLASHCARDS.filter(f => f.cat.startsWith(fcFilter));
-      fcIdx = 0; renderFlashcard();
+      fcIdx = 0; cancelFcNavAnim(); renderFlashcard();
     });
-    $('#fcWrap').addEventListener('click', () => $('#fcWrap').classList.toggle('flipped'));
-    $('#fcPrevBtn').addEventListener('click', () => { fcIdx = (fcIdx - 1 + fcList.length) % fcList.length; renderFlashcard(); });
-    $('#fcNextBtn').addEventListener('click', () => { fcIdx = (fcIdx + 1) % fcList.length; renderFlashcard(); });
-    $('#fcShuffleBtn').addEventListener('click', () => { fcList.sort(() => Math.random() - 0.5); fcIdx = 0; renderFlashcard(); showToast('闪卡已洗牌'); });
+    $('#fcHeatmap').addEventListener('click', e => {
+      const dot = e.target.closest('[data-fc-hm]');
+      if (!dot) return;
+      const idx = Number(dot.dataset.fcHm);
+      navigateFlashcard(idx, idx >= fcIdx ? 1 : -1);
+    });
+    $('#fcNextUnmasteredBtn').addEventListener('click', () => {
+      if (!fcList.length) return;
+      for (let step = 1; step <= fcList.length; step++) {
+        const cand = (fcIdx + step) % fcList.length;
+        if (!state.fcMastered[fcList[cand].id]) { navigateFlashcard(cand, 1); return; }
+      }
+      showToast('🎉 本组闪卡已全部标熟！');
+    });
+    $('#fcOverviewToggleBtn').addEventListener('click', () => {
+      fcOvOpen = !fcOvOpen;
+      animateHiddenToggle($('#fcOverviewDrawer'), fcOvOpen);
+      if (fcOvOpen) renderFcMasteryAndOverview();
+    });
+    $('#fcOvFilterBar').addEventListener('click', e => {
+      const b = e.target.closest('[data-fc-ov]');
+      if (b) { fcOvFilter = b.dataset.fcOv; renderFcMasteryAndOverview(); }
+    });
+    $('#fcOvSearch').addEventListener('input', e => { fcOvQuery = e.target.value; renderFcMasteryAndOverview(); });
+    $('#fcOvGrid').addEventListener('click', e => {
+      const mb = e.target.closest('[data-fc-ov-master]');
+      if (mb) {
+        e.stopPropagation();
+        const id = mb.dataset.fcOvMaster;
+        if (state.fcMastered[id]) delete state.fcMastered[id]; else state.fcMastered[id] = true;
+        safeSave(); renderFcMasteryAndOverview();
+        const cur = fcList[fcIdx];
+        if (cur && cur.id === id) {
+          const btn = $('#fcMasterBtn');
+          if (btn) { btn.classList.toggle('active', !!state.fcMastered[id]); btn.textContent = state.fcMastered[id] ? '✅ 已标熟（点取消）' : '✓ 标为已熟'; }
+        }
+        return;
+      }
+      const jmp = e.target.closest('[data-fc-ov-jump]');
+      if (jmp) {
+        const idx = Number(jmp.dataset.fcOvJump);
+        navigateFlashcard(idx, idx >= fcIdx ? 1 : -1);
+      }
+    });
+
+    // Swipe-to-flip with zero-flicker .is-settling + WAAPI fill:forwards
+    const fcWrap = $('#fcWrap');
+    const fcInner = $('#fcInner');
+    let fcDrag = null;
+    let fcSuppressClick = false;
+    fcWrap.addEventListener('pointerdown', e => {
+      if (!isEnhancedMotion()) return;
+      if (e.target.closest('button, a, .fc-back-scroll::-webkit-scrollbar')) return;
+      fcDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastT: Date.now(), vx: 0, dragging: false, baseFlipped: fcWrap.classList.contains('flipped') };
+    });
+    fcWrap.addEventListener('pointermove', e => {
+      if (!fcDrag || e.pointerId !== fcDrag.id) return;
+      const dx = e.clientX - fcDrag.startX;
+      const dy = e.clientY - fcDrag.startY;
+      if (!fcDrag.dragging) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          fcDrag.dragging = true;
+          fcInner.classList.add('is-dragging');
+          try { fcWrap.setPointerCapture(e.pointerId); } catch (err) {}
+        } else if (Math.abs(dy) > 14) {
+          fcDrag = null;
+          return;
+        } else return;
+      }
+      const now = Date.now();
+      const dt = Math.max(1, now - fcDrag.lastT);
+      fcDrag.vx = (e.clientX - fcDrag.lastX) / dt;
+      fcDrag.lastX = e.clientX;
+      fcDrag.lastT = now;
+      const out = computeDragFlipOutcome(dx, fcDrag.vx, fcWrap.clientWidth || 420, fcDrag.baseFlipped);
+      fcInner.style.transform = `rotateY(${out.curDeg.toFixed(1)}deg)`;
+      const sheen = Math.min(0.22, Math.abs(out.deltaDeg) / 480);
+      fcWrap.style.setProperty('--fc-sheen', sheen.toFixed(3));
+      fcWrap.style.setProperty('--fc-sheen-x', (50 + dx * 0.12).toFixed(1) + '%');
+    });
+    const endFcDrag = e => {
+      if (!fcDrag || (e && e.pointerId !== fcDrag.id)) return;
+      const d = fcDrag;
+      fcDrag = null;
+      if (!d.dragging) return;
+      fcSuppressClick = true;
+      setTimeout(() => { fcSuppressClick = false; }, 120);
+      const dx = (e ? e.clientX : d.lastX) - d.startX;
+      const out = computeDragFlipOutcome(dx, d.vx, fcWrap.clientWidth || 420, d.baseFlipped);
+      fcInner.classList.remove('is-dragging');
+      fcInner.classList.add('is-settling');
+      fcWrap.style.setProperty('--fc-sheen', '0');
+
+      const finish = () => {
+        if (out.shouldFlip) fcWrap.classList.toggle('flipped', !d.baseFlipped);
+        fcInner.style.transform = '';
+        void fcInner.offsetWidth;
+        fcInner.classList.remove('is-settling');
+      };
+      if (typeof fcInner.animate === 'function') {
+        const anim = fcInner.animate(
+          [{ transform: `rotateY(${out.curDeg.toFixed(1)}deg)` }, { transform: `rotateY(${out.targetDeg.toFixed(1)}deg)` }],
+          { duration: 220, easing: 'cubic-bezier(0.22, 0.9, 0.28, 1)', fill: 'forwards' }
+        );
+        anim.onfinish = () => { anim.cancel(); finish(); };
+        anim.oncancel = () => { finish(); };
+      } else finish();
+    };
+    fcWrap.addEventListener('pointerup', endFcDrag);
+    fcWrap.addEventListener('pointercancel', endFcDrag);
+
+    fcWrap.addEventListener('click', () => {
+      if (fcSuppressClick) return;
+      fcWrap.classList.toggle('flipped');
+    });
+    $('#fcMasterBtn').addEventListener('click', () => {
+      const item = fcList[fcIdx]; if (!item) return;
+      if (state.fcMastered[item.id]) delete state.fcMastered[item.id]; else state.fcMastered[item.id] = true;
+      safeSave();
+      const done = !!state.fcMastered[item.id];
+      const mb = $('#fcMasterBtn');
+      mb.classList.toggle('active', done);
+      mb.textContent = done ? '✅ 已标熟（点取消）' : '✓ 标为已熟';
+      renderFcMasteryAndOverview();
+    });
+    $('#fcPrevBtn').addEventListener('click', () => navigateFlashcard(fcIdx - 1, -1));
+    $('#fcNextBtn').addEventListener('click', () => navigateFlashcard(fcIdx + 1, 1));
+    $('#fcShuffleBtn').addEventListener('click', () => {
+      cancelFcNavAnim();
+      fcList.sort(() => Math.random() - 0.5);
+      fcIdx = 0; renderFlashcard(); showToast('闪卡已洗牌');
+    });
     document.addEventListener('keydown', e => {
       if (state.activeTab !== 'practice' || state.practiceSub !== 'flashcards') return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (e.code === 'Space') { e.preventDefault(); $('#fcWrap').classList.toggle('flipped'); }
-      else if (e.code === 'ArrowRight') { fcIdx = (fcIdx + 1) % fcList.length; renderFlashcard(); }
-      else if (e.code === 'ArrowLeft') { fcIdx = (fcIdx - 1 + fcList.length) % fcList.length; renderFlashcard(); }
+      if (e.code === 'Space') { e.preventDefault(); fcWrap.classList.toggle('flipped'); }
+      else if (e.code === 'ArrowRight') navigateFlashcard(fcIdx + 1, 1);
+      else if (e.code === 'ArrowLeft') navigateFlashcard(fcIdx - 1, -1);
     });
 
-    // Papers
+    // Papers (4x100 Mock Exams)
     $('#paperTabs').addEventListener('click', e => { const b = e.target.closest('[data-paper]'); if (b) { state.activePaper = Number(b.dataset.paper); safeSave(); renderPaperView(); } });
     $('#paperMeta').addEventListener('click', e => {
       if (e.target.id === 'paperTimerBtn') {
@@ -3487,33 +5651,44 @@ APP_JS = r"""
     $('#paperBody').addEventListener('click', e => { const b = e.target.closest('[data-pans]'); if (b) $('#pq-' + b.dataset.pans).classList.toggle('show-ans'); });
     $('#paperBody').addEventListener('input', e => {
       const dr = e.target.closest('[data-pdraft]');
-      if (dr) { state.paperDrafts[dr.dataset.pdraft] = dr.value; safeSave(); return; }
+      if (dr) { state.paperDrafts[dr.dataset.pdraft] = dr.value; scheduleSave(250); return; }
       const sc = e.target.closest('[data-pscore]');
       if (sc) {
         const max = Number(sc.dataset.pmax);
         let val = Number(sc.value); if (isNaN(val) || val < 0) val = 0; if (val > max) val = max;
-        state.paperScores[sc.dataset.pscore] = val; safeSave();
+        state.paperScores[sc.dataset.pscore] = val; scheduleSave(250);
         const pIdx = state.activePaper || 0, paper = MOCK_PAPERS[pIdx];
         let got = 0, mx = 0;
         paper.groups.forEach((g, gi) => g.items.forEach((it, ii) => { mx += it.pts; got += Number(state.paperScores[`${pIdx}-${gi}-${ii}`] || 0); }));
         const pill = $('#paperMeta .progress-pill'); if (pill) pill.textContent = `自评：${got} / ${mx} 分`;
       }
     });
+
+    window.addEventListener('resize', () => {
+      updateNavPillInk();
+      cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    }, { passive: true });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => updateNavPillInk()).catch(() => {});
+    }
   }
 
   function init() {
     applyThemeAndFont();
+    applySidebarWidth(state.sidebarWidth);
     applyTopbarCompact();
     applySettingsUi();
-    $('#globalDetailBtn').classList.toggle('active', state.globalDetail);
-    $('#globalDetailBtn').textContent = state.globalDetail ? '📖 原文' : '⚡ 速背';
-    $('#globalClozeBtn').classList.toggle('active', state.globalCloze);
-    $('#globalBlindBtn').classList.toggle('active', state.globalBlind);
+    applyHeroCollapsed(false);
+    syncModeButtonsUi(false);
+    updateUndoBtn();
     renderDrawers();
+    renderConfusionTable();
+    renderFormulaAxis();
     updateMasteryPill();
     renderChapterRow();
     renderFilterChips();
     renderStudyContent();
+    initSmoothWheel();
     bindEvents();
     switchMainTab(state.activeTab || 'study');
     const updateClock = () => {
@@ -3529,6 +5704,7 @@ APP_JS = r"""
     };
     updateClock();
     setInterval(updateClock, 1000);
+    setTimeout(updateNavPillInk, 80);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
